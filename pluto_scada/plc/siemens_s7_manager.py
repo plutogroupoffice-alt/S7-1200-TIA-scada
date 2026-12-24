@@ -1,0 +1,735 @@
+"""Single-process Siemens session: CHG1 controls and legacy commissioning transports."""
+import asyncio
+import struct
+import secrets
+import csv
+from contextlib import asynccontextmanager, suppress
+from functools import lru_cache
+from pathlib import Path
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from ipaddress import IPv4Address
+from typing import Callable
+from pydantic import BaseModel, Field
+from pluto_scada.plc import line_control as chg, tank_settings as tks
+from pluto_scada.plc.line_control import SCADA_DB
+
+KEY = 'commissioning_s7_profile'
+SNAPSHOT_MAX_AGE = 1.8
+DISPLAY_SAMPLE_INTERVAL = .2
+HEARTBEAT_INTERVAL = .9
+RENEWAL_TICK = .2
+PLC_WATCHDOG_SECONDS = 5  # Same limit as FB_LineSupervisor; SCADA cannot extend it.
+log = logging.getLogger('pluto.s7')
+
+
+class Profile(BaseModel):
+    enabled: bool = False
+    ip: IPv4Address = IPv4Address('192.168.0.1')
+    port: int = Field(102, ge=1, le=65535)
+    rack: int = Field(0, ge=0, le=7)
+    slot: int = Field(1, ge=0, le=31)
+
+
+class Pulse(BaseModel):
+    address: str = Field(pattern=r'^M[0-9]{1,4}\.[0-7]$')
+    duration: int = Field(300, ge=200, le=500)
+    target: Profile
+
+
+@lru_cache(maxsize=1)
+def line_protections():
+    path = Path(__file__).resolve().parents[2] / 'plc' / 'current' / 'mapping' / 'IO.csv'
+    with path.open(encoding='utf-8-sig') as stream:
+        tags = {r['PDF_label'].lower(): r['Address'] for r in csv.DictReader(stream)}
+    return {q: None if name.startswith('gt_') or name in ('sarena','q_siren_2') else tags[name + '_ov']
+            for name, q in tags.items() if q.startswith('%Q')}
+
+
+class SequenceRejected(ValueError):
+    """Command inhibited before submission or by a matching decision."""
+
+
+class ControllerNotRunning(RuntimeError):
+    """The controller did not report RUN; do not carry a lease across this state."""
+
+
+@dataclass(frozen=True)
+class LineDecision:
+    sequence: int
+    sent_at: float
+    mode: int
+    stop_token: int
+
+
+@dataclass
+class LineLease:
+    operator: str
+    decision: LineDecision
+    authorized: Callable[[], bool]
+    sent_at: float | None = None
+    last_error: str | None = None
+
+    @property
+    def deadline(self):
+        # Count from the write, not the later arrival of its S7 acknowledgement.
+        last = self.sent_at if self.sent_at is not None else self.decision.sent_at
+        return last + PLC_WATCHDOG_SECONDS
+
+
+class Session:
+    def __init__(self):
+        self.profile = Profile()
+        self.lock = asyncio.Lock()
+        self.worker = ThreadPoolExecutor(1)
+        self.client = None
+        self.block_modbus = False
+        self.closing = False
+        self.snapshot_cache = None
+        self._display_task: asyncio.Task | None = None
+        self._renewal_waiting = False
+        self.stop_waiters = 0
+        self.line_epoch = secrets.randbits(48)
+        self._command_samples: dict[int, float] = {}
+        self.recent_requests = {}
+        self.manual_not_before = 0.0
+        self.bench_owner = None
+        self.line_lease: LineLease | None = None
+        self.display_degraded = False
+
+    @property
+    def priority_work_waiting(self):
+        return bool(self.stop_waiters or self._renewal_waiting)
+
+    @property
+    def line_operator(self):
+        lease = self.line_lease
+        if lease is not None and not self.closing and time.monotonic() < lease.deadline:
+            return lease.operator
+        return None
+
+    def grant_line(self, operator, decision, authorized):
+        # Only an acknowledged explicit Start can create a lease, never a read.
+        self.revoke_line('new Start acknowledged')
+        self.line_lease = LineLease(operator, decision, authorized)
+        log.info('S7 line renewal started: operator=%s target=%s:%s start=%s',
+                 operator, self.profile.ip, self.profile.port, decision.sequence)
+
+    def revoke_line(self, reason):
+        lease, self.line_lease = self.line_lease, None
+        if lease is not None:
+            log.info('S7 line renewal ended: %s; operator=%s target=%s:%s start=%s; field state requires PLC readback',
+                     reason, lease.operator, self.profile.ip, self.profile.port, lease.decision.sequence)
+
+    def _lease_live(self, lease):
+        if self.line_lease is not lease or self.closing or self.stop_waiters:
+            return False
+        if not self.profile.enabled:
+            self.revoke_line('controller disabled')
+            return False
+        if time.monotonic() >= lease.deadline:
+            self.revoke_line(f'no confirmed renewal within PLC watchdog interval ({lease.last_error or "runtime/S7 delay"})')
+            return False
+        return True
+
+    async def maintain_line(self):
+        """One Runtime tick, independent of F1, including its read/response quality."""
+        lease = self.line_lease
+        if lease is None or not self._lease_live(lease):
+            return
+        if lease.sent_at is not None and time.monotonic() - lease.sent_at < HEARTBEAT_INTERVAL:
+            return
+        try:
+            # No SQLite work holds the S7 lock or blocks the Runtime event loop.
+            authorized = await asyncio.wait_for(asyncio.to_thread(lease.authorized),
+                                                timeout=max(0, lease.deadline - time.monotonic()))
+        except Exception as exc:
+            self._renewal_failed(lease, f'operator authorization unavailable ({type(exc).__name__})')
+            return
+        if not self._lease_live(lease):
+            return
+        if not authorized:
+            self.revoke_line('operator authorization ended')
+            self.invalidate_line()
+            return
+        self._renewal_waiting = True
+        try:
+            async with self.lock:
+                if not self._lease_live(lease):
+                    return
+                deadline = min(lease.deadline, time.monotonic() + SNAPSHOT_MAX_AGE)
+                try:
+                    sent_at = await self.run(self.renew_charge_line, deadline, lease.decision)
+                except (ControllerNotRunning, SequenceRejected) as exc:
+                    self.revoke_line(str(exc))
+                    self.invalidate_line()
+                except Exception as exc:
+                    self.invalidate_line()
+                    self._renewal_failed(lease, f'S7 renewal failed ({type(exc).__name__})')
+                else:
+                    # Do not revive an expired lease on a late or ambiguous write.
+                    if self._lease_live(lease):
+                        lease.sent_at = sent_at
+                        if lease.last_error:
+                            log.info('S7 line renewal recovered before watchdog expiry')
+                            lease.last_error = None
+        finally:
+            self._renewal_waiting = False
+
+    def _renewal_failed(self, lease, reason):
+        if self.line_lease is lease:
+            if not lease.last_error:
+                log.warning('S7 line renewal interrupted: %s', reason)
+            lease.last_error = reason
+            self._lease_live(lease)
+
+    @asynccontextmanager
+    async def command_slot(self, *, stop=False):
+        self.stop_waiters += int(stop)
+        try:
+            async with self.lock:
+                yield
+        finally:
+            self.stop_waiters -= int(stop)
+
+    def cached_display(self):
+        cache = self.snapshot_cache
+        if cache and time.monotonic() - cache[0] < DISPLAY_SAMPLE_INTERVAL:
+            return cache[1]
+        return None
+
+    async def display_line(self):
+        # At most one display sample in the worker/lock queue, even with many HMIs.
+        if (cached := self.cached_display()) is not None:
+            return cached
+        if self._display_task is None:
+            self._display_task = asyncio.create_task(self._sample_display())
+            # A client may time out while snap7 is still inside a read. Consume
+            # the already logged read error even if all HTTP waiters have left.
+            self._display_task.add_done_callback(lambda task: None if task.cancelled() else task.exception())
+        return await asyncio.shield(self._display_task)
+
+    async def _sample_display(self):
+        try:
+            while True:
+                async with self.lock:
+                    if self.closing or not self.profile.enabled:
+                        raise IOError('S7 controller unavailable')
+                    # If queued before a Stop or due renewal, yield to it instead
+                    # of starting another non-preemptible snap7 read.
+                    if not self.stop_waiters and not self._renewal_waiting:
+                        return await self.shared_line()
+        finally:
+            self._display_task = None
+
+    async def run(self, fn, *args):
+        pending = asyncio.get_running_loop().run_in_executor(self.worker, fn, *args)
+        try:
+            return await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            # Cancelling an HTTP/task waiter cannot interrupt a native S7 call.
+            # Retain serialization until it finishes; never resubmit the operation.
+            with suppress(Exception):
+                await pending
+            raise
+
+    def invalidate_line(self):
+        self.bench_owner = None
+        self.snapshot_cache = None
+        self._command_samples.clear()
+        self.line_epoch += 1
+
+    def command_deadline(self, epoch, sampled_at):
+        if epoch != self.line_epoch or not self.snapshot_cache or sampled_at not in self._command_samples:
+            return None
+        deadline = self._command_samples[sampled_at] + SNAPSHOT_MAX_AGE
+        return deadline if time.monotonic() < deadline else None
+
+    async def shared_line(self, *, fresh=False):
+        # Caller holds the S7 lock. Keep an observation failure separate from ownership.
+        if not fresh and (cached := self.cached_display()) is not None:
+            return cached
+        now = time.monotonic()
+        sampled_at = int(time.time()*1000)
+        try:
+            image, kg, monitor = await self.run(self.monitor_snapshot)
+            if time.monotonic() - now >= SNAPSHOT_MAX_AGE:
+                raise TimeoutError('STALE')
+        except Exception as exc:
+            if isinstance(exc, ControllerNotRunning):
+                self.revoke_line('PLC not in RUN')
+            self.invalidate_line()  # Old display samples cannot authorize commands.
+            self._display_status(type(exc).__name__)
+            raise
+        self._display_status(None if monitor is not None else 'DB3 status unavailable')
+        if monitor is None:
+            self.invalidate_line()  # A partial frame is display only.
+        if self.line_lease is not None:
+            if time.monotonic() >= self.line_lease.deadline:
+                self.revoke_line('no confirmed renewal within PLC watchdog interval')
+            elif monitor is not None and (not monitor.get('lineControl') or not monitor['armed'] or monitor['alarm']):
+                self.revoke_line('PLC reports stopped, emergency or changed protocol')
+        data = dict(image=image, weightKg=kg, monitor=monitor, quality='LIVE' if monitor is not None else 'PARTIAL',
+                    ip=str(self.profile.ip), port=self.profile.port, rack=self.profile.rack,
+                    slot=self.profile.slot, protocol=('CHG1' if monitor.get('lineControl') else 'MRK1' if monitor.get('marker') else 'LMP2' if monitor.get('dualHorn') else 'LMP1' if monitor.get('lamps') else 'QBT2' if monitor.get('watchdog') else 'QBT1' if monitor.get('bench') else 'REQ2') if monitor else None,
+                    epoch=self.line_epoch, sampledAt=sampled_at)
+        self.snapshot_cache = now, data
+        if monitor is not None:
+            cutoff = time.monotonic() - SNAPSHOT_MAX_AGE
+            self._command_samples = {stamp: started for stamp, started in self._command_samples.items()
+                                     if started > cutoff}
+            self._command_samples.setdefault(sampled_at, now)
+        return data
+
+    def _display_status(self, error):
+        if error and not self.display_degraded:
+            log.warning('S7 display degraded: %s', error)
+        elif not error and self.display_degraded:
+            log.info('S7 display readback recovered')
+        self.display_degraded = error is not None
+
+    async def confirm_output(self, output, desired, trip, command_epoch):
+        # Yield the lock between reads so that Stop/renewal need not wait for the
+        # complete readback loop. Never replay a command on delay.
+        deadline = time.monotonic() + SNAPSHOT_MAX_AGE
+        for attempt in range(6):
+            if attempt:
+                await asyncio.sleep(.05)
+            async with self.lock:
+                if self.closing or self.stop_waiters or command_epoch != self.line_epoch or time.monotonic() >= deadline:
+                    raise TimeoutError('READBACK')
+                frame = await self.shared_line(fresh=True)
+            if time.monotonic() >= deadline:
+                raise TimeoutError('READBACK')
+            image, monitor = frame['image'], frame['monitor']
+            if type(image.get(output)) is not bool or (trip and type(image.get(trip)) is not bool):
+                raise IOError('Incomplete process image')
+            if (not monitor or monitor['alarm'] or monitor['mode'] != 1
+                    or image.get(trip) or image[output] is desired):
+                return frame
+        return frame
+
+    def drop_transport(self):
+        client, self.client = self.client, None
+        if client is not None:
+            try:
+                client.disconnect()
+            except Exception:
+                log.debug('S7 disconnect during transport cleanup failed', exc_info=True)
+
+    def close(self, reason='controller profile changed'):
+        self.revoke_line(reason)
+        self.invalidate_line()
+        self.drop_transport()
+
+    def read_snapshot(self):
+        image = self.read_line()
+        try:
+            return image, self._weight(self.client.db_read(SCADA_DB, 0, 8))
+        except Exception:
+            return image, None
+
+    @staticmethod
+    def _weight(data):
+        signature, quality, kg = struct.unpack_from('>HHf',data)
+        if signature == 0x4357 and quality == 1 and -1500 <= kg <= 1500:
+            return round(kg, 2)
+        return None
+
+    def _read_block(self):
+        return self.client.db_read(SCADA_DB, 0, 38)
+
+    def _charge_state(self):
+        return chg.decode_extension(self.client.db_read(SCADA_DB, chg.EXT_START, chg.EXT_SIZE))
+
+    def _complete_monitor(self, data, *, allow_ext_fallback=True):
+        state = self._decode_monitor(data[:38])
+        if state.get('lineControl'):
+            if len(data) >= chg.EXT_START + chg.EXT_SIZE:
+                ext = chg.decode_extension(data[chg.EXT_START:chg.EXT_START + chg.EXT_SIZE])
+            elif allow_ext_fallback:
+                ext = self._charge_state()
+            else:
+                raise IOError('CHG1 extension unavailable in atomic DB3 read')
+            # Keep legacy autoReady in the API payload for old CHG1 readers only.
+            state.update({k: ext[k] for k in ('armed', 'autoReady', 'hornMuted', 'charge', 'step')})
+        return state
+
+    def monitor_state(self):
+        try:
+            data = self.client.db_read(SCADA_DB, 0, chg.EXT_START + chg.EXT_SIZE)
+        except Exception:
+            data = self._read_block()
+        return self._complete_monitor(data)
+
+    @staticmethod
+    def _decode_monitor(data):
+        if len(data) != 38 or data[:2] != b'CW' or data[8:12] not in (b'REQ2', b'QBT1', b'QBT2', b'LMP1', b'LMP2', b'MRK1', chg.MAGIC):
+            raise ValueError(f'راجع DB_SCADA_CW [DB{SCADA_DB}] وتوقيع CW وإصدار الواجهة')
+        mode, alarm = struct.unpack('>HH', data[14:18])
+        if mode > 2 or alarm > 2:
+            raise ValueError('بيانات مراقبة غير صالحة')
+        tk, speed = struct.unpack('>HH', data[34:38])
+        if tk > 10 or speed > 3 or bool(tk) != bool(speed):
+            raise ValueError('بيانات اختيار الإنفرتر غير صالحة')
+        return {'mode': mode, 'alarm': alarm, 'tk': tk, 'speed': speed, 'bench': data[8:12] in (b'QBT1', b'QBT2'),
+                'watchdog': data[8:12] == b'QBT2', 'lamps': data[8:12] in (b'LMP1', b'LMP2', b'MRK1'), 'dualHorn': data[8:12] in (b'LMP2', b'MRK1', chg.MAGIC), 'marker': data[8:12] == b'MRK1',
+                'lineControl': data[8:12] == chg.MAGIC}
+
+    def monitor_snapshot(self):
+        deadline = time.monotonic() + SNAPSHOT_MAX_AGE
+        image = self.read_line(deadline=deadline)
+        self._check_deadline(deadline)
+        kg = None
+        monitor = None
+        try:
+            # Prefer a single atomic 60-byte DB3 read (CW + CHG1) to halve TCP round-trips
+            # and eliminate cross-scan inconsistencies that trigger UI flicker.
+            try:
+                data = self.client.db_read(SCADA_DB, 0, chg.EXT_START + chg.EXT_SIZE)
+                atomic_ok = True
+            except Exception:
+                data = self._read_block()
+                atomic_ok = False
+            kg = self._weight(data[:8])
+            if time.monotonic() < deadline:
+                monitor = self._complete_monitor(data, allow_ext_fallback=atomic_ok)
+        except Exception:
+            pass  # Keep valid physical I/O and weight separate from unavailable CHG1 status.
+        return image, kg, monitor
+
+    def select_review(self, code):
+        self.read_line()
+        state = self.monitor_state()
+        if state.get('lineControl') or code not in (1, 2, 3, 4) or (code == 4 and not state.get('dualHorn')) or state['alarm'] != (2 if code == 3 else 0):
+            raise ValueError('راجع حالة الطوارئ')
+        self._review_word(code)
+
+    def _review_word(self, code):
+        self.client.db_write(SCADA_DB, 12, bytearray(struct.pack('>H', code)))
+
+    def renew_bench(self, output, deadline):
+        trip = line_protections()[output]
+        image = self.read_line()
+        state = self.monitor_state()
+        if (not state.get('watchdog') or state['mode'] != 1 or state['alarm']
+                or not image[output] or not image['%I0.0'] or (trip and image[trip])
+                or time.monotonic() >= deadline):
+            raise SequenceRejected('انتهى طلب الاختبار')
+        byte, bit = map(int, output[2:].split('.'))
+        self._review_word(0x8000 | ((byte - 2) * 8 + bit + 1))
+
+    def submit_manual(self, output, desired, speed=None, deadline=None):
+        trips = line_protections()
+        if output not in trips:
+            raise ValueError('المعدة خارج نطاق التحكم اليدوي')
+        byte, bit = map(int, output[2:].split('.'))
+        channel = (byte - 2) * 8 + bit + 1
+        dose_start = desired and 7 <= channel <= 16
+        if dose_start and (type(speed) is not int or speed not in (1,2,3)):
+            raise ValueError('اختر سرعة الإنفرتر')
+        if not dose_start and speed is not None:
+            raise ValueError('السرعة لطلب تشغيل بريمة تنسيب فقط')
+        image = self.read_line(deadline=deadline)
+        self._check_deadline(deadline)
+        data = self._read_block()
+        self._check_deadline(deadline)
+        state = self._complete_monitor(data)
+        if state.get('lineControl') and (not state['armed'] or channel == 32 or not image.get('%I0.0')):
+            raise SequenceRejected('ابدأ التشغيل في اليدوي؛ سرينة 1 للإنذارات فقط')
+        if channel == 53 and not state.get('dualHorn'):
+            raise SequenceRejected('السرينة الثانية تتطلب LMP2')
+        if deadline is not None:
+            if state['mode'] != 1 or state['alarm']:
+                raise SequenceRejected('الوضع أو الطوارئ يمنع الطلب')
+            if image[output] == desired:
+                raise ValueError('تغير الخرج أو الطلب مكرر')
+        if desired and (state['alarm'] or state['mode'] != 1):
+            raise SequenceRejected('اختيار اليدوي وإزالة إنذار الطوارئ مطلوبان')
+        if dose_start and state['tk']:
+            raise SequenceRejected('ألغ طلب البريمة الحالية أولاً')
+        if desired and trips[output] and image[trips[output]]:
+            raise ValueError('أوفرلود: طلب التشغيل مرفوض')
+        marker = state.get('marker', False)
+        if marker:
+            from snap7.type import Area
+            offset = 1000 + 4*(channel-1)
+            slot = bytes(self.client.read_area(Area.MK, 0, offset, 4))
+            if len(slot) != 4 or (any(slot) and not slot[3] & 0x80):
+                raise SequenceRejected('طلب M سابق قيد المعالجة')
+            old = decision = int.from_bytes(slot, 'big')
+        else:
+            old, decision = struct.unpack_from('>II', data, 20)
+        if old >> 16 != decision >> 16:
+            raise SequenceRejected('طلب سابق قيد المعالجة')
+        seq = ((decision >> 16) % 65535) + 1
+        packet = struct.pack('>HBB', seq, channel, 10 + speed if dose_start else (1 if desired else 2))
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError('STALE')
+        self.packet_sent_at = time.monotonic()
+        if marker:
+            self.client.write_area(Area.MK, 0, offset, bytearray(packet))
+        else:
+            self.client.db_write(SCADA_DB, 20, bytearray(packet))
+        for attempt in range(13):
+            if attempt:
+                time.sleep(0.02)
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            if marker:
+                result = bytes(self.client.read_area(Area.MK, 0, offset, 4))
+                if len(result) != 4 or not result[3] & 0x80:
+                    continue
+                result = result[:3] + bytes([result[3] & 0x7f])
+            else:
+                result = self.client.db_read(SCADA_DB, 24, 4)
+            if result[:3] == packet[:3] and len(result) == 4:
+                if result[3] == packet[3]:
+                    return seq, result[3]
+                if result[3] in (4, 7, 8):
+                    raise SequenceRejected({4:'الطوارئ أو الوضع يمنع التشغيل',
+                                            7:'طلب إنفرتر مشغول', 8:'تعارض تسلسل التشغيل'}[result[3]])
+                raise ValueError({3:'طلب غير مدعوم',5:'أوفرلود'}.get(result[3], 'رفض PLC الطلب'))
+        raise TimeoutError('نتيجة الطلب غير معروفة — راجع حالة الخرج')
+
+    @staticmethod
+    def _check_deadline(deadline):
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError('STALE')
+
+    def _running_client(self, deadline=None):
+        from snap7.client import Client
+        from snap7.type import Parameter
+        self._check_deadline(deadline)
+        p = self.profile
+        if not p.enabled:
+            raise ValueError('Siemens disabled')
+        if self.client is None:
+            self.client = Client()
+            for key in (Parameter.PingTimeout, Parameter.SendTimeout, Parameter.RecvTimeout):
+                self.client.set_param(key, 1500)
+            self.client.connect(str(p.ip), p.rack, p.slot, p.port)
+        self._check_deadline(deadline)
+        cpu = self.client.get_cpu_state()
+        if cpu == 'S7CpuStatusStop':
+            raise ControllerNotRunning('PLC CPU reports STOP')
+        if cpu != 'S7CpuStatusRun':
+            raise IOError('PLC RUN status unavailable')
+        return self.client
+
+    def _line_block(self, deadline=None):
+        # A valid DB number alone does not authorize writing the CHG1 offsets.
+        self._check_deadline(deadline)
+        state = self._decode_monitor(self._read_block())
+        if not state.get('lineControl'):
+            raise SequenceRejected('يلزم تثبيت مصادر PLC بإصدار CHG1')
+        self._check_deadline(deadline)
+        return {**state, **self._charge_state()}
+
+    def line_command(self, action, argument, deadline):
+        c = self._running_client(deadline)
+        state = self._line_block(deadline)
+        if state['request'] >> 16 != state['decision'] >> 16 or state['stop'] != state['stopped']:
+            raise SequenceRejected('PLC يعالج طلبًا سابقًا؛ راجع الحالة')
+        if time.monotonic() >= deadline:
+            raise TimeoutError('STALE')
+        # Send the explicit operator request; route acceptance belongs to the PLC.
+        # The legacy readiness bit is telemetry, not a permissive for this source.
+        sequence = (state['decision'] >> 16) % 65535 + 1
+        packet = struct.pack('>HBB', sequence, chg.ACTION[action], argument)
+        sent_at = time.monotonic()
+        c.db_write(SCADA_DB, chg.LINE_REQUEST, bytearray(packet))
+        for attempt in range(13):
+            if attempt:
+                time.sleep(.02)
+            if time.monotonic() >= deadline:
+                break
+            decision = bytes(c.db_read(SCADA_DB, chg.LINE_DECISION, 4))
+            if len(decision) == 4 and decision[:3] == packet[:3]:
+                if decision[3] != 1:
+                    raise SequenceRejected(chg.REJECTION.get(decision[3], 'رفض PLC الطلب'))
+                return LineDecision(sequence, sent_at, state['mode'], state['stop'])
+        raise TimeoutError('لم يتأكد تنفيذ الأمر من PLC؛ راجع حالة الخط دون إعادة تلقائية')
+
+    def _tank_settings_frame(self, deadline):
+        self._check_deadline(deadline)
+        frame = tks.decode(self.client.db_read(SCADA_DB, tks.START, tks.WIRE.size))
+        self._check_deadline(deadline)
+        return frame
+
+    def read_tank_setting(self, tank, deadline):
+        self._running_client(deadline)
+        self._line_block(deadline)
+        if self.priority_work_waiting:
+            raise SequenceRejected('الخط يعالج طلبًا ذا أولوية؛ أعد القراءة')
+        return self._tank_settings_frame(deadline).tank(tank)
+
+    def save_tank_setting(self, tank, expected, setting, deadline):
+        c = self._running_client(deadline)
+        line = self._line_block(deadline)
+        if line['armed'] or line['charge'] or line['stop'] != line['stopped']:
+            raise SequenceRejected(tks.REJECTIONS[2])
+        if line['request'] >> 16 != line['decision'] >> 16:
+            raise SequenceRejected('PLC يعالج طلب تشغيل سابقًا؛ أعد القراءة')
+        frame = self._tank_settings_frame(deadline)
+        if frame.request >> 24 != frame.decision >> 24:
+            raise SequenceRejected('PLC يعالج إعدادًا سابقًا؛ أعد القراءة')
+        if frame.tank(tank) != expected:
+            raise SequenceRejected('تغيّر إعداد الخزان؛ أعد قراءة الإعدادات قبل الحفظ')
+
+        sequence = (frame.decision >> 24) % 255 + 1
+        request = tks.packet(sequence, tank, setting)
+        self._check_deadline(deadline)
+        if self.priority_work_waiting:
+            raise SequenceRejected('الخط يعالج طلبًا ذا أولوية؛ أعد قراءة الإعدادات')
+        c.db_write(SCADA_DB, tks.REQUEST, bytearray(struct.pack('>I', request)))
+        for attempt in range(13):
+            if attempt:
+                time.sleep(.02)
+            if self.priority_work_waiting or time.monotonic() >= deadline:
+                break
+            frame = self._tank_settings_frame(deadline)
+            if frame.request != request or frame.decision & tks.ECHO_MASK != request & tks.ECHO_MASK:
+                continue
+            result = frame.decision & 255
+            if result != 1:
+                raise SequenceRejected(tks.REJECTIONS.get(result, 'رفض PLC إعداد الخزان'))
+            if frame.tank(tank) == setting:
+                return setting
+        raise TimeoutError('لم يتأكد حفظ إعداد الخزان؛ أعد القراءة دون إعادة تلقائية')
+
+    def stop_charge_line(self):
+        c = self._running_client()
+        state = self._line_block()
+        # Do not wait for any regular mailbox, nor for a fresh F1 snapshot.
+        token = state['stop']
+        if token == state['stopped']:
+            token = token % 65535 + 1
+            c.db_write(SCADA_DB, chg.STOP_REQUEST, bytearray(struct.pack('>H', token)))
+        deadline = time.monotonic() + SNAPSHOT_MAX_AGE
+        for attempt in range(13):
+            if attempt:
+                time.sleep(.02)
+            if time.monotonic() >= deadline:
+                break
+            check = self._charge_state()
+            if check['stopped'] == token and not check['armed'] and not check['charge']:
+                return token
+        raise TimeoutError('لم يتأكد الإيقاف من PLC؛ استخدم دائرة الإيقاف الميدانية')
+
+    def renew_charge_line(self, deadline, start=None):
+        # Recheck RUN, CHG1, Armed and the original mode/Stop token. No Start or
+        # equipment command is ever sent here, even after a reconnect.
+        try:
+            c = self._running_client(deadline)
+            state = self._line_block(deadline)
+            if state['alarm'] or not state['armed'] or state['stop'] != state['stopped']:
+                raise SequenceRejected('PLC reports disarmed, emergency or Stop pending')
+            if start is not None and (state['mode'], state['stop']) != (start.mode, start.stop_token):
+                raise SequenceRejected('PLC mode or Stop token changed since Start')
+            value = state['heartbeat'] % 65535 + 1
+            sent_at = time.monotonic()
+            if sent_at >= deadline:
+                raise TimeoutError('STALE')
+            c.db_write(SCADA_DB, chg.HEARTBEAT, bytearray(struct.pack('>H', value)))
+            return sent_at
+        except (SequenceRejected, ControllerNotRunning, ValueError):
+            raise
+        except Exception:
+            self.drop_transport()
+            raise
+
+    def read_line(self, *, deadline=None):
+        return self.sample(hardware_only=True, deadline=deadline)
+
+    # Site-specific PLC manual request interface. A process image is feedback,
+    # not a substitute for a sequencer that enforces interlocks.
+    manual_request = None
+
+    def request_line(self, output, desired):
+        protection = line_protections()[output]
+        image = self.read_line()
+        if image[output] == desired:
+            return
+        if desired and protection and image[protection]:
+            raise ValueError('أوفرلود: التشغيل محظور')
+        if self.manual_request is None:
+            raise ValueError('لم يتم ربط أوامر التشغيل اليدوي بمنطق وحدة التحكم')
+        self.manual_request(output, desired)
+
+    def sample(self, pulse=None, command=None, *, hardware_only=False, deadline=None):
+        from snap7.type import Area
+        from snap7.util import set_bool
+        if not self.profile.enabled:
+            raise ValueError('Siemens disabled')
+        try:
+            c = self._running_client(deadline)
+            if hardware_only:
+                # F1: fixed process-image ranges only. Never return a partial scan.
+                image = {}
+                protection = line_protections()
+                for area, count in [(Area.PE, 32), (Area.PA, 49)]:
+                    self._check_deadline(deadline)
+                    size = (count + 7) // 8
+                    # Include CPU I0.0 in the same PE read as the extension trips.
+                    # Do not expose the remaining unassigned onboard inputs.
+                    start = 0 if area == Area.PE else 2
+                    length = size + (2 - start)
+                    data = c.read_area(area, 0, start, length)
+                    if len(data) != length:
+                        raise IOError('Incomplete S7 process image')
+                    if area == Area.PE:
+                        image['%I0.0'] = bool(data[0] & 1)
+                        data = data[2:]
+                    if area == Area.PA:
+                        for address in protection:
+                            byte, bit = map(int, address[2:].split('.'))
+                            image[address] = bool(data[byte - start] & (1 << bit))
+                        continue
+                    for address in sorted(set(protection.values()) - {None}):
+                        byte, bit = map(int, address[2:].split('.'))
+                        image[address] = bool(data[byte - 2] & (1 << bit))
+                return image
+            if pulse:
+                offset, bit = map(int, pulse.address[1:].split('.'))
+
+                if offset == 10:
+                    raise ValueError("MB10 reserved for EL-101")
+
+                def write(value):
+                    data = c.read_area(Area.MK, 0, offset, 1)
+                    set_bool(data, 0, bit, value)
+                    c.write_area(Area.MK, 0, offset, data)
+
+                try:
+                    write(True)
+                    time.sleep(pulse.duration / 1000)
+                finally:
+                    write(False)
+            motor = bool(c.read_area(Area.PA, 0, 0, 1)[0] & 1)
+            sensor = bool(c.read_area(Area.PE, 0, 0, 1)[0] & 1)
+            if command:
+                # Single-byte mailbox cleared by OB1. Renew never starts the drive.
+                if command == 'start' and (sensor or motor):
+                    raise ValueError('Overload or already running')
+                if command == 'stop' or not c.read_area(Area.MK, 0, 10, 1)[0]:
+                    code = {'start': 1, 'stop': 2, 'renew': 3}[command]
+                    c.write_area(Area.MK, 0, 10, bytearray([code]))
+                elif command == 'start':
+                    raise ValueError('EL-101 command pending')
+            return {'motor': motor, 'sensor': sensor}
+        except Exception:
+            # A transport failure during observation is not authorization to
+            # discard a running CHG1 session. The renewal path checks it itself.
+            if hardware_only:
+                log.debug('S7 process image read failed', exc_info=True)
+                self.drop_transport()
+            else:
+                logging.exception('S7 diagnostic failed; verify marker reset after a pulse')
+                self.close('legacy diagnostic failed')
+            raise
+
+
+s7 = Session()

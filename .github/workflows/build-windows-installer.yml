@@ -1,0 +1,119 @@
+name: Windows S7 installer
+on:
+  push:
+    branches: ['arena/**', main]
+    paths:
+      - '.github/workflows/build-windows-installer.yml'
+      - 'frontend/**'
+      - 'pluto_scada/**'
+      - 'plc/current/**'
+      - 'tools/package_release.py'
+      - 'tools/generate_tia_tag_catalog.py'
+      - 'docs/TIA_V17_RECEIVING_AR.md'
+      - 'packaging_win/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    permissions:
+      contents: write  # Official GitHub Release assets.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
+    steps:
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Ensure Inno Setup is available
+        shell: pwsh
+        run: |
+          $inno = @("$env:ProgramFiles\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe")
+          if (-not ($inno | Where-Object { Test-Path $_ })) { choco install innosetup -y --no-progress }
+          if ($LASTEXITCODE) { throw 'Could not install Inno Setup' }
+      - name: Build setup, portable, sources and TIA bundle
+        shell: pwsh
+        run: ./packaging_win/build_release.ps1
+      - name: Smoke-test the installed application
+        shell: pwsh
+        run: |
+          $version = python -c "from pluto_scada import __version__; print(__version__)"
+          $setup = Resolve-Path "installer/output/PLUTO-SCADA-Setup-$version.exe"
+          $appDir = Join-Path $env:RUNNER_TEMP 'pluto-install'
+          $install = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$appDir`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent install failed: $($install.ExitCode)" }
+          foreach ($name in @("S7-1200_LineControl_V17_$version.zip", "S7-1200-TIA-PLC-Tags-$version.xlsx", "S7-1200-TIA-Tag-Catalog-$version.xlsx")) {
+            $installed = Join-Path $appDir "TIA_V17_Sources/$name"
+            if (-not (Test-Path $installed)) { throw "Missing installed TIA file: $name" }
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash "installer/output/$name").Hash) { throw "Wrong installed TIA file: $name" }
+          }
+          $guide = 'F1_UPPER_TANK_SETTINGS_AR.md'
+          $installedGuide = Join-Path $appDir "TIA_V17_Sources/$guide"
+          if (-not (Test-Path $installedGuide)) { throw "Missing installed F1 guide: $guide" }
+          if ((Get-FileHash $installedGuide).Hash -ne (Get-FileHash "docs/$guide").Hash) { throw "Wrong installed F1 guide: $guide" }
+          if (Get-ChildItem $appDir -Filter demo_year.db -Recurse) { throw 'Demo database must not ship' }
+          $env:PLUTO_DATA_DIR = Join-Path $env:RUNNER_TEMP 'pluto-smoke-data'
+          $env:PLUTO_BACKUP_DIR = Join-Path $env:RUNNER_TEMP 'pluto-smoke-backups'
+          $env:PLUTO_LOG_DIR = Join-Path $env:RUNNER_TEMP 'pluto-smoke-logs'
+          $exe = Join-Path $appDir 'PLUTO SCADA.exe'
+          $app = Start-Process -FilePath $exe -ArgumentList '--no-window','--port','8123' -PassThru
+          $ok = $false
+          try {
+            for ($i=0; $i -lt 45 -and -not $app.HasExited; $i++) {
+              Start-Sleep -Seconds 2
+              $status = curl.exe --noproxy '*' -s -o NUL -w '%{http_code}' -m 3 'http://127.0.0.1:8123/api/health'
+              if ($status -eq '200') { $ok = $true; break }
+            }
+            if (-not $ok) { throw 'Installed app did not serve /api/health' }
+            python tools/probe_clean_db.py (Join-Path $env:PLUTO_DATA_DIR 'pluto_factory.db')
+            if ($LASTEXITCODE) { throw 'Installed source did not create the clean catalogue' }
+          } finally { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        id: delivery
+        continue-on-error: true
+        with:
+          name: PLUTO-SCADA-Windows-delivery
+          path: installer/output/*
+          if-no-files-found: error
+      - name: Publish the verified packages as the official GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(python -c 'from pluto_scada import __version__; print(__version__)' | tr -d '\r')"
+          tag="v${version}"
+          files=(
+            "installer/output/PLUTO-SCADA-Setup-${version}.exe"
+            "installer/output/PLUTO-SCADA-Portable-${version}.zip"
+            "installer/output/S7-1200_LineControl_V17_${version}.zip"
+            "installer/output/PLUTO-SCADA-Source-${version}.zip"
+            "installer/output/S7-1200-TIA-PLC-Tags-${version}.xlsx"
+            "installer/output/S7-1200-TIA-Tag-Catalog-${version}.xlsx"
+          )
+          for file in "${files[@]}"; do
+            test -s "$file" || { echo "Missing release asset: $file" >&2; exit 1; }
+          done
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest --title "PLUTO SCADA $version"
+          else
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "PLUTO SCADA $version" --notes "PLUTO SCADA $version: Windows setup, portable zip, source zip, TIA Portal V17 line-control sources and TIA tag workbooks."
+          fi
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke-logs
+          path: ${{ runner.temp }}/pluto-smoke-logs/
+          if-no-files-found: ignore

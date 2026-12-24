@@ -1,0 +1,16 @@
+{
+  "name": "نظام بلوتو جروب لإدارة المصانع",
+  "short_name": "بلوتو جروب",
+  "description": "PLUTO GROUP Factory Management System — production, stores, sales, purchasing, accounting and SCADA in one place.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#023047",
+  "theme_color": "#023047",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

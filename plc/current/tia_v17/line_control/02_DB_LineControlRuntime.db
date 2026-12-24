@@ -1,0 +1,144 @@
+﻿// ===========================================================================
+// 02_DB_LineControlRuntime.db — كتل البيانات (TIA Portal V17)
+// تحذير: DB_SCADA_CW يجب أن يبقى برقم DB3 ووصول قياسي (Standard Access)
+// دون تغيير ترتيب أو إزاحات الحقول DBB0..DBB107.
+// ===========================================================================
+
+DATA_BLOCK "DB_LineControlRuntime"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+NON_RETAIN
+   STRUCT
+      Stimulus : "UDT_DoseStimulus";
+      Result : "UDT_DoseResult";
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_BST106"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      EnableRTU : Bool;
+      LoadReq : Bool;
+      LoadDone : Bool;
+      LoadError : Bool;
+      LoadStatus : Word;
+      ReadReq : Bool;
+      ReadDone : Bool;
+      ReadBusy : Bool;
+      ReadError : Bool;
+      ReadStatus : Word;
+      LastError : Word;
+      PollPhase : Int;
+      UseFrames : Bool;
+      FormatVerified : Bool;
+      LinkHealthy : Bool;
+      NewFrame : Bool;
+      Registers : Array[0..4] of Word;
+      Fresh : Bool;
+      Valid : Bool;
+      Stable : Bool;
+      Overload : Bool;
+      InstrumentFault : Bool;
+      RawValue : DInt;
+      Weight_g : DInt;
+      CurrentWeight_kg : Real;
+      DisplayValid : Bool;
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK
+
+// واجهة SCADA على DB3 — إزاحات DBB0..107 ثابتة لعقود CW / CHG1 / TKS1
+DATA_BLOCK "DB_SCADA_CW"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      Signature : Word;
+      Quality : Word;
+      Weight_kg : Real;
+      MonitorProtocol : DWord;
+      ReviewRequest : Word;
+      ReviewMode : Word;
+      EmergencyState : Word;
+      SeenHealthy : Bool;
+      ManualReady : Bool;
+      RequestPacket : DWord;
+      Decision : DWord;
+      StartEvent : Word;
+      StopEvent : Word;
+      SessionReady : Bool;
+      RequestedTK : Word;
+      RequestedSpeed : Word;
+      // امتداد CHG1 (DBB40..59)
+      Reserved38 : Word;
+      LineRequest : DWord;    // DBD40: seq / action / selection byte
+      LineDecision : DWord;   // DBD44: seq / action / decision
+      StopRequest : Word;     // DBW48: أمر إيقاف مستقل ذو أولوية
+      StopAck : Word;         // DBW50: آخر عينة إيقاف عالجها PLC
+      Heartbeat : Word;       // DBW52: نبض حياة المشرف (حد أقصى 5 ثوانٍ)
+      LineFlags : Word;       // DBW54: bit 0 إذن التشغيل · bit 1 محجوز · bit 2 كتم الإنذار
+      ChargeSelection : Word; // DBW56: (source << 4) | grind | tank
+      ChargeStep : Word;      // DBW58: مرحلة الاستقبال الحية
+      // امتداد TKS1 (DBB60..107)
+      TankSettingsProtocol : DWord;             // DBD60: TKS1
+      TankSettingsRequest : DWord;              // DBD64: معاملة 8 بت / خزان 3 / خامة 3 / جرام 18
+      TankSettingsDecision : DWord;             // DBD68: قرار التعديل
+      TankMaterialView : Array[1..6] of Int;    // DBW72..82
+      DefaultFlightView_g : Array[1..6] of DInt;// DBD84..104
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_OutputStatus"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+NON_RETAIN
+   STRUCT
+      Armed : Bool;
+      ManualRun : Array[1..53] of Bool;
+      Trip : Array[1..53] of Bool;
+      Silenced : Array[1..53] of Bool;
+      MuteRequest : Bool;
+      WAIT_ADD_LMP : Bool;
+      ALM_FEED_TMO : Bool;
+      AlarmMuted : Bool;
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK
+
+// إعدادات الخزانات العلوية (RETAIN) — 0: غير مخصّص · 1: ذرة · 4: إندومي
+DATA_BLOCK "DB_ReceivingMaterial"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+   VAR RETAIN
+      TankMaterial : Array[1..6] of Int;
+      DefaultFlight_g : Array[1..6] of DInt;
+   END_VAR
+BEGIN
+END_DATA_BLOCK
+
+// إعدادات وأوامر تشغيل خط المعالجة اللاحقة الكامل (الخلط ← الغربلة ← الطحن ← التوزيع النهائي)
+// افتراضياً AutoProcessEnable := FALSE حتى استكمال اختبار الموقع SAT.
+DATA_BLOCK "DB_ProcessLineConfig"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      AutoProcessEnable : Bool := FALSE;   // إذن تفعيل التشغيل الآلي للخط اللاحق بعد مراجعة الموقع
+      ProcessStartReq : Bool := FALSE;     // طلب بدء تشغيل الخط اللاحق (أوتوماتيك فقط)
+      ProcessStopReq : Bool := FALSE;      // طلب إيقاف فوري للخط اللاحق
+      ProcessResetReq : Bool := FALSE;     // إقرار وإعادة ضبط عطل الخط اللاحق بعد زوال السبب
+      WeigherDumpReq : Bool := FALSE;      // طلب فتح بوابة تفريغ الميزان GT_14 بعد جاهزية الخلاط 1
+      FinalRouteSilo2 : Bool := FALSE;     // FALSE: صومعة نهائي 1 (SRW_8) · TRUE: صومعة نهائي 2 (SRW_9)
+      StageStartDelay : Time := T#3s;      // زمن التتابع بين تشغيل المراحل (من المصب إلى المنبع)
+      BlowerWarmupDelay : Time := T#5s;    // تأخير بدء مطحنة 2 بعد تشغيل البلاور
+      WeigherDumpTime : Time := T#15s;     // زمن فتح بوابة تفريغ الميزان GT_14
+      Mix1DryTime : Time := T#180s;        // زمن الخلط الجاف بالخلاط 1
+      MixerDumpTime : Time := T#20s;       // زمن فتح بوابة تفريغ الخلاط 1 GT_15
+      Status : "UDT_ProcessLineStatus";
+   END_STRUCT;
+BEGIN
+END_DATA_BLOCK

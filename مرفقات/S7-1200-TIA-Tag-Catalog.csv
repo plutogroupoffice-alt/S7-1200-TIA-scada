@@ -1,0 +1,124 @@
+﻿Name,Data type,Logical address,Description (Arabic),Owner / source,Used by,Effect / purpose
+SRW_1_OVERLOAD,Bool,%I2.0,أوفرلود بريمة 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SAQ_1_OVERLOAD,Bool,%I2.1,أوفرلود ساقية 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_2_OVERLOAD,Bool,%I2.2,أوفرلود بريمة 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_3_OVERLOAD,Bool,%I2.3,أوفرلود بريمة 3؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SAQ_2_OVERLOAD,Bool,%I2.4,أوفرلود ساقية 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_4_OVERLOAD,Bool,%I2.5,أوفرلود بريمة 4؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+MILL_1_OVERLOAD,Bool,%I2.6,أوفرلود مطحنة 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SAQ_3_OVERLOAD,Bool,%I3.0,أوفرلود ساقية 3؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+MIX_1_OVERLOAD,Bool,%I3.1,أوفرلود خلاط 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_6_OVERLOAD,Bool,%I3.2,أوفرلود بريمة 6؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SAQ_4_OVERLOAD,Bool,%I3.3,أوفرلود ساقية 4؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+VAIB_1_OVERLOAD,Bool,%I3.4,أوفرلود رافعة 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+MILL_2_OVERLOAD,Bool,%I3.5,أوفرلود مطحنة 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+MIX_2_OVERLOAD,Bool,%I3.6,أوفرلود خلاط 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_7_OVERLOAD,Bool,%I3.7,أوفرلود بريمة 7؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SAQ_5_OVERLOAD,Bool,%I4.0,أوفرلود ساقية 5؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_8_OVERLOAD,Bool,%I4.1,أوفرلود بريمة 8؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_9_OVERLOAD,Bool,%I4.2,أوفرلود بريمة 9؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+F_MILL_1_OVERLOAD,Bool,%I4.3,أوفرلود f mill 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+F_MILL_2_OVERLOAD,Bool,%I4.4,أوفرلود f mill 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_1_OVERLOAD,Bool,%I4.5,أوفرلود خزان جرعات 1؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_2_OVERLOAD,Bool,%I4.6,أوفرلود خزان جرعات 2؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_3_OVERLOAD,Bool,%I4.7,أوفرلود خزان جرعات 3؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_4_OVERLOAD,Bool,%I5.0,أوفرلود خزان جرعات 4؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_5_OVERLOAD,Bool,%I5.1,أوفرلود خزان جرعات 5؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_6_OVERLOAD,Bool,%I5.2,أوفرلود خزان جرعات 6؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_7_OVERLOAD,Bool,%I5.3,أوفرلود خزان جرعات 7؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_8_OVERLOAD,Bool,%I5.4,أوفرلود خزان جرعات 8؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_9_OVERLOAD,Bool,%I5.5,أوفرلود خزان جرعات 9؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+TK_10_OVERLOAD,Bool,%I5.6,أوفرلود خزان جرعات 10؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+BLAWER_OVERLOAD,Bool,%I5.7,أوفرلود منفاخ؛ القيمة 1 تعني عطل.,دخل ميداني للقراءة,FC_LineTrips,إسقاط خرج المعدة وتعشيق المسار عند اللزوم.
+SRW_1,Bool,%Q2.0,خرج بريمة 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SAQ_1,Bool,%Q2.1,خرج ساقية 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_2,Bool,%Q2.2,خرج بريمة 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_3,Bool,%Q2.3,خرج بريمة 3؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SAQ_2,Bool,%Q2.4,خرج ساقية 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_4,Bool,%Q2.5,خرج بريمة 4؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_1,Bool,%Q2.6,خرج خزان جرعات 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_2,Bool,%Q2.7,خرج خزان جرعات 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_3,Bool,%Q3.0,خرج خزان جرعات 3؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_4,Bool,%Q3.1,خرج خزان جرعات 4؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_5,Bool,%Q3.2,خرج خزان جرعات 5؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_6,Bool,%Q3.3,خرج خزان جرعات 6؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_7,Bool,%Q3.4,خرج خزان جرعات 7؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_8,Bool,%Q3.5,خرج خزان جرعات 8؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_9,Bool,%Q3.6,خرج خزان جرعات 9؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+TK_10,Bool,%Q3.7,خرج خزان جرعات 10؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+MILL_1,Bool,%Q4.0,خرج مطحنة 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+F_MILL_1,Bool,%Q4.1,خرج f mill 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SAQ_3,Bool,%Q4.3,خرج ساقية 3؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+MIX_1,Bool,%Q4.4,خرج خلاط 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_6,Bool,%Q4.5,خرج بريمة 6؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SAQ_4,Bool,%Q4.6,خرج ساقية 4؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+VAIB_1,Bool,%Q4.7,خرج رافعة 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+MILL_2,Bool,%Q5.0,خرج مطحنة 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+F_MILL_2,Bool,%Q5.1,خرج f mill 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+MIX_2,Bool,%Q5.2,خرج خلاط 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_7,Bool,%Q5.3,خرج بريمة 7؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SAQ_5,Bool,%Q5.4,خرج ساقية 5؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_8,Bool,%Q5.5,خرج بريمة 8؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SRW_9,Bool,%Q5.6,خرج بريمة 9؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+SARENA,Bool,%Q5.7,خرج سيرينة؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_1,Bool,%Q6.0,خرج بوابة 1؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_2,Bool,%Q6.1,خرج بوابة 2؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_3,Bool,%Q6.2,خرج بوابة 3؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_4,Bool,%Q6.3,خرج بوابة 4؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_5,Bool,%Q6.4,خرج بوابة 5؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_6,Bool,%Q6.5,خرج بوابة 6؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_7,Bool,%Q6.6,خرج بوابة 7؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_8,Bool,%Q6.7,خرج بوابة 8؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_9,Bool,%Q7.0,خرج بوابة 9؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_10,Bool,%Q7.1,خرج بوابة 10؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_11,Bool,%Q7.2,خرج بوابة 11؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_12,Bool,%Q7.3,خرج بوابة 12؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_13,Bool,%Q7.4,خرج بوابة 13؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_14,Bool,%Q7.5,خرج بوابة 14؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_15,Bool,%Q7.6,خرج بوابة 15؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+GT_16,Bool,%Q7.7,خرج بوابة 16؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+BLAWER,Bool,%Q8.0,خرج منفاخ؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+Q_SIREN_2,Bool,%Q8.4,خرج السيرينة الثانية؛ حالة Q ليست إثبات دوران أو موضع.,PLC فقط؛ SCADA يقرأ Q,FC_OutputStatusControl,خرج فعلي حسب حالة PLC؛ لا يكتب SCADA إلى عنوان Q.
+EMERGENCY_STOP_OK,Bool,%I0.0,TRUE تعني أن سلسلة الطوارئ سليمة حسب التوصيل.,دخل ميداني للقراءة,FB_LineSupervisor,يسقط التصريح ولا يعيده تلقائياً.
+DB_LineControlRuntime.Stimulus,"""UDT_DoseStimulus""",DB رمزي؛ العنوان يحدده TIA,"بيانات التشغيل وقياس الوزن؛ الحقل Stimulus من النوع ""UDT_DoseStimulus"".",متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FB_DoseControl وFC_LineControlCycle,مدخلات ونتائج حساب الجرعة والوزن وحالة واجهة القياس.
+DB_LineControlRuntime.Result,"""UDT_DoseResult""",DB رمزي؛ العنوان يحدده TIA,"بيانات التشغيل وقياس الوزن؛ الحقل Result من النوع ""UDT_DoseResult"".",متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FB_DoseControl وFC_LineControlCycle,مدخلات ونتائج حساب الجرعة والوزن وحالة واجهة القياس.
+DB_SCADA_CW.Signature,Word,DB3.DBW0,معرّف توافق واجهة SCADA مع PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.Quality,Word,DB3.DBW2,صلاحية بيانات القراءة والوزن.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.Weight_kg,Real,DB3.DBD4,قيمة الوزن بالكيلوغرام للقراءة من SCADA.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.MonitorProtocol,DWord,DB3.DBD8,رمز بروتوكول المراقبة الذي يعلنه PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.ReviewRequest,Word,DB3.DBW12,محجوز للتوافق؛ لا تستخدمه في CHG1.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.ReviewMode,Word,DB3.DBW14,وضع التحكم المقبول حالياً داخل PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.EmergencyState,Word,DB3.DBW16,حالة الطوارئ التي يقيّمها PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.SeenHealthy,Bool,DB3.DBX18.0,ذاكرة PLC لاستقرار دخل الطوارئ.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.ManualReady,Bool,DB3.DBX18.1,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل ManualReady من النوع Bool.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.RequestPacket,DWord,DB3.DBD20,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل RequestPacket من النوع DWord.,SCADA يكتب الطلب وفق CHG1؛ PLC يتحقق وينفذ,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.Decision,DWord,DB3.DBD24,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل Decision من النوع DWord.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.StartEvent,Word,DB3.DBW28,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل StartEvent من النوع Word.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.StopEvent,Word,DB3.DBW30,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل StopEvent من النوع Word.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.SessionReady,Bool,DB3.DBX32.0,علامة تهيئة واجهة التحكم.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.RequestedTK,Word,DB3.DBW34,رقم خزان الجرعات المطلوب من SCADA.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.RequestedSpeed,Word,DB3.DBW36,سرعة الجرعات المطلوبة التي يتحقق منها PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.Reserved38,Word,DB3.DBW38,واجهة بيانات التحكم بين SCADA والـPLC؛ الحقل Reserved38 من النوع Word.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.LineRequest,DWord,DB3.DBD40,DBD40: أمر نمط/بدء/شحن/إقرار/كتم.,SCADA يكتب الطلب وفق CHG1؛ PLC يتحقق وينفذ,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.LineDecision,DWord,DB3.DBD44,DBD44: قرار الطلب من PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.StopRequest,Word,DB3.DBW48,DBW48: رقم طلب إيقاف فوري مستقل.,SCADA يكتب الطلب وفق CHG1؛ PLC يتحقق وينفذ,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.StopAck,Word,DB3.DBW50,DBW50: رقم آخر إيقاف معالج بعد كتابة Q.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.Heartbeat,Word,DB3.DBW52,DBW52: نبضة استمرار التصريح، لا تبدأ تشغيل.,SCADA يكتب الطلب وفق CHG1؛ PLC يتحقق وينفذ,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.LineFlags,Word,DB3.DBW54,DBW54: البت 0 للإذن، 1 محجوز في هذا المصدر، 2 للكتم.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.ChargeSelection,Word,DB3.DBW56,DBW56: اختيار المصدر والجرش ورقم الخزان الذي قبله PLC.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.ChargeStep,Word,DB3.DBW58,DBW58: مرحلة أوامر الشحن، لا إثبات حركة أو امتلاء.,PLC؛ لا يكتب SCADA لهذا الحقل,FC_LineControlCycle وFC_ManualCommandHandler,حالة الاتصال/المراجعة/الطوارئ وطلب الجرعة وبيانات الوزن.
+DB_SCADA_CW.TankSettingsProtocol,DWord,DB3.DBD60,معرّف الامتداد الاختياري TKS1.,PLC؛ لا يكتب SCADA لهذا الحقل,FB_LineSupervisor وFC_LineControlCycle,إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.
+DB_SCADA_CW.TankSettingsRequest,DWord,DB3.DBD64,طلب إعداد واحد يحوي رقم الخزان والخامة والوزن الطاير الافتراضي.,SCADA يكتب طلب TKS1؛ PLC يتحقق ويحفظ إذا كان الخط غير ممكّن,FB_LineSupervisor وFC_LineControlCycle,إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.
+DB_SCADA_CW.TankSettingsDecision,DWord,DB3.DBD68,قرار PLC على طلب الإعداد بعد نشر قيم القراءة.,PLC؛ لا يكتب SCADA لهذا الحقل,FB_LineSupervisor وFC_LineControlCycle,إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.
+DB_SCADA_CW.TankMaterialView,Array[1..6] of Int,DB3.DBW72,صورة تخصيص الخزانات العلوية للقراءة: 0 غير مخصص، 1 ذرة، 4 إندومي.,PLC؛ لا يكتب SCADA لهذا الحقل,FB_LineSupervisor وFC_LineControlCycle,إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.
+DB_SCADA_CW.DefaultFlightView_g,Array[1..6] of DInt,DB3.DBD84,صورة الوزن الطاير الافتراضي بالجرام، وليست قراءة محسوبة.,PLC؛ لا يكتب SCADA لهذا الحقل,FB_LineSupervisor وFC_LineControlCycle,إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.
+DB_OutputStatus.Armed,Bool,DB رمزي؛ العنوان يحدده TIA,حالة المخارج والإنذارات داخل PLC؛ الحقل Armed من النوع Bool.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.ManualRun,Array[1..53] of Bool,DB رمزي؛ العنوان يحدده TIA,حالة المخارج والإنذارات داخل PLC؛ الحقل ManualRun من النوع Array[1..53] of Bool.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.Trip,Array[1..53] of Bool,DB رمزي؛ العنوان يحدده TIA,حالة المخارج والإنذارات داخل PLC؛ الحقل Trip من النوع Array[1..53] of Bool.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.Silenced,Array[1..53] of Bool,DB رمزي؛ العنوان يحدده TIA,حالة كتم إنذار الأوفرلود للمعدة.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.MuteRequest,Bool,DB رمزي؛ العنوان يحدده TIA,طلب كتم لحظي من واجهة التحكم.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.WAIT_ADD_LMP,Bool,DB رمزي؛ العنوان يحدده TIA,حالة المخارج والإنذارات داخل PLC؛ الحقل WAIT_ADD_LMP من النوع Bool.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.ALM_FEED_TMO,Bool,DB رمزي؛ العنوان يحدده TIA,حالة المخارج والإنذارات داخل PLC؛ الحقل ALM_FEED_TMO من النوع Bool.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_OutputStatus.AlarmMuted,Bool,DB رمزي؛ العنوان يحدده TIA,حالة كتم إنذار التغذية.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FC_ManualCommandHandler وFC_OutputStatusControl,السماح والتشغيل اليدوي والأوفرلود والإنذارات.
+DB_ReceivingMaterial.TankMaterial,Array[1..6] of Int,DB رمزي؛ العنوان يحدده TIA,نوع الخامة المخصص لكل خزان علوي، لا يقيس المحتوى.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FB_LineSupervisor وFC_LineControlCycle,يقبل PLC طلب إعداد TKS1 والخط غير ممكّن. لا يكتب التعلم هذه القيم.
+DB_ReceivingMaterial.DefaultFlight_g,Array[1..6] of DInt,DB رمزي؛ العنوان يحدده TIA,مرجع الوزن الطاير اليدوي بالجرام لكل خزان علوي، منفصل عن نتائج التعلم.,متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر,FB_LineSupervisor وFC_LineControlCycle,يقبل PLC طلب إعداد TKS1 والخط غير ممكّن. لا يكتب التعلم هذه القيم.

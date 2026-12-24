@@ -1,0 +1,44 @@
+﻿// ===========================================================================
+// 04_DoseControlInstances.db — ذاكرة كتل الدوال (Instance DBs — TIA Portal V17)
+// جميعها NON_RETAIN لضمان بداية آمنة تماماً بعد انقطاع الكهرباء.
+// ===========================================================================
+
+DATA_BLOCK "DB_DoseInstance"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+NON_RETAIN
+"FB_DoseControl"
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_BSTPoll"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_BSTPoll"
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_LineSupervisor"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.4
+NON_RETAIN
+"FB_LineSupervisor"
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_ReceivingSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.3
+NON_RETAIN
+"FB_ReceivingSequence"
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "DB_ProcessLineSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_ProcessLineSequence"
+BEGIN
+END_DATA_BLOCK

@@ -1,0 +1,6 @@
+// LEGACY EL101 commissioning fixture only. Never import into V17 line.
+FUNCTION "FC_EL101_Cycle" : Void
+VERSION : 1.0
+BEGIN
+   "DB_EL101"(Overload := %I0.0, Mailbox := %MB10, Drive => %Q0.0);
+END_FUNCTION

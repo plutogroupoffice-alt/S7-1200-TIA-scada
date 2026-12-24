@@ -1,0 +1,18 @@
+name: Legacy EL101 V15 manual commissioning package
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/package_tia.py && unzip -tq dist/EL101-TIA-V15.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="tia-v15-el101-${GITHUB_SHA:0:8}"
+          gh release create "$tag" dist/EL101-TIA-V15.zip --target "$GITHUB_SHA" --prerelease \
+            --title 'Siemens S7-1200 · EL101 · TIA Portal V15' \
+            --notes 'مصادر اختبار معزول فقط. استورد 01 ثم 02 ثم 03. لم يتم التحقق بالتجميع في TIA Portal أو على PLC فعلي. ليست نسخة تثبيت Windows.'

@@ -1,0 +1,1062 @@
+﻿// ===========================================================================
+// 03_FB_DoseControl.scl — كتل التحكم الرئيسية لخط الأعلاف (TIA Portal V17)
+// يحتوي على:
+//   1. FB_DoseControl          — التنسيب التراكمي للخزانات 1..10 مع تعلّم الهارب الآمن
+//   2. FC_BST106               — فك إطار استجابة الميزان BST106
+//   3. FB_BSTPoll              — إدارة دورة استعلام الميزان عبر Modbus RTU
+//   4. FB_LineSupervisor       — مشرف الخط: الطوارئ، الإيقاف، النبض الحيّ، CHG1/TKS1
+//   5. FB_ReceivingSequence    — تسلسل استقبال الخامات والجرش (G1..G13)
+//   6. FB_ProcessLineSequence  — تسلسل الخط اللاحق الكامل (مصب → منبع) بالتعشيقات
+// ملاحظة: Instance DBs جميعها NON_RETAIN وتُستدعى كل Scan حتى أثناء الأعطال.
+// ===========================================================================
+
+FUNCTION_BLOCK "FB_DoseControl"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+VAR_INPUT
+    StartReq : Bool;
+    StopReq : Bool;
+    ResetReq : Bool;
+    Permit : Bool;
+    FeedbackValid : Bool;
+    DriveReady : Bool;
+    DriveFault : Bool;
+    OutputDisabled : Bool;
+    Closed : Array[1..10] of Bool;
+    Trip : Array[1..10] of Bool;
+    ScaleOK : Bool;
+    Fresh : Bool;
+    Gross_g : DInt;
+    Capacity_g : DInt;
+    EmptyBand_g : DInt;
+    StableBand_g : DInt;
+    Target_g : Array[1..10] of DInt;
+    MediumRemain_g : Array[1..10] of DInt;
+    SlowRemain_g : Array[1..10] of DInt;
+    Flight_g : Array[1..10] of DInt;
+    Tolerance_g : Array[1..10] of DInt;
+    LearnEnable : Array[1..10] of Bool;
+    ProfileID : Array[1..10] of DInt;
+    Division_g : DInt;
+    LearnPermit : Bool;
+    MaxGap : Time;
+    MaxStep : Time;
+    MaxDose : Time;
+    MinSettle : Time;
+    ConfirmTime : Time;
+END_VAR
+VAR_OUTPUT
+    SelectK : Array[1..10] of Bool;
+    RunReq : Bool;
+    SelA : Bool;
+    SelB : Bool;
+    Done : Bool;
+    StepNo : Int;
+    BinNo : Int;
+    FaultCode : Int;
+    Actual_g : Array[1..10] of DInt;
+    Error_g : Array[1..10] of DInt;
+    ObservedFlight_g : Array[1..10] of DInt;
+    AppliedFlight_g : Array[1..10] of DInt;
+    LearnedFlight_g : Array[1..10] of DInt;
+    LearnCount : Array[1..10] of DInt;
+    NetBatch_g : DInt;
+END_VAR
+VAR
+    CurrentStep : Int := 0;
+    CurrentBin : Int := 0;
+    LatchedFault : Int := 0;
+    Armed : Bool;
+    PrevStart : Bool;
+    PrevReset : Bool;
+    Selected : Int;
+    LastStep : Int;
+    Samples : Int;
+    Speed : Int;
+    StartGross : DInt;
+    Base : DInt;
+    AtCut : DInt;
+    Lo : DInt;
+    Hi : DInt;
+    Target : Array[1..10] of DInt;
+    Medium : Array[1..10] of DInt;
+    Slow : Array[1..10] of DInt;
+    Flight : Array[1..10] of DInt;
+    Tol : Array[1..10] of DInt;
+    StoredCount : Array[1..10] of DInt;
+    StoredFlight_g : Array[1..10] of DInt;
+    Profile : Array[1..10] of DInt;
+    Eligible : Array[1..10] of Bool;
+    ScaleDivision : DInt;
+    Gap : IEC_TIMER;
+    StepTimer : IEC_TIMER;
+    DoseTimer : IEC_TIMER;
+    Settle : IEC_TIMER;
+    Confirm : IEC_TIMER;
+END_VAR
+VAR_TEMP
+    i : Int;
+    NextBin : Int;
+    CountK : Int;
+    FeedbackIndex : Int;
+    Total : DInt;
+    Remaining : DInt;
+    Correction : DInt;
+    StartEdge : Bool;
+    ResetEdge : Bool;
+    Matched : Bool;
+    Active : Bool;
+END_VAR
+BEGIN
+    #StartEdge := #StartReq AND NOT #PrevStart AND #Armed;
+    #ResetEdge := #ResetReq AND NOT #PrevReset;
+    #PrevStart := #StartReq;
+    #PrevReset := #ResetReq;
+    IF NOT #StartReq THEN #Armed := TRUE; END_IF;
+
+    // فحص حصرية كونتاكتور واحد مطابق للخزان المختار
+    #CountK := 0;
+    #FeedbackIndex := 0;
+    FOR #i := 1 TO 10 DO
+        IF #Closed[#i] THEN
+            #CountK := #CountK + 1;
+            #FeedbackIndex := #i;
+        END_IF;
+    END_FOR;
+    #Matched := (#CountK = 1) AND (#FeedbackIndex = #Selected);
+    #Active := (#CurrentStep >= 10) AND (#CurrentStep <= 70);
+
+    // مؤقتات الإشراف والاستقرار وتأكيد وضع الكونتاكتورات
+    #Gap.TON(IN := #Active AND NOT #Fresh, PT := #MaxGap);
+    #StepTimer.TON(IN := #Active AND (#CurrentStep = #LastStep), PT := #MaxStep);
+    #DoseTimer.TON(IN := (#CurrentStep = 40), PT := #MaxDose);
+    #Settle.TON(IN := (#CurrentStep = 70) AND (#CountK = 0), PT := #MinSettle);
+    #Confirm.TON(IN := #FeedbackValid AND (#CurrentStep = #LastStep) AND
+       (((#CurrentStep = 20) AND #OutputDisabled AND (#CountK = 0)) OR
+        ((#CurrentStep = 30) AND #OutputDisabled AND #Matched) OR
+        ((#CurrentStep = 50) AND #OutputDisabled AND #Matched) OR
+        ((#CurrentStep = 60) AND #OutputDisabled AND (#CountK = 0)) OR
+        ((#CurrentStep = 900) AND #OutputDisabled)), PT := #ConfirmTime);
+    #LastStep := #CurrentStep;
+
+    // مراقبة السلامة والأوفرلود أثناء التنسيب النشط
+    IF #Active THEN
+        FOR #i := 1 TO 10 DO
+            IF NOT #LearnPermit OR NOT #LearnEnable[#i] OR (#ProfileID[#i] <> #Profile[#i])
+                OR (#ScaleDivision <> #Division_g) THEN
+                #Eligible[#i] := FALSE;
+            END_IF;
+        END_FOR;
+        IF #StopReq OR #ResetReq THEN
+            #LatchedFault := 1;
+        ELSIF NOT #Permit OR NOT #FeedbackValid OR #DriveFault OR NOT #DriveReady THEN
+            #LatchedFault := 2;
+        ELSIF NOT #ScaleOK OR #Gap.Q THEN
+            #LatchedFault := 3;
+        ELSIF #StepTimer.Q OR #DoseTimer.Q THEN
+            #LatchedFault := 4;
+        ELSIF (#CountK > 1) OR ((#CountK = 1) AND (#FeedbackIndex <> #CurrentBin)) THEN
+            #LatchedFault := 5;
+        ELSIF (#CurrentStep <> 40) AND (#CurrentStep <> 50) AND NOT #OutputDisabled THEN
+            #LatchedFault := 6;
+        ELSIF #Fresh AND ((#Gross_g > #Capacity_g) OR (#Gross_g < -#EmptyBand_g)) THEN
+            #LatchedFault := 7;
+        END_IF;
+        IF (#CurrentBin >= 1) AND (#CurrentBin <= 10) THEN
+            IF #Trip[#CurrentBin] THEN #LatchedFault := 8; END_IF;
+        ELSE
+            #LatchedFault := 9;
+        END_IF;
+    END_IF;
+    IF (#LatchedFault <> 0) AND (#CurrentStep < 900) THEN #CurrentStep := 900; END_IF;
+
+    #RunReq := FALSE;
+    CASE #CurrentStep OF
+        0: // انتظار طلب البدء والتحقق الشامل من المعاملات والسعة
+            IF #StartEdge AND NOT #StopReq AND NOT #ResetReq THEN
+                #Total := 0;
+                #ScaleDivision := #Division_g;
+                #CurrentBin := 0;
+                IF NOT #Permit OR NOT #FeedbackValid OR NOT #OutputDisabled OR (#CountK <> 0)
+                    OR NOT #ScaleOK OR #DriveFault OR NOT #DriveReady THEN
+                    #LatchedFault := 2;
+                END_IF;
+                IF (#Capacity_g <= 0) OR (#Capacity_g > 500000000) OR (#EmptyBand_g < 0)
+                    OR (#EmptyBand_g >= #Capacity_g) OR (#StableBand_g < 0) OR (#StableBand_g > #EmptyBand_g)
+                    OR (#MaxGap <= T#0ms) OR (#MaxDose <= T#0ms) OR (#ConfirmTime <= T#0ms)
+                    OR (#MinSettle <= T#0ms) OR (#MaxStep <= #MinSettle) OR (#MaxStep <= #ConfirmTime)
+                    OR (#MaxStep < #MaxDose) THEN
+                    #LatchedFault := 10;
+                END_IF;
+                FOR #i := 1 TO 10 DO
+                    #Target[#i] := #Target_g[#i];
+                    #Medium[#i] := #MediumRemain_g[#i];
+                    #Slow[#i] := #SlowRemain_g[#i];
+                    #Flight[#i] := #Flight_g[#i];
+                    #Tol[#i] := #Tolerance_g[#i];
+                    // إعادة تهيئة ذاكرة الهارب عند تغيّر ProfileID للخامة أو المعايرة
+                    IF #Profile[#i] <> #ProfileID[#i] THEN
+                        #Profile[#i] := #ProfileID[#i];
+                        #StoredCount[#i] := 0;
+                        #StoredFlight_g[#i] := #Flight_g[#i];
+                    END_IF;
+                    #Eligible[#i] := #LearnEnable[#i] AND #LearnPermit AND (#Profile[#i] > 0)
+                        AND (#ScaleDivision > 0) AND (#ScaleDivision <= #Tol[#i]);
+                    IF #Eligible[#i] AND (#StoredCount[#i] > 0) THEN
+                        #Flight[#i] := #StoredFlight_g[#i];
+                    END_IF;
+                    #AppliedFlight_g[#i] := #Flight[#i];
+                    #Actual_g[#i] := 0;
+                    #Error_g[#i] := 0;
+                    #ObservedFlight_g[#i] := 0;
+                    IF (#Target[#i] < 0) OR (#Target[#i] > 500000000) THEN
+                        #LatchedFault := 10;
+                    ELSIF #Target[#i] > 0 THEN
+                        IF (#Medium[#i] <= #Slow[#i]) OR (#Slow[#i] <= #Flight[#i]) OR
+                           (#Flight[#i] < 0) OR (#Flight[#i] >= #Target[#i]) OR
+                           (#Tol[#i] < #StableBand_g) OR (#Tol[#i] >= #Target[#i]) THEN
+                            #LatchedFault := 10;
+                        ELSIF #Total <= 500000000 THEN
+                            #Total := #Total + #Target[#i] + #Tol[#i];
+                            IF #CurrentBin = 0 THEN #CurrentBin := #i; END_IF;
+                        END_IF;
+                    END_IF;
+                END_FOR;
+                IF (#CurrentBin = 0) OR (#Total > (#Capacity_g - #EmptyBand_g)) THEN
+                    #LatchedFault := 10;
+                END_IF;
+                IF #LatchedFault = 0 THEN
+                    #NetBatch_g := 0;
+                    #Samples := 0;
+                    #CurrentStep := 10;
+                END_IF;
+            END_IF;
+
+        10, 70: // تأكيد استقرار الميزان (فراغ البداية أو الوزن النهائي للخامة)
+            IF #CountK <> 0 THEN
+                #LatchedFault := 5;
+            ELSIF #Fresh AND ((#CurrentStep = 10) OR #Settle.Q) THEN
+                IF #Samples = 0 THEN #Lo := #Gross_g; #Hi := #Gross_g; END_IF;
+                #Lo := MIN(IN1 := #Lo, IN2 := #Gross_g);
+                #Hi := MAX(IN1 := #Hi, IN2 := #Gross_g);
+                #Samples := #Samples + 1;
+                IF (#Hi - #Lo) > #StableBand_g THEN #Samples := 0; END_IF;
+                IF #Samples >= 5 THEN
+                    #Samples := 0;
+                    IF #CurrentStep = 10 THEN
+                        IF ABS(#Gross_g) > #EmptyBand_g THEN
+                            #LatchedFault := 11;
+                        ELSE
+                            #StartGross := #Gross_g;
+                            #Base := #Gross_g;
+                            #CurrentStep := 20;
+                        END_IF;
+                    ELSE
+                        #Actual_g[#CurrentBin] := #Gross_g - #Base;
+                        #Error_g[#CurrentBin] := #Actual_g[#CurrentBin] - #Target[#CurrentBin];
+                        #ObservedFlight_g[#CurrentBin] := #Gross_g - #AtCut;
+                        #NetBatch_g := #Gross_g - #StartGross;
+                        IF (ABS(#Error_g[#CurrentBin]) > #Tol[#CurrentBin]) OR (#ObservedFlight_g[#CurrentBin] < -#StableBand_g) THEN
+                            #LatchedFault := 12;
+                        ELSE
+                            #Base := #Gross_g;
+                            #NextBin := 0;
+                            FOR #i := 1 TO 10 DO
+                                IF (#i > #CurrentBin) AND (#Target[#i] > 0) AND (#NextBin = 0) THEN
+                                    #NextBin := #i;
+                                END_IF;
+                            END_FOR;
+                            IF #NextBin = 0 THEN
+                                // اعتماد تعلّم الهارب مرة واحدة فقط بعد نجاح الدفعة بالكامل
+                                FOR #i := 1 TO 10 DO
+                                    IF #Eligible[#i] AND (#Target[#i] > 0) AND (#ObservedFlight_g[#i] >= 0) THEN
+                                        #Correction := LIMIT(MN := DINT#0 - #ScaleDivision, IN := #Error_g[#i] / 4, MX := #ScaleDivision);
+                                        #StoredFlight_g[#i] := LIMIT(MN := DINT#0, IN := #Flight[#i] + #Correction, MX := MIN(IN1 := #Target[#i], IN2 := #Slow[#i]) - 1);
+                                        IF #StoredCount[#i] < 2147483647 THEN
+                                            #StoredCount[#i] := #StoredCount[#i] + 1;
+                                        END_IF;
+                                    END_IF;
+                                END_FOR;
+                                #CurrentStep := 80;
+                            ELSE
+                                #CurrentBin := #NextBin;
+                                #CurrentStep := 20;
+                            END_IF;
+                        END_IF;
+                    END_IF;
+                END_IF;
+            END_IF;
+
+        20: // انتظار فتح جميع الكونتاكتورات وتعطيل الخرج
+            IF #CountK <> 0 THEN #LatchedFault := 5;
+            ELSIF #Confirm.Q THEN #CurrentStep := 21; END_IF;
+
+        21: // اختيار الخزان الحالي بعد تأكيد الفصل الكامل
+            IF #CountK <> 0 THEN #LatchedFault := 5;
+            ELSE #Selected := #CurrentBin; #CurrentStep := 30; END_IF;
+
+        30: // التحقق من غلق كونتاكتور الخزان المختار قبل التشغيل
+            IF #Confirm.Q AND #Fresh THEN
+                IF ABS(#Gross_g - #Base) > #StableBand_g THEN
+                    #LatchedFault := 11;
+                ELSE
+                    #Speed := 3;
+                    IF #Target[#CurrentBin] <= #Medium[#CurrentBin] THEN #Speed := 2; END_IF;
+                    IF #Target[#CurrentBin] <= #Slow[#CurrentBin] THEN #Speed := 1; END_IF;
+                    #CurrentStep := 35;
+                END_IF;
+            END_IF;
+
+        35: // ضبط السرعة الابتدائية على قراءة ميزان حديثة وثابتة
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSIF #Fresh THEN
+                IF ABS(#Gross_g - #Base) > #StableBand_g THEN #LatchedFault := 11;
+                ELSE #CurrentStep := 40; #RunReq := TRUE; END_IF;
+            END_IF;
+
+        40: // التغذية — خفض السرعة تدريجياً فقط دون إعادة تسريع
+            IF NOT #Matched THEN
+                #LatchedFault := 5;
+            ELSE
+                #RunReq := TRUE;
+                IF #Fresh THEN
+                    #Remaining := #Target[#CurrentBin] - (#Gross_g - #Base);
+                    IF #Gross_g < (#Base - #StableBand_g) THEN
+                        #LatchedFault := 7;
+                    ELSIF #Remaining <= #Flight[#CurrentBin] THEN
+                        IF #Speed <> 1 THEN #Eligible[#CurrentBin] := FALSE; END_IF;
+                        #AtCut := #Gross_g;
+                        #RunReq := FALSE;
+                        #CurrentStep := 50;
+                    ELSIF #Remaining <= #Slow[#CurrentBin] THEN
+                        #Speed := 1;
+                    ELSIF (#Remaining <= #Medium[#CurrentBin]) AND (#Speed = 3) THEN
+                        #Speed := 2;
+                    END_IF;
+                END_IF;
+            END_IF;
+
+        50: // تأكيد إيقاف الخرج مع بقاء الاختيار
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSIF #Confirm.Q THEN #CurrentStep := 51; END_IF;
+
+        51: // تحرير الاختيار والسرعة تمهيداً لفتح الكونتاكتور
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSE #Selected := 0; #Speed := 0; #CurrentStep := 60; END_IF;
+
+        60: // تأكيد فتح جميع الكونتاكتورات قبل وزن الاستقرار النهائي
+            IF #Confirm.Q THEN #CurrentStep := 70; END_IF;
+
+        80: // اكتملت الدفعة — انتظار Reset صريح قبل دورة جديدة
+            IF #ResetEdge AND NOT #StartReq AND #FeedbackValid AND #OutputDisabled AND (#CountK = 0) THEN
+                #CurrentStep := 0;
+            END_IF;
+
+        900: // حالة عطل: الإبقاء على الاختيار حتى تأكيد تعطيل الخرج
+            IF #Confirm.Q AND #FeedbackValid AND #OutputDisabled THEN
+                #Selected := 0;
+                #Speed := 0;
+                #CurrentStep := 910;
+            END_IF;
+
+        910: // انتظار Reset صريح بعد زوال العطل
+            IF #ResetEdge AND NOT #StartReq AND NOT #StopReq AND #FeedbackValid AND #OutputDisabled
+                AND (#CountK = 0) AND NOT #DriveFault THEN
+                #LatchedFault := 0;
+                #CurrentStep := 0;
+            END_IF;
+
+        ELSE
+            #LatchedFault := 9;
+    END_CASE;
+
+    IF #LatchedFault <> 0 THEN
+        #RunReq := FALSE;
+        IF #CurrentStep <> 910 THEN #CurrentStep := 900; END_IF;
+    END_IF;
+
+    #SelA := (#Speed = 2) OR (#Speed = 3);
+    #SelB := #Speed = 3;
+    #Done := #CurrentStep = 80;
+    FOR #i := 1 TO 10 DO
+        #LearnCount[#i] := #StoredCount[#i];
+        #LearnedFlight_g[#i] := #StoredFlight_g[#i];
+        #SelectK[#i] := #Selected = #i;
+    END_FOR;
+    #StepNo := #CurrentStep;
+    #BinNo := #CurrentBin;
+    #FaultCode := #LatchedFault;
+END_FUNCTION_BLOCK
+
+// ===========================================================================
+// FC_BST106 — فك إطار بيانات الميزان BST106 وحفظ الوزن وصحته
+// ===========================================================================
+FUNCTION "FC_BST106" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+VAR_TEMP
+    Raw : DInt;
+    StatusWord : Word;
+END_VAR
+BEGIN
+    "DB_BST106".Fresh := FALSE;
+    IF NOT "DB_BST106".LinkHealthy THEN
+        "DB_BST106".DisplayValid := FALSE;
+        "DB_BST106".Valid := FALSE;
+        "DB_BST106".Stable := FALSE;
+    ELSIF "DB_BST106".NewFrame THEN
+        #Raw := DWORD_TO_DINT(SHL(IN := WORD_TO_DWORD("DB_BST106".Registers[0]), N := 16)
+                OR WORD_TO_DWORD("DB_BST106".Registers[1]));
+        #StatusWord := "DB_BST106".Registers[4];
+        "DB_BST106".RawValue := #Raw;
+        "DB_BST106".Overload := #StatusWord.%X14;
+        "DB_BST106".InstrumentFault := #StatusWord.%X15;
+        "DB_BST106".DisplayValid := NOT "DB_BST106".Overload AND NOT "DB_BST106".InstrumentFault
+            AND (#Raw >= -150000) AND (#Raw <= 150000);
+        IF "DB_BST106".DisplayValid THEN
+            "DB_BST106".CurrentWeight_kg := DINT_TO_REAL(#Raw) / 100.0;
+        END_IF;
+        "DB_BST106".Valid := "DB_BST106".DisplayValid AND "DB_BST106".FormatVerified;
+        "DB_BST106".Stable := "DB_BST106".Valid AND #StatusWord.%X13;
+        IF "DB_BST106".Valid THEN
+            "DB_BST106".Weight_g := #Raw * 10;
+            "DB_BST106".Fresh := TRUE;
+        END_IF;
+    END_IF;
+    IF NOT "DB_BST106".FormatVerified THEN
+        "DB_BST106".Valid := FALSE;
+        "DB_BST106".Stable := FALSE;
+    END_IF;
+    "DB_BST106".NewFrame := FALSE;
+END_FUNCTION
+
+// ===========================================================================
+// FB_BSTPoll — إدارة دورة قراءة سجلات الميزان BST106 (Modbus RTU)
+// ===========================================================================
+FUNCTION_BLOCK "FB_BSTPoll"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+VAR
+    Phase : Int := 0;
+    WaitPoll : IEC_TIMER;
+    Deadline : IEC_TIMER;
+    Age : IEC_TIMER;
+    Retry : IEC_TIMER;
+    Good : Bool;
+    WasEnabled : Bool;
+    Initialized : Bool := FALSE;
+    PrevDone : Bool;
+END_VAR
+BEGIN
+    IF NOT #Initialized THEN
+        "DB_BST106".EnableRTU := TRUE;
+        #Initialized := TRUE;
+    END_IF;
+    "DB_BST106".LoadReq := FALSE;
+    "DB_BST106".ReadReq := FALSE;
+    #WaitPoll.TON(IN := (#Phase = 20), PT := T#200ms);
+    #Retry.TON(IN := (#Phase = 40), PT := T#2s);
+    #Deadline.TON(IN := (#Phase = 10) OR (#Phase = 30), PT := T#5s);
+
+    IF NOT "DB_BST106".EnableRTU THEN
+        IF #WasEnabled THEN
+            "DB_BST106".NewFrame := FALSE;
+            "DB_BST106".LinkHealthy := FALSE;
+            "DB_BST106".FormatVerified := FALSE;
+        END_IF;
+        #Good := FALSE;
+        #Phase := 0;
+    ELSE
+        "DB_BST106".UseFrames := TRUE;
+        "DB_BST106".NewFrame := FALSE;
+        CASE #Phase OF
+            0:
+                IF NOT "DB_BST106".ReadBusy THEN
+                    "DB_BST106".LoadReq := TRUE;
+                    #Phase := 10;
+                END_IF;
+            10:
+                IF "DB_BST106".LoadError THEN
+                    "DB_BST106".LastError := "DB_BST106".LoadStatus;
+                    #Phase := 90;
+                ELSIF #Deadline.Q THEN
+                    #Phase := 90;
+                ELSIF "DB_BST106".LoadDone THEN
+                    #Phase := 20;
+                END_IF;
+            20, 40:
+                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy AND NOT "DB_BST106".ReadDone THEN
+                    "DB_BST106".ReadReq := TRUE;
+                    #Phase := 30;
+                END_IF;
+            30:
+                IF "DB_BST106".ReadError THEN
+                    "DB_BST106".LastError := "DB_BST106".ReadStatus;
+                    #Good := FALSE;
+                    #Phase := 40;
+                ELSIF #Deadline.Q THEN
+                    #Phase := 90;
+                ELSIF "DB_BST106".ReadDone AND NOT #PrevDone THEN
+                    "DB_BST106".NewFrame := TRUE;
+                    #Good := TRUE;
+                    #Phase := 20;
+                END_IF;
+            ELSE
+                #Phase := 90;
+        END_CASE;
+        IF #Phase = 90 THEN #Good := FALSE; END_IF;
+    END_IF;
+
+    #PrevDone := "DB_BST106".ReadDone;
+    #WasEnabled := "DB_BST106".EnableRTU;
+    #Age.TON(IN := #Good AND NOT "DB_BST106".NewFrame, PT := T#1500ms);
+    IF #Age.Q THEN #Good := FALSE; END_IF;
+    IF #WasEnabled THEN "DB_BST106".LinkHealthy := #Good; END_IF;
+    "DB_BST106".PollPhase := #Phase;
+END_FUNCTION_BLOCK
+
+// ===========================================================================
+// FB_LineSupervisor — مشرف التشغيل: الطوارئ، Watchdog (5s)، أوامر CHG1 / TKS1
+// يقرأ الأوفرلود من DB_OutputStatus.Trip[] الموحّدة (مصدر وحيد للحقيقة).
+// ===========================================================================
+FUNCTION_BLOCK "FB_LineSupervisor"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.5
+VAR_OUTPUT
+   StopToken : Word;
+   SettingsAck : DWord;
+   ActiveCharge : Word;
+END_VAR
+VAR
+   LastHeartbeat : Word;
+   LinkLimit : IEC_TIMER;
+END_VAR
+VAR_TEMP
+   Packet : DWord;
+   Action : Int;
+   Argument : Int;
+   Answer : Int;
+   Tank : Int;
+   Source : Int;
+   Grind : Bool;
+   StopNow : Bool;
+   LinkExpired : Bool;
+   PriorArm : Bool;
+   RelevantTrip : Bool;
+   SettingsPacket : DWord;
+   SettingsResult : Int;
+   Default_g : DInt;
+END_VAR
+BEGIN
+   #PriorArm := "DB_OutputStatus".Armed;
+   #Packet := "DB_SCADA_CW".LineRequest;
+   #SettingsPacket := "DB_SCADA_CW".TankSettingsRequest;
+   #StopToken := "DB_SCADA_CW".StopRequest;
+   #StopNow := #StopToken <> "DB_SCADA_CW".StopAck;
+   #LinkLimit.TON(IN := #PriorArm AND ("DB_SCADA_CW".Heartbeat = #LastHeartbeat),
+                  PT := T#5s, Q => #LinkExpired);
+   #LastHeartbeat := "DB_SCADA_CW".Heartbeat;
+   "DB_OutputStatus".MuteRequest := FALSE;
+
+   // %I0.0 = دخل السلامة/الطوارئ (السليم = TRUE)
+   IF NOT %I0.0 THEN
+      "DB_SCADA_CW".EmergencyState := W#16#1;
+      "DB_SCADA_CW".SeenHealthy := FALSE;
+      "DB_SCADA_CW".ReviewMode := W#16#0;
+   ELSIF NOT "DB_SCADA_CW".SeenHealthy THEN
+      "DB_SCADA_CW".SeenHealthy := TRUE;
+      "DB_SCADA_CW".EmergencyState := W#16#2; // عودة الدخل تتطلب إقراراً صريحاً
+      "DB_SCADA_CW".ReviewMode := W#16#0;
+   END_IF;
+   IF #StopNow OR #LinkExpired OR ("DB_SCADA_CW".EmergencyState <> W#16#0) THEN
+      "DB_OutputStatus".Armed := FALSE;
+   END_IF;
+
+   // تهيئة الجلسة الأولى وتقييم أوامر CHG1
+   IF NOT "DB_SCADA_CW".SessionReady THEN
+      "DB_OutputStatus".Armed := FALSE;
+      "DB_SCADA_CW".ReviewMode := W#16#0;
+      "DB_SCADA_CW".Decision := ("DB_SCADA_CW".RequestPacket AND DW#16#FFFFFF00) OR DW#16#06;
+      "DB_SCADA_CW".LineDecision := (#Packet AND DW#16#FFFFFF00) OR DW#16#05;
+      #SettingsAck := (#SettingsPacket AND DW#16#FFE00000) OR DW#16#05;
+      "DB_SCADA_CW".SessionReady := TRUE;
+   ELSIF ((#Packet AND DW#16#FFFF0000) <> DW#16#0) AND
+         ((#Packet AND DW#16#FFFF0000) <> ("DB_SCADA_CW".LineDecision AND DW#16#FFFF0000)) THEN
+      #Action := DWORD_TO_INT(SHR(IN := #Packet, N := 8) AND DW#16#FF);
+      #Argument := DWORD_TO_INT(#Packet AND DW#16#FF);
+      #Answer := 2;
+      IF #StopNow OR #LinkExpired THEN
+         #Answer := 2;
+      ELSIF ((#Action = 5) OR (#Action = 6)) AND (#Argument = 0) THEN
+         "DB_OutputStatus".MuteRequest := TRUE;
+         IF (#Action = 5) AND %I0.0 AND
+            ("DB_SCADA_CW".EmergencyState = W#16#2) THEN
+            "DB_SCADA_CW".EmergencyState := W#16#0;
+         END_IF;
+         #Answer := 1;
+      ELSIF "DB_SCADA_CW".EmergencyState = W#16#0 THEN
+         CASE #Action OF
+            1, 2:
+               IF #Argument = 0 THEN
+                  IF "DB_SCADA_CW".ReviewMode <> INT_TO_WORD(#Action) THEN
+                     "DB_OutputStatus".Armed := FALSE;
+                     "DB_SCADA_CW".ReviewMode := INT_TO_WORD(#Action);
+                  END_IF;
+                  #Answer := 1;
+               END_IF;
+            3:
+               IF (#Argument = 0) AND NOT #PriorArm AND
+                  (("DB_SCADA_CW".ReviewMode = W#16#1) OR ("DB_SCADA_CW".ReviewMode = W#16#2)) THEN
+                  "DB_OutputStatus".Armed := TRUE;
+                  #Answer := 1;
+               END_IF;
+            4:
+               IF "DB_OutputStatus".Armed AND ("DB_SCADA_CW".ReviewMode = W#16#2) THEN
+                  IF #ActiveCharge <> W#16#0 THEN
+                     #Answer := 4;
+                  ELSE
+                     #Tank := DWORD_TO_INT(#Packet AND DW#16#07);
+                     #Source := DWORD_TO_INT(SHR(IN := #Packet, N := 4) AND DW#16#0F);
+                     #Grind := (#Packet AND DW#16#08) <> DW#16#0;
+                     #Answer := 3;
+                     IF (#Tank >= 1) AND (#Tank <= 6) AND ((#Source = 1) OR ((#Source = 4) AND NOT #Grind)) THEN
+                        // قراءة الأوفرلود من مصفوفة Trip الموحّدة بعد FC_LineTrips
+                        #RelevantTrip := FALSE;
+                        IF #Source = 1 THEN
+                           // SRW_1 (1), SAQ_1 (2), SRW_2 (3) + SAQ_3 (20), MILL_1 (17), F_MILL_1 (18)
+                           #RelevantTrip := "DB_OutputStatus".Trip[1] OR "DB_OutputStatus".Trip[2] OR "DB_OutputStatus".Trip[3];
+                           IF #Grind THEN
+                              #RelevantTrip := #RelevantTrip OR "DB_OutputStatus".Trip[20] OR
+                                               "DB_OutputStatus".Trip[17] OR "DB_OutputStatus".Trip[18];
+                           END_IF;
+                        ELSE
+                           // SRW_4 (6), SAQ_2 (5), SRW_3 (4)
+                           #RelevantTrip := "DB_OutputStatus".Trip[6] OR "DB_OutputStatus".Trip[5] OR "DB_OutputStatus".Trip[4];
+                        END_IF;
+                        IF #RelevantTrip THEN
+                           #Answer := 7;
+                        ELSIF "DB_ReceivingMaterial".TankMaterial[#Tank] <> #Source THEN
+                           #Answer := 8;
+                        ELSE
+                           #ActiveCharge := INT_TO_WORD(#Argument);
+                           #Answer := 1;
+                        END_IF;
+                     END_IF;
+                  END_IF;
+               END_IF;
+            ELSE
+               #Answer := 3;
+         END_CASE;
+      END_IF;
+      "DB_SCADA_CW".LineDecision := (#Packet AND DW#16#FFFFFF00) OR INT_TO_DWORD(#Answer);
+   END_IF;
+
+   IF NOT "DB_OutputStatus".Armed OR ("DB_SCADA_CW".ReviewMode <> W#16#2) THEN
+      #ActiveCharge := W#16#0;
+   END_IF;
+
+   // بروتوكول TKS1 لتخصيص خامة الخزانات العلوية 1..6 (والخط متوقف فقط)
+   IF ((#SettingsPacket AND DW#16#FF000000) <> DW#16#0) AND
+      ((#SettingsPacket AND DW#16#FF000000) <> (#SettingsAck AND DW#16#FF000000)) THEN
+      #SettingsResult := 2;
+      IF NOT #PriorArm AND NOT "DB_OutputStatus".Armed AND NOT #StopNow AND NOT #LinkExpired AND
+         (#ActiveCharge = W#16#0) THEN
+         #Tank := DWORD_TO_INT(SHR(IN := #SettingsPacket, N := 21) AND DW#16#07);
+         #Source := DWORD_TO_INT(SHR(IN := #SettingsPacket, N := 18) AND DW#16#07);
+         #Default_g := DWORD_TO_DINT(#SettingsPacket AND DW#16#0003FFFF);
+         #SettingsResult := 3;
+         IF (#Tank >= 1) AND (#Tank <= 6) AND
+            ((#Source = 1) OR (#Source = 4) OR ((#Source = 0) AND (#Default_g = 0))) AND
+            (#Default_g <= 100000) THEN
+            "DB_ReceivingMaterial".TankMaterial[#Tank] := #Source;
+            "DB_ReceivingMaterial".DefaultFlight_g[#Tank] := #Default_g;
+            #SettingsResult := 1;
+         END_IF;
+      END_IF;
+      #SettingsAck := (#SettingsPacket AND DW#16#FFE00000) OR INT_TO_DWORD(#SettingsResult);
+   END_IF;
+
+   "DB_SCADA_CW".ChargeSelection := #ActiveCharge;
+   "DB_SCADA_CW".ManualReady := #PriorArm AND "DB_OutputStatus".Armed AND ("DB_SCADA_CW".ReviewMode = W#16#1);
+END_FUNCTION_BLOCK
+
+// ===========================================================================
+// FB_ReceivingSequence — تسلسل استقبال الخامات والجرش (المراحل 10..100)
+// ملاحظة: استرداد SRW_2 يتم بفاصل زمني 3 ثوانٍ حسب قاعدة التشغيل المعتمدة.
+// ===========================================================================
+FUNCTION_BLOCK "FB_ReceivingSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.3
+VAR_INPUT
+   Selection : Word;
+END_VAR
+VAR_OUTPUT
+   Gate : Int;
+   RunG1 : Bool;
+   RunSRW1 : Bool;
+   RunSRW2 : Bool;
+   RunSRW3 : Bool;
+   RunSRW4 : Bool;
+   RunSAQ1 : Bool;
+   RunSAQ2 : Bool;
+   RunSAQ3 : Bool;
+   RunMill1 : Bool;
+   RunFeeder1 : Bool;
+   Step : Word;
+END_VAR
+VAR
+   DistributionStartDelay : IEC_TIMER;
+   TransferDelay : IEC_TIMER;
+   FeederDelay : IEC_TIMER;
+   Input1Delay : IEC_TIMER;
+   Input4Delay : IEC_TIMER;
+   Aborted : Bool;
+   RecoverySRW2 : Bool;
+   GrindingReleased : Bool;
+   CoarsePathRequested : Bool;
+   TripSAQ3 : Bool;
+   TripMill : Bool;
+   TripFeeder : Bool;
+   TripSAQ1 : Bool;
+   TripSRW1 : Bool;
+   TripSRW3 : Bool;
+   TripSAQ2 : Bool;
+   TripSRW4 : Bool;
+END_VAR
+VAR_TEMP
+   Tank : Int;
+   Source : Int;
+   Valid : Bool;
+   Corn : Bool;
+   Coarse : Bool;
+   Noodles : Bool;
+   RouteGate : Int;
+   DistributionDelayDone : Bool;
+   Delay : Time;
+   TransferReady : Bool;
+   FeederReady : Bool;
+   Input1Ready : Bool;
+   Input4Ready : Bool;
+   Held : Bool;
+END_VAR
+BEGIN
+   #Tank := WORD_TO_INT(#Selection AND W#16#07);
+   #Source := WORD_TO_INT(SHR(IN := #Selection, N := 4));
+   #Corn := #Source = 1;
+   #Coarse := #Corn AND ((#Selection AND W#16#08) <> W#16#0);
+   #Noodles := (#Source = 4) AND ((#Selection AND W#16#08) = W#16#0);
+   #Valid := (#Tank >= 1) AND (#Tank <= 6) AND (#Corn OR #Noodles);
+   #RouteGate := 0;
+
+   IF NOT #Valid THEN
+      #Aborted := FALSE;
+      #RecoverySRW2 := FALSE;
+      #GrindingReleased := FALSE;
+      #CoarsePathRequested := FALSE;
+      #TripSAQ3 := FALSE;
+      #TripMill := FALSE;
+      #TripFeeder := FALSE;
+      #TripSAQ1 := FALSE;
+      #TripSRW1 := FALSE;
+      #TripSRW3 := FALSE;
+      #TripSAQ2 := FALSE;
+      #TripSRW4 := FALSE;
+   ELSE
+      IF #Corn THEN
+         #RouteGate := #Tank + 1; // G2..G7
+         #RecoverySRW2 := #RecoverySRW2 OR "DB_OutputStatus".Trip[3];
+         #TripSAQ1 := #TripSAQ1 OR "DB_OutputStatus".Trip[2];
+         #TripSRW1 := #TripSRW1 OR "DB_OutputStatus".Trip[1];
+         IF #Coarse THEN
+            #TripSAQ3 := #TripSAQ3 OR "DB_OutputStatus".Trip[20];
+            #TripMill := #TripMill OR "DB_OutputStatus".Trip[17];
+            #TripFeeder := #TripFeeder OR "DB_OutputStatus".Trip[18];
+         END_IF;
+      ELSE
+         #RouteGate := #Tank + 7; // G8..G13
+         #TripSRW3 := #TripSRW3 OR "DB_OutputStatus".Trip[4];
+         #TripSAQ2 := #TripSAQ2 OR "DB_OutputStatus".Trip[5];
+         #TripSRW4 := #TripSRW4 OR "DB_OutputStatus".Trip[6];
+      END_IF;
+      #Aborted := #Aborted OR ("DB_ReceivingMaterial".TankMaterial[#Tank] <> #Source);
+   END_IF;
+
+   #Gate := 0;
+   IF #Valid AND NOT #Aborted THEN
+      #Gate := #RouteGate;
+   END_IF;
+   #DistributionStartDelay.TON(IN := #Valid AND NOT #Aborted, PT := T#2s, Q => #DistributionDelayDone);
+
+   #RunSRW2 := #Corn AND #DistributionDelayDone AND NOT "DB_OutputStatus".Trip[3];
+   #RunSRW3 := #Noodles AND #DistributionDelayDone AND NOT #TripSRW3;
+   #Delay := T#2s;
+   IF #Coarse AND #RecoverySRW2 THEN
+      #Delay := T#3s;
+   END_IF;
+   #TransferDelay.TON(IN := #RunSRW2 OR #RunSRW3, PT := #Delay, Q => #TransferReady);
+   #RunSAQ3 := #Coarse AND #TransferReady AND NOT #TripSAQ3;
+   #RunSAQ2 := #Noodles AND #TransferReady AND NOT #TripSAQ2;
+
+   #RunMill1 := #Coarse AND #Valid AND NOT #Aborted AND #GrindingReleased AND NOT #TripMill;
+   #GrindingReleased := #GrindingReleased OR #RunSAQ3;
+   #FeederDelay.TON(IN := #RunMill1, PT := T#5s, Q => #FeederReady);
+   #RunFeeder1 := #FeederReady AND NOT #TripFeeder;
+
+   #RunSAQ1 := #Valid AND NOT #Aborted AND NOT #TripSAQ1 AND
+               ((#Coarse AND #RunG1) OR (#Corn AND NOT #Coarse AND #TransferReady));
+   #RunG1 := #Coarse AND #Valid AND NOT #Aborted AND #CoarsePathRequested;
+   #CoarsePathRequested := #CoarsePathRequested OR #RunFeeder1;
+   #Input1Delay.TON(IN := #RunSAQ1, PT := T#2s, Q => #Input1Ready);
+   #Input4Delay.TON(IN := #RunSAQ2, PT := T#2s, Q => #Input4Ready);
+   #RunSRW1 := #Input1Ready AND NOT #TripSRW1;
+   #RunSRW4 := #Input4Ready AND NOT #TripSRW4;
+
+   #Step := W#16#0;
+   IF #Valid THEN
+      #Held := #TripSAQ3 OR #TripMill OR #TripFeeder OR #TripSAQ1 OR #TripSRW1 OR
+               #TripSRW3 OR #TripSAQ2 OR #TripSRW4 OR
+               (#Corn AND "DB_OutputStatus".Trip[3]) OR
+               (#Coarse AND #RecoverySRW2 AND NOT #TransferReady);
+      IF #Aborted THEN
+         #Gate := 0;
+         #RunG1 := FALSE;
+         #RunSRW1 := FALSE;
+         #RunSRW2 := FALSE;
+         #RunSRW3 := FALSE;
+         #RunSRW4 := FALSE;
+         #RunSAQ1 := FALSE;
+         #RunSAQ2 := FALSE;
+         #RunSAQ3 := FALSE;
+         #RunMill1 := FALSE;
+         #RunFeeder1 := FALSE;
+         #Step := INT_TO_WORD(100);
+      ELSIF #Held THEN
+         #Step := INT_TO_WORD(90);
+      ELSIF #RunSRW1 OR #RunSRW4 THEN
+         #Step := INT_TO_WORD(80);
+      ELSIF #RunSAQ1 OR #RunSAQ2 THEN
+         #Step := INT_TO_WORD(70);
+      ELSIF #RunG1 THEN
+         #Step := INT_TO_WORD(60);
+      ELSIF #RunFeeder1 THEN
+         #Step := INT_TO_WORD(50);
+      ELSIF #RunMill1 THEN
+         #Step := INT_TO_WORD(40);
+      ELSIF #RunSAQ3 THEN
+         #Step := INT_TO_WORD(30);
+      ELSIF #RunSRW2 OR #RunSRW3 THEN
+         #Step := INT_TO_WORD(20);
+      ELSE
+         #Step := INT_TO_WORD(10);
+      END_IF;
+   END_IF;
+END_FUNCTION_BLOCK
+
+// ===========================================================================
+// FB_ProcessLineSequence — التسلسل الكامل لخط المعالجة اللاحقة بالتعشيقات
+// ترتيب البدء الآمن (من المصب إلى المنبع):
+//   10: التوجيه النهائي GT_16 + SRW_8 (نهائي 1) أو SRW_9 (نهائي 2)
+//   20: SAQ_5 ← SRW_7 ← MIX_2
+//   30: BLAWER ← (تسخين 5ث) ← MILL_2 ← F_MILL_2 ← VAIB_1
+//   40: SAQ_4 ← SRW_6
+//   50: MIX_1 (+ فتح GT_14 عند طلب WeigherDumpReq فقط)
+//   60: زمن الخلط الجاف بالخلاط 1 (Mix1DryTime)
+//   70: فتح بوابة تفريغ الخلاط 1 (GT_15) فقط مع عمل SRW_6 و SAQ_4
+//  900: عطل أوفرلود مقفل (لا إعادة تشغيل تلقائية حتى ProcessResetReq)
+// ===========================================================================
+FUNCTION_BLOCK "FB_ProcessLineSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+VAR_OUTPUT
+   RunGT14 : Bool;
+   RunMIX1 : Bool;
+   RunGT15 : Bool;
+   RunSRW6 : Bool;
+   RunSAQ4 : Bool;
+   RunVAIB1 : Bool;
+   RunMILL2 : Bool;
+   RunFeeder2 : Bool;
+   RunBLAWER : Bool;
+   RunMIX2 : Bool;
+   RunSRW7 : Bool;
+   RunSAQ5 : Bool;
+   RunGT16 : Bool;
+   RunSRW8 : Bool;
+   RunSRW9 : Bool;
+END_VAR
+VAR
+   Active : Bool;
+   Faulted : Bool;
+   FaultCh : Int;
+   LatchedSilo2 : Bool;
+   MixDone : Bool;
+   T_Stage20 : IEC_TIMER;
+   T_Stage30 : IEC_TIMER;
+   T_Blower : IEC_TIMER;
+   T_Mill2 : IEC_TIMER;
+   T_Stage40 : IEC_TIMER;
+   T_Stage50 : IEC_TIMER;
+   T_WeigherDump : IEC_TIMER;
+   T_Mix1Dry : IEC_TIMER;
+   T_MixerDump : IEC_TIMER;
+END_VAR
+VAR_TEMP
+   AutoOK : Bool;
+   Stage20Ready : Bool;
+   Stage30Ready : Bool;
+   BlowerReady : Bool;
+   Mill2Ready : Bool;
+   Stage40Ready : Bool;
+   Stage50Ready : Bool;
+   DumpDone : Bool;
+   MixDoneNow : Bool;
+   MixerDumpDone : Bool;
+   AnyTrip : Bool;
+   TripCode : Int;
+   StepVal : Int;
+END_VAR
+BEGIN
+   #AutoOK := "DB_OutputStatus".Armed AND
+              ("DB_SCADA_CW".ReviewMode = W#16#2) AND
+              "DB_ProcessLineConfig".AutoProcessEnable;
+
+   // فحص أوفرلود جميع معدات الخط اللاحق (أول قناة معطلة تُسجَّل)
+   #AnyTrip := FALSE;
+   #TripCode := 0;
+   IF "DB_OutputStatus".Trip[49] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 49; // BLAWER
+   ELSIF "DB_OutputStatus".Trip[25] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 25; // MILL_2
+   ELSIF "DB_OutputStatus".Trip[26] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 26; // F_MILL_2
+   ELSIF "DB_OutputStatus".Trip[24] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 24; // VAIB_1
+   ELSIF "DB_OutputStatus".Trip[23] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 23; // SAQ_4
+   ELSIF "DB_OutputStatus".Trip[22] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 22; // SRW_6
+   ELSIF "DB_OutputStatus".Trip[21] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 21; // MIX_1
+   ELSIF "DB_OutputStatus".Trip[27] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 27; // MIX_2
+   ELSIF "DB_OutputStatus".Trip[28] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 28; // SRW_7
+   ELSIF "DB_OutputStatus".Trip[29] THEN
+      #AnyTrip := TRUE;
+      #TripCode := 29; // SAQ_5
+   ELSIF "DB_OutputStatus".Trip[30] AND NOT #LatchedSilo2 THEN
+      #AnyTrip := TRUE;
+      #TripCode := 30; // SRW_8
+   ELSIF "DB_OutputStatus".Trip[31] AND #LatchedSilo2 THEN
+      #AnyTrip := TRUE;
+      #TripCode := 31; // SRW_9
+   END_IF;
+
+   // إيقاف فوري أو إعادة ضبط العطل
+   IF NOT #AutoOK OR "DB_ProcessLineConfig".ProcessStopReq THEN
+      #Active := FALSE;
+      #MixDone := FALSE;
+   END_IF;
+
+   IF #Active AND #AnyTrip THEN
+      #Faulted := TRUE;
+      #FaultCh := #TripCode;
+      #Active := FALSE;
+      #MixDone := FALSE;
+   ELSIF #Faulted AND "DB_ProcessLineConfig".ProcessResetReq AND NOT #AnyTrip THEN
+      #Faulted := FALSE;
+      #FaultCh := 0;
+   END_IF;
+
+   // بدء التشغيل الآلي فقط عند غياب الأعطال وتفعيل AutoProcessEnable
+   IF #AutoOK AND NOT #Active AND NOT #Faulted AND NOT #AnyTrip AND
+      "DB_ProcessLineConfig".ProcessStartReq AND NOT "DB_ProcessLineConfig".ProcessStopReq THEN
+      #Active := TRUE;
+      #LatchedSilo2 := "DB_ProcessLineConfig".FinalRouteSilo2;
+      #MixDone := FALSE;
+   END_IF;
+
+   // المرحلة 10: التوجيه النهائي (تبادلي صارم بين صومعة 1 وصومعة 2)
+   #RunGT16 := #Active AND #LatchedSilo2;
+   #RunSRW8 := #Active AND NOT #LatchedSilo2;
+   #RunSRW9 := #Active AND #LatchedSilo2;
+
+   // المرحلة 20: ساقية 5 ← بريمة 7 ← خلاط 2
+   #T_Stage20.TON(IN := #Active, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage20Ready);
+   #RunSAQ5 := #Stage20Ready;
+   #RunSRW7 := #Stage20Ready;
+   #RunMIX2 := #Stage20Ready;
+
+   // المرحلة 30: البلاور أولاً ← مطحنة 2 ← فيدر 2 ← الغربال
+   #T_Stage30.TON(IN := #Stage20Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage30Ready);
+   #RunBLAWER := #Stage30Ready;
+   #T_Blower.TON(IN := #RunBLAWER, PT := "DB_ProcessLineConfig".BlowerWarmupDelay, Q => #BlowerReady);
+   #RunMILL2 := #BlowerReady;
+   #T_Mill2.TON(IN := #RunMILL2, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Mill2Ready);
+   #RunFeeder2 := #Mill2Ready;
+   #RunVAIB1 := #Stage30Ready;
+
+   // المرحلة 40: نقل ما بعد خلاط 1 (ساقية 4 ثم بريمة 6)
+   #T_Stage40.TON(IN := #RunVAIB1, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage40Ready);
+   #RunSAQ4 := #Stage40Ready;
+   #RunSRW6 := #Stage40Ready;
+
+   // المرحلة 50: تشغيل خلاط 1 + فتح بوابة تفريغ الميزان GT_14 عند الطلب
+   #T_Stage50.TON(IN := #RunSRW6, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage50Ready);
+   #RunMIX1 := #Stage50Ready;
+   #T_WeigherDump.TON(IN := #RunMIX1 AND "DB_ProcessLineConfig".WeigherDumpReq,
+                      PT := "DB_ProcessLineConfig".WeigherDumpTime, Q => #DumpDone);
+   #RunGT14 := #RunMIX1 AND "DB_ProcessLineConfig".WeigherDumpReq AND NOT #DumpDone;
+
+   // المرحلة 60: زمن الخلط الجاف بالخلاط 1
+   #T_Mix1Dry.TON(IN := #RunMIX1 AND NOT #RunGT14,
+                  PT := "DB_ProcessLineConfig".Mix1DryTime, Q => #MixDoneNow);
+   IF #MixDoneNow THEN
+      #MixDone := TRUE;
+   END_IF;
+
+   // المرحلة 70: فتح بوابة تفريغ الخلاط 1 GT_15 فقط مع عمل المسار السفلي (SRW_6 + SAQ_4)
+   #T_MixerDump.TON(IN := #Active AND #MixDone AND #RunSRW6 AND #RunSAQ4,
+                    PT := "DB_ProcessLineConfig".MixerDumpTime, Q => #MixerDumpDone);
+   #RunGT15 := #Active AND #MixDone AND #RunSRW6 AND #RunSAQ4 AND NOT #MixerDumpDone;
+   IF #MixerDumpDone THEN
+      #MixDone := FALSE;
+   END_IF;
+
+   // نشر حالة الخط اللاحق الكاملة للتشخيص والمراقبة
+   #StepVal := 0;
+   IF #Faulted THEN
+      #StepVal := 900;
+   ELSIF #RunGT15 THEN
+      #StepVal := 70;
+   ELSIF #RunMIX1 AND #MixDone THEN
+      #StepVal := 60;
+   ELSIF #RunMIX1 THEN
+      #StepVal := 50;
+   ELSIF #RunSRW6 THEN
+      #StepVal := 40;
+   ELSIF #RunBLAWER THEN
+      #StepVal := 30;
+   ELSIF #RunSAQ5 THEN
+      #StepVal := 20;
+   ELSIF #Active THEN
+      #StepVal := 10;
+   END_IF;
+
+   "DB_ProcessLineConfig".Status.Enabled := #AutoOK;
+   "DB_ProcessLineConfig".Status.Running := #Active;
+   "DB_ProcessLineConfig".Status.Faulted := #Faulted;
+   "DB_ProcessLineConfig".Status.ActiveStep := INT_TO_WORD(#StepVal);
+   "DB_ProcessLineConfig".Status.FaultChannel := #FaultCh;
+   "DB_ProcessLineConfig".Status.FinalRouteSilo2 := #LatchedSilo2;
+   "DB_ProcessLineConfig".Status.Mix1Done := #MixDone;
+END_FUNCTION_BLOCK

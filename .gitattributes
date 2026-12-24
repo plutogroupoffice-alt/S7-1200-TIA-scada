@@ -1,0 +1,4 @@
+MAIN_MAIN.ilp -text
+VAR_GLOBAL.kgv -text
+plc/legacy/el101/*.db text eol=lf
+plc/current/tia_v17/line_control/* text eol=lf

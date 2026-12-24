@@ -1,0 +1,170 @@
+// Offline measurement logic for ONE ingredient. No actuator commands.
+// Fresh = one scan per NEW valid telegram, not per OB1 invocation.
+FUNCTION_BLOCK "FB_DoseReview"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Reset : Bool;
+      Arm : Bool;
+      Permit : Bool;
+      Fresh : Bool;
+      ScaleOK : Bool;
+      FeedOff : Bool;
+      FirstBin : Bool;
+      Gross_g : DInt;
+      PreviousFinal_g : DInt;
+      Target_g : DInt;
+      Flight_g : DInt;
+      Tolerance_g : DInt;
+      Capacity_g : DInt;
+      EmptyBand_g : DInt;
+      StableBand_g : DInt;
+      MaxGap : Time;
+      MaxCycle : Time;
+      MinSettle : Time;
+   END_VAR
+   VAR_OUTPUT
+      Phase : Int;
+      Fault : Int;
+      Baseline_g : DInt;
+      CutReached : Bool;
+      Actual_g : DInt;
+      Error_g : DInt;
+      ObservedFlight_g : DInt;
+      Accepted : Bool;
+   END_VAR
+   VAR
+      PrevArm : Bool;
+      Released : Bool;
+      Target : DInt;
+      Flight : DInt;
+      Tol : DInt;
+      RefWeight : DInt;
+      RefBand : DInt;
+      LowSample : DInt;
+      HighSample : DInt;
+      AtCut : DInt;
+      Samples : Int;
+      GapTimer : IEC_TIMER;
+      CycleTimer : IEC_TIMER;
+      SettleTimer : IEC_TIMER;
+   END_VAR
+   VAR_TEMP
+      Edge : Bool;
+      Active : Bool;
+      Net : DInt;
+   END_VAR
+BEGIN
+   #Edge := #Arm AND NOT #PrevArm AND #Released;
+   #PrevArm := #Arm;
+   IF NOT #Arm THEN #Released := TRUE; END_IF;
+   #Active := (#Phase >= 10) AND (#Phase <= 40);
+   #GapTimer.TON(IN := #Active AND NOT #Fresh, PT := #MaxGap);
+   #CycleTimer.TON(IN := #Active, PT := #MaxCycle);
+   #SettleTimer.TON(IN := (#Phase = 40) AND #FeedOff, PT := #MinSettle);
+   IF #Reset AND #FeedOff AND NOT #Arm THEN
+      #Phase := 0;
+      #Fault := 0;
+      #Accepted := FALSE;
+      #CutReached := FALSE;
+      #Samples := 0;
+      #Actual_g := 0;
+      #Error_g := 0;
+      #ObservedFlight_g := 0;
+      #Baseline_g := 0;
+      RETURN;
+   END_IF;
+   IF #Active AND (NOT #Permit OR NOT #ScaleOK OR #Reset) THEN
+      #Fault := 2;
+   ELSIF #GapTimer.Q OR #CycleTimer.Q THEN
+      #Fault := 3;
+   ELSIF #Active AND #Fresh AND ((#Gross_g < -#EmptyBand_g) OR (#Gross_g > #Capacity_g)) THEN
+      #Fault := 4;
+   ELSIF #Active AND ((#Target <> #Target_g) OR (#Flight <> #Flight_g) OR (#Tol <> #Tolerance_g)) THEN
+      #Fault := 5;
+   ELSE
+      CASE #Phase OF
+         0:
+            IF #Edge THEN
+               IF NOT #FeedOff OR NOT #Permit OR NOT #ScaleOK OR #Reset OR
+                  (#Capacity_g <= 0) OR (#Capacity_g > 500000000) OR
+                  (#Target_g <= 0) OR (#Target_g > #Capacity_g) OR
+                  (#Flight_g < 0) OR (#Flight_g >= #Target_g) OR
+                  (#Tolerance_g < 0) OR (#Tolerance_g >= #Target_g) OR
+                  (#StableBand_g < 0) OR (#StableBand_g > #Tolerance_g) OR
+                  (#EmptyBand_g < 0) OR (#EmptyBand_g > #Capacity_g) OR
+                  (#PreviousFinal_g < 0) OR (#PreviousFinal_g > #Capacity_g) OR
+                  (#MaxGap <= T#0ms) OR (#MinSettle <= T#0ms) OR (#MaxCycle <= #MinSettle) THEN
+                  #Fault := 1;
+               ELSE
+                  #Target := #Target_g;
+                  #Flight := #Flight_g;
+                  #Tol := #Tolerance_g;
+                  IF #FirstBin THEN
+                     #RefWeight := 0;
+                     #RefBand := #EmptyBand_g;
+                  ELSE
+                     #RefWeight := #PreviousFinal_g;
+                     #RefBand := #StableBand_g;
+                  END_IF;
+                  #Phase := 10;
+               END_IF;
+            END_IF;
+         10, 40:
+            IF NOT #FeedOff THEN
+               #Fault := 6;
+            ELSIF #Fresh AND ((#Phase = 10) OR #SettleTimer.Q) THEN
+               IF #Samples = 0 THEN
+                  #LowSample := #Gross_g;
+                  #HighSample := #Gross_g;
+               END_IF;
+               #LowSample := MIN(IN1 := #LowSample, IN2 := #Gross_g);
+               #HighSample := MAX(IN1 := #HighSample, IN2 := #Gross_g);
+               #Samples := #Samples + 1;
+               IF (#HighSample - #LowSample) > #StableBand_g THEN
+                  #Samples := 0;
+               ELSIF #Samples >= 5 THEN
+                  #Samples := 0;
+                  IF #Phase = 10 THEN
+                     IF (ABS(#Gross_g - #RefWeight) > #RefBand) OR
+                        ((#Gross_g + #Target + #Tol) > #Capacity_g) THEN
+                        #Fault := 7;
+                     ELSE
+                        #Baseline_g := #Gross_g;
+                        #Phase := 20;
+                     END_IF;
+                  ELSE
+                     #Actual_g := #Gross_g - #Baseline_g;
+                     #Error_g := #Actual_g - #Target;
+                     #ObservedFlight_g := #Gross_g - #AtCut;
+                     IF (ABS(#Error_g) > #Tol) OR (#ObservedFlight_g < -#StableBand_g) THEN
+                        #Fault := 8;
+                     ELSE
+                        #Accepted := TRUE;
+                        #Phase := 50;
+                     END_IF;
+                  END_IF;
+               END_IF;
+            END_IF;
+         20:
+            IF #Fresh THEN
+               #Net := #Gross_g - #Baseline_g;
+               IF (#Net < -#StableBand_g) OR (#Net > (#Target + #Tol)) THEN
+                  #Fault := 9;
+               ELSIF #Net >= (#Target - #Flight) THEN
+                  #AtCut := #Gross_g;
+                  #CutReached := TRUE;
+                  #Phase := 30;
+               END_IF;
+            END_IF;
+         30:
+            IF #FeedOff THEN #Phase := 40; END_IF;
+         50, 99: RETURN;
+         ELSE #Fault := 10;
+      END_CASE;
+   END_IF;
+   IF #Fault <> 0 THEN
+      #Phase := 99;
+      #Accepted := FALSE;
+   END_IF;
+END_FUNCTION_BLOCK

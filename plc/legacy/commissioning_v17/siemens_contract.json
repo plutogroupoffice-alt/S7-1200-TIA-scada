@@ -1,0 +1,913 @@
+{
+  "archive": {
+    "value": "b3aaaefa47502058b5dcd604aa7569c926ee03d726934c5fda4afbe41ec00e6e",
+    "source": "TIA_ARCHIVE",
+    "evidence": "f4b70bcab0eeb0bbf9ebd7289b33bbe497181f52:feed control.zap17",
+    "status": "VERIFIED"
+  },
+  "cpu": {
+    "value": "1214C AC/DC/Rly 6ES7 214-1BG40-0XB0",
+    "source": "TIA_ARCHIVE",
+    "evidence": "PEData.plf CPU strings",
+    "status": "UNVERIFIED"
+  },
+  "firmware": {
+    "value": "V4.2",
+    "source": "TIA_ARCHIVE",
+    "evidence": "Offline CPU profile; online version unknown",
+    "status": "UNVERIFIED"
+  },
+  "db": {
+    "value": 100,
+    "source": "TIA_ARCHIVE",
+    "evidence": "PEData.plf DB_SCADA_CW +66 offline number",
+    "status": "VERIFIED"
+  },
+  "scaleDB": {
+    "value": 2,
+    "source": "TIA_ARCHIVE",
+    "evidence": "PEData.plf DB_BST106 +66",
+    "status": "VERIFIED"
+  },
+  "protocol": {
+    "value": "REQ2",
+    "source": "SCL",
+    "evidence": "FC_DoseSim MonitorProtocol",
+    "status": "VERIFIED"
+  },
+  "sizeBytes": {
+    "value": 38,
+    "source": "SCL",
+    "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+    "status": "VERIFIED"
+  },
+  "layout": {
+    "Signature": {
+      "value": {
+        "type": "Word",
+        "bit": 0
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "Quality": {
+      "value": {
+        "type": "Word",
+        "bit": 16
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "Weight_kg": {
+      "value": {
+        "type": "Real",
+        "bit": 32
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "MonitorProtocol": {
+      "value": {
+        "type": "DWord",
+        "bit": 64
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "ReviewRequest": {
+      "value": {
+        "type": "Word",
+        "bit": 96
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "ReviewMode": {
+      "value": {
+        "type": "Word",
+        "bit": 112
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "EmergencyState": {
+      "value": {
+        "type": "Word",
+        "bit": 128
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "SeenHealthy": {
+      "value": {
+        "type": "Bool",
+        "bit": 144
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "AckArmed": {
+      "value": {
+        "type": "Bool",
+        "bit": 145
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "RequestPacket": {
+      "value": {
+        "type": "DWord",
+        "bit": 160
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "Decision": {
+      "value": {
+        "type": "DWord",
+        "bit": 192
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "StartEvent": {
+      "value": {
+        "type": "Word",
+        "bit": 224
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "StopEvent": {
+      "value": {
+        "type": "Word",
+        "bit": 240
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "SessionReady": {
+      "value": {
+        "type": "Bool",
+        "bit": 256
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "RequestedTK": {
+      "value": {
+        "type": "Word",
+        "bit": 272
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    },
+    "RequestedSpeed": {
+      "value": {
+        "type": "Word",
+        "bit": 288
+      },
+      "source": "SCL",
+      "evidence": "Generated DB_SCADA_CW STRUCT; archive offsets not independently exported",
+      "status": "VERIFIED"
+    }
+  },
+  "archiveLayout": {
+    "value": null,
+    "source": "TIA_ARCHIVE",
+    "evidence": "Need TIA standard DB offset export",
+    "status": "UNVERIFIED"
+  },
+  "emergency": {
+    "value": "%I0.0",
+    "source": "CROSS_REFERENCE",
+    "evidence": "XRef FC3 bit 0",
+    "status": "VERIFIED"
+  },
+  "chain": {
+    "value": [
+      "OB1",
+      "FC_DoseSim",
+      "FC_ManualRequests"
+    ],
+    "source": "CROSS_REFERENCE",
+    "evidence": "XRef rels 279→1127→1108",
+    "status": "VERIFIED"
+  },
+  "packets": {
+    "RequestPacket": {
+      "value": {
+        "sequence": "31:16",
+        "channel": "15:8",
+        "action": "7:0"
+      },
+      "source": "SCL",
+      "evidence": "05_FC_DoseSim.scl / FC_ManualRequests",
+      "status": "VERIFIED"
+    },
+    "Decision": {
+      "value": {
+        "sequence": "31:16",
+        "channel": "15:8",
+        "result": "7:0"
+      },
+      "source": "SCL",
+      "evidence": "05_FC_DoseSim.scl / FC_ManualRequests",
+      "status": "VERIFIED"
+    }
+  },
+  "commands": {
+    "value": [
+      {
+        "action": 1,
+        "decision": 1
+      },
+      {
+        "action": 2,
+        "decision": 2
+      },
+      {
+        "action": 11,
+        "decision": 11
+      },
+      {
+        "action": 12,
+        "decision": 12
+      },
+      {
+        "action": 13,
+        "decision": 13
+      }
+    ],
+    "source": "SCL",
+    "evidence": "05_FC_DoseSim.scl / FC_ManualRequests success echoes action; TK only 11..13, stop 2",
+    "status": "VERIFIED"
+  },
+  "rejected": {
+    "value": {
+      "3": "invalid",
+      "4": "mode/emergency",
+      "5": "trip",
+      "6": "session initialization",
+      "7": "TK occupied"
+    },
+    "source": "SCL",
+    "evidence": "05_FC_DoseSim.scl / FC_ManualRequests",
+    "status": "VERIFIED"
+  },
+  "channels": {
+    "srw_1": {
+      "value": {
+        "tag": "srw_1",
+        "output": "%Q2.0",
+        "overload": "%I2.0",
+        "channel": 1
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "saq_1": {
+      "value": {
+        "tag": "saq_1",
+        "output": "%Q2.1",
+        "overload": "%I2.1",
+        "channel": 2
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_2": {
+      "value": {
+        "tag": "srw_2",
+        "output": "%Q2.2",
+        "overload": "%I2.2",
+        "channel": 3
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_3": {
+      "value": {
+        "tag": "srw_3",
+        "output": "%Q2.3",
+        "overload": "%I2.3",
+        "channel": 4
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "saq_2": {
+      "value": {
+        "tag": "saq_2",
+        "output": "%Q2.4",
+        "overload": "%I2.4",
+        "channel": 5
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_4": {
+      "value": {
+        "tag": "srw_4",
+        "output": "%Q2.5",
+        "overload": "%I2.5",
+        "channel": 6
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_1": {
+      "value": {
+        "tag": "tk_1",
+        "output": "%Q2.6",
+        "overload": "%I4.5",
+        "channel": 7
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_2": {
+      "value": {
+        "tag": "tk_2",
+        "output": "%Q2.7",
+        "overload": "%I4.6",
+        "channel": 8
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_3": {
+      "value": {
+        "tag": "tk_3",
+        "output": "%Q3.0",
+        "overload": "%I4.7",
+        "channel": 9
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_4": {
+      "value": {
+        "tag": "tk_4",
+        "output": "%Q3.1",
+        "overload": "%I5.0",
+        "channel": 10
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_5": {
+      "value": {
+        "tag": "tk_5",
+        "output": "%Q3.2",
+        "overload": "%I5.1",
+        "channel": 11
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_6": {
+      "value": {
+        "tag": "tk_6",
+        "output": "%Q3.3",
+        "overload": "%I5.2",
+        "channel": 12
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_7": {
+      "value": {
+        "tag": "tk_7",
+        "output": "%Q3.4",
+        "overload": "%I5.3",
+        "channel": 13
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_8": {
+      "value": {
+        "tag": "tk_8",
+        "output": "%Q3.5",
+        "overload": "%I5.4",
+        "channel": 14
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_9": {
+      "value": {
+        "tag": "tk_9",
+        "output": "%Q3.6",
+        "overload": "%I5.5",
+        "channel": 15
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "tk_10": {
+      "value": {
+        "tag": "tk_10",
+        "output": "%Q3.7",
+        "overload": "%I5.6",
+        "channel": 16
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "mill_1": {
+      "value": {
+        "tag": "mill_1",
+        "output": "%Q4.0",
+        "overload": "%I2.6",
+        "channel": 17
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "f_mill_1": {
+      "value": {
+        "tag": "f_mill_1",
+        "output": "%Q4.1",
+        "overload": "%I4.3",
+        "channel": 18
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_5": {
+      "value": {
+        "tag": "srw_5",
+        "output": "%Q4.2",
+        "overload": "%I2.7",
+        "channel": 19
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "saq_3": {
+      "value": {
+        "tag": "saq_3",
+        "output": "%Q4.3",
+        "overload": "%I3.0",
+        "channel": 20
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "mix_1": {
+      "value": {
+        "tag": "mix_1",
+        "output": "%Q4.4",
+        "overload": "%I3.1",
+        "channel": 21
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_6": {
+      "value": {
+        "tag": "srw_6",
+        "output": "%Q4.5",
+        "overload": "%I3.2",
+        "channel": 22
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "saq_4": {
+      "value": {
+        "tag": "saq_4",
+        "output": "%Q4.6",
+        "overload": "%I3.3",
+        "channel": 23
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "vaib_1": {
+      "value": {
+        "tag": "vaib_1",
+        "output": "%Q4.7",
+        "overload": "%I3.4",
+        "channel": 24
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "mill_2": {
+      "value": {
+        "tag": "mill_2",
+        "output": "%Q5.0",
+        "overload": "%I3.5",
+        "channel": 25
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "f_mill_2": {
+      "value": {
+        "tag": "f_mill_2",
+        "output": "%Q5.1",
+        "overload": "%I4.4",
+        "channel": 26
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "mix_2": {
+      "value": {
+        "tag": "mix_2",
+        "output": "%Q5.2",
+        "overload": "%I3.6",
+        "channel": 27
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_7": {
+      "value": {
+        "tag": "srw_7",
+        "output": "%Q5.3",
+        "overload": "%I3.7",
+        "channel": 28
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "saq_5": {
+      "value": {
+        "tag": "saq_5",
+        "output": "%Q5.4",
+        "overload": "%I4.0",
+        "channel": 29
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_8": {
+      "value": {
+        "tag": "srw_8",
+        "output": "%Q5.5",
+        "overload": "%I4.1",
+        "channel": 30
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "srw_9": {
+      "value": {
+        "tag": "srw_9",
+        "output": "%Q5.6",
+        "overload": "%I4.2",
+        "channel": 31
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "sarena": {
+      "value": {
+        "tag": "sarena",
+        "output": "%Q5.7",
+        "overload": "NOT_MAPPED",
+        "channel": 32
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_1": {
+      "value": {
+        "tag": "gt_1",
+        "output": "%Q6.0",
+        "overload": "NOT_MAPPED",
+        "channel": 33
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_2": {
+      "value": {
+        "tag": "gt_2",
+        "output": "%Q6.1",
+        "overload": "NOT_MAPPED",
+        "channel": 34
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_3": {
+      "value": {
+        "tag": "gt_3",
+        "output": "%Q6.2",
+        "overload": "NOT_MAPPED",
+        "channel": 35
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_4": {
+      "value": {
+        "tag": "gt_4",
+        "output": "%Q6.3",
+        "overload": "NOT_MAPPED",
+        "channel": 36
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_5": {
+      "value": {
+        "tag": "gt_5",
+        "output": "%Q6.4",
+        "overload": "NOT_MAPPED",
+        "channel": 37
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_6": {
+      "value": {
+        "tag": "gt_6",
+        "output": "%Q6.5",
+        "overload": "NOT_MAPPED",
+        "channel": 38
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_7": {
+      "value": {
+        "tag": "gt_7",
+        "output": "%Q6.6",
+        "overload": "NOT_MAPPED",
+        "channel": 39
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_8": {
+      "value": {
+        "tag": "gt_8",
+        "output": "%Q6.7",
+        "overload": "NOT_MAPPED",
+        "channel": 40
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_9": {
+      "value": {
+        "tag": "gt_9",
+        "output": "%Q7.0",
+        "overload": "NOT_MAPPED",
+        "channel": 41
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_10": {
+      "value": {
+        "tag": "gt_10",
+        "output": "%Q7.1",
+        "overload": "NOT_MAPPED",
+        "channel": 42
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_11": {
+      "value": {
+        "tag": "gt_11",
+        "output": "%Q7.2",
+        "overload": "NOT_MAPPED",
+        "channel": 43
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_12": {
+      "value": {
+        "tag": "gt_12",
+        "output": "%Q7.3",
+        "overload": "NOT_MAPPED",
+        "channel": 44
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_13": {
+      "value": {
+        "tag": "gt_13",
+        "output": "%Q7.4",
+        "overload": "NOT_MAPPED",
+        "channel": 45
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_14": {
+      "value": {
+        "tag": "gt_14",
+        "output": "%Q7.5",
+        "overload": "NOT_MAPPED",
+        "channel": 46
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_15": {
+      "value": {
+        "tag": "gt_15",
+        "output": "%Q7.6",
+        "overload": "NOT_MAPPED",
+        "channel": 47
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "gt_16": {
+      "value": {
+        "tag": "gt_16",
+        "output": "%Q7.7",
+        "overload": "NOT_MAPPED",
+        "channel": 48
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "blawer": {
+      "value": {
+        "tag": "blawer",
+        "output": "%Q8.0",
+        "overload": "%I5.7",
+        "channel": 49
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    },
+    "q_siren_2": {
+      "value": {
+        "tag": "q_siren_2",
+        "output": "%Q8.4",
+        "overload": "NOT_MAPPED",
+        "channel": 53
+      },
+      "source": "SCL",
+      "evidence": "IO.csv → generated CASE #Channel; Q assignment not proven",
+      "status": "UNVERIFIED"
+    }
+  },
+  "exceptions": {
+    "value": [
+      "sarena",
+      "gt_1",
+      "gt_2",
+      "gt_3",
+      "gt_4",
+      "gt_5",
+      "gt_6",
+      "gt_7",
+      "gt_8",
+      "gt_9",
+      "gt_10",
+      "gt_11",
+      "gt_12",
+      "gt_13",
+      "gt_14",
+      "gt_15",
+      "gt_16",
+      "q_siren_2"
+    ],
+    "source": "SCL",
+    "evidence": "No mapped trip in channel CASE; engineering disposition required",
+    "status": "FIELD_REQUIRED"
+  },
+  "events": {
+    "value": {
+      "StartEvent": "channel",
+      "StopEvent": "channel",
+      "clear": "each scan"
+    },
+    "source": "SCL",
+    "evidence": "05_FC_DoseSim.scl / FC_ManualRequests",
+    "status": "VERIFIED"
+  },
+  "execution": {
+    "value": null,
+    "source": "CROSS_REFERENCE",
+    "evidence": "No absolute Q references in pinned XRef; indirect writes unresolved",
+    "status": "UNVERIFIED"
+  },
+  "feedback": {
+    "value": null,
+    "source": "FIELD_TEST",
+    "evidence": "Independent movement/position feedback not proven",
+    "status": "FIELD_REQUIRED"
+  },
+  "states": {
+    "value": [
+      "SENT",
+      "PLC_ACCEPTED",
+      "PLC_ACCEPTED_NO_Q_CHANGE",
+      "OUTPUT_ON",
+      "OUTPUT_OFF",
+      "OVERLOAD_INPUT",
+      "REJECTED_SEQUENCE",
+      "REJECTED",
+      "TIMEOUT",
+      "DISCONNECTED",
+      "STALE",
+      "FEEDBACK_UNAVAILABLE"
+    ],
+    "source": "FIELD_TEST",
+    "evidence": "Client vocabulary; not PLC decision codes or witnessed transitions",
+    "status": "UNVERIFIED"
+  },
+  "quality": {
+    "value": [
+      "LIVE",
+      "STALE",
+      "DISCONNECTED"
+    ],
+    "source": "FIELD_TEST",
+    "evidence": "Proposed observation classes; no field trace",
+    "status": "UNVERIFIED"
+  },
+  "timeout": {
+    "value": null,
+    "source": "FIELD_TEST",
+    "evidence": "No validated end-to-end bound; immediate decision read then up to 12 retries at 20 ms plus IO",
+    "status": "FIELD_REQUIRED"
+  },
+  "capability": {
+    "value": null,
+    "source": "FIELD_TEST",
+    "evidence": "Physical manual execution, automatic dispatch and loss/restart behavior not witnessed",
+    "status": "FIELD_REQUIRED"
+  }
+}

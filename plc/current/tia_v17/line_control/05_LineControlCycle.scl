@@ -1,0 +1,368 @@
+﻿// ===========================================================================
+// 05_LineControlCycle.scl — دورة المسح الكاملة لخط الأعلاف (TIA Portal V17)
+// يحتوي على:
+//   1. FC_LineTrips             — قراءة مداخل الأوفرلود %I إلى DB_OutputStatus.Trip[]
+//   2. FC_ManualCommandHandler  — معالجة أوامر اليدوي الفردية المحمية بالأوفرلود
+//   3. FC_OutputStatusControl   — المالك الوحيد لمخارج F1 (%Q2.0..%Q8.4 + %Q4.2 مفصول)
+//   4. FC_LineControlCycle      — دورة OB1 الكاملة: الميزان → المداخل → المشرف →
+//                                 التنسيب → الاستقبال → الخط اللاحق → المخارج
+//   5. FC_DoseSim               — مدخل OB1 المتوافق مع مشاريع V17 الأقدم
+// ===========================================================================
+
+FUNCTION "FC_LineTrips" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+BEGIN
+   // TRUE = أوفرلود نشط (مطابق لخريطة IO.csv)
+   "DB_OutputStatus".Trip[1] := %I2.0; // SRW_1_OVERLOAD
+   "DB_OutputStatus".Trip[2] := %I2.1; // SAQ_1_OVERLOAD
+   "DB_OutputStatus".Trip[3] := %I2.2; // SRW_2_OVERLOAD
+   "DB_OutputStatus".Trip[4] := %I2.3; // SRW_3_OVERLOAD
+   "DB_OutputStatus".Trip[5] := %I2.4; // SAQ_2_OVERLOAD
+   "DB_OutputStatus".Trip[6] := %I2.5; // SRW_4_OVERLOAD
+   "DB_OutputStatus".Trip[7] := %I4.5; // TK_1_OVERLOAD
+   "DB_OutputStatus".Trip[8] := %I4.6; // TK_2_OVERLOAD
+   "DB_OutputStatus".Trip[9] := %I4.7; // TK_3_OVERLOAD
+   "DB_OutputStatus".Trip[10] := %I5.0; // TK_4_OVERLOAD
+   "DB_OutputStatus".Trip[11] := %I5.1; // TK_5_OVERLOAD
+   "DB_OutputStatus".Trip[12] := %I5.2; // TK_6_OVERLOAD
+   "DB_OutputStatus".Trip[13] := %I5.3; // TK_7_OVERLOAD
+   "DB_OutputStatus".Trip[14] := %I5.4; // TK_8_OVERLOAD
+   "DB_OutputStatus".Trip[15] := %I5.5; // TK_9_OVERLOAD
+   "DB_OutputStatus".Trip[16] := %I5.6; // TK_10_OVERLOAD
+   "DB_OutputStatus".Trip[17] := %I2.6; // MILL_1_OVERLOAD
+   "DB_OutputStatus".Trip[18] := %I4.3; // F_MILL_1_OVERLOAD
+   "DB_OutputStatus".Trip[19] := FALSE;
+   "DB_OutputStatus".Trip[20] := %I3.0; // SAQ_3_OVERLOAD
+   "DB_OutputStatus".Trip[21] := %I3.1; // MIX_1_OVERLOAD
+   "DB_OutputStatus".Trip[22] := %I3.2; // SRW_6_OVERLOAD
+   "DB_OutputStatus".Trip[23] := %I3.3; // SAQ_4_OVERLOAD
+   "DB_OutputStatus".Trip[24] := %I3.4; // VAIB_1_OVERLOAD
+   "DB_OutputStatus".Trip[25] := %I3.5; // MILL_2_OVERLOAD
+   "DB_OutputStatus".Trip[26] := %I4.4; // F_MILL_2_OVERLOAD
+   "DB_OutputStatus".Trip[27] := %I3.6; // MIX_2_OVERLOAD
+   "DB_OutputStatus".Trip[28] := %I3.7; // SRW_7_OVERLOAD
+   "DB_OutputStatus".Trip[29] := %I4.0; // SAQ_5_OVERLOAD
+   "DB_OutputStatus".Trip[30] := %I4.1; // SRW_8_OVERLOAD
+   "DB_OutputStatus".Trip[31] := %I4.2; // SRW_9_OVERLOAD
+   "DB_OutputStatus".Trip[32] := FALSE;
+   "DB_OutputStatus".Trip[33] := FALSE;
+   "DB_OutputStatus".Trip[34] := FALSE;
+   "DB_OutputStatus".Trip[35] := FALSE;
+   "DB_OutputStatus".Trip[36] := FALSE;
+   "DB_OutputStatus".Trip[37] := FALSE;
+   "DB_OutputStatus".Trip[38] := FALSE;
+   "DB_OutputStatus".Trip[39] := FALSE;
+   "DB_OutputStatus".Trip[40] := FALSE;
+   "DB_OutputStatus".Trip[41] := FALSE;
+   "DB_OutputStatus".Trip[42] := FALSE;
+   "DB_OutputStatus".Trip[43] := FALSE;
+   "DB_OutputStatus".Trip[44] := FALSE;
+   "DB_OutputStatus".Trip[45] := FALSE;
+   "DB_OutputStatus".Trip[46] := FALSE;
+   "DB_OutputStatus".Trip[47] := FALSE;
+   "DB_OutputStatus".Trip[48] := FALSE;
+   "DB_OutputStatus".Trip[49] := %I5.7; // BLAWER_OVERLOAD
+   "DB_OutputStatus".Trip[50] := FALSE;
+   "DB_OutputStatus".Trip[51] := FALSE;
+   "DB_OutputStatus".Trip[52] := FALSE;
+   "DB_OutputStatus".Trip[53] := FALSE;
+END_FUNCTION
+
+FUNCTION "FC_ManualCommandHandler" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.3
+VAR_TEMP
+   Index : Int;
+   Owner : Int;
+   Packet : DWord;
+   Channel : Int;
+   Action : Int;
+   Result : Int;
+   IsTK : Bool;
+END_VAR
+BEGIN
+   "DB_SCADA_CW".StartEvent := W#16#0;
+   "DB_SCADA_CW".StopEvent := W#16#0;
+   #Owner := WORD_TO_INT("DB_SCADA_CW".RequestedTK);
+
+   // إسقاط فوري لأي أمر يدوي عند سقوط ManualReady أو ظهور أوفرلود
+   FOR #Index := 1 TO 53 DO
+      IF NOT "DB_SCADA_CW".ManualReady OR "DB_OutputStatus".Trip[#Index] THEN
+         "DB_OutputStatus".ManualRun[#Index] := FALSE;
+      END_IF;
+   END_FOR;
+
+   IF (#Owner >= 1) AND (#Owner <= 10) THEN
+      IF NOT "DB_OutputStatus".ManualRun[#Owner + 6] THEN
+         #Owner := 0;
+      END_IF;
+   ELSE
+      #Owner := 0;
+   END_IF;
+   IF #Owner = 0 THEN
+      "DB_SCADA_CW".RequestedTK := W#16#0;
+      "DB_SCADA_CW".RequestedSpeed := W#16#0;
+   END_IF;
+
+   #Packet := "DB_SCADA_CW".RequestPacket;
+   IF ((#Packet AND DW#16#FFFF0000) = DW#16#0) OR
+      ((#Packet AND DW#16#FFFF0000) = ("DB_SCADA_CW".Decision AND DW#16#FFFF0000)) THEN
+      RETURN;
+   END_IF;
+
+   #Channel := DWORD_TO_INT(SHR(IN := #Packet, N := 8) AND DW#16#FF);
+   #Action := DWORD_TO_INT(#Packet AND DW#16#FF);
+   #IsTK := (#Channel >= 7) AND (#Channel <= 16);
+   #Result := 3;
+
+   // القناة 19 ملغاة، والقناة 32 للسرينة الأولى (إنذار فقط)، و50..52 غير مخصصة
+   IF (((#Channel >= 1) AND (#Channel <= 49)) AND (#Channel <> 19) AND (#Channel <> 32)) OR (#Channel = 53) THEN
+      IF NOT "DB_SCADA_CW".ManualReady THEN
+         #Result := 4;
+      ELSIF #Action = 2 THEN
+         "DB_OutputStatus".ManualRun[#Channel] := FALSE;
+         "DB_SCADA_CW".StopEvent := INT_TO_WORD(#Channel);
+         IF #IsTK AND (#Owner = (#Channel - 6)) THEN
+            "DB_SCADA_CW".RequestedTK := W#16#0;
+            "DB_SCADA_CW".RequestedSpeed := W#16#0;
+         END_IF;
+         #Result := 2;
+      ELSIF (#IsTK AND (#Action >= 11) AND (#Action <= 13)) OR (NOT #IsTK AND (#Action = 1)) THEN
+         IF "DB_OutputStatus".Trip[#Channel] THEN
+            #Result := 5;
+         ELSIF #IsTK AND (#Owner <> 0) THEN
+            #Result := 7;
+         ELSE
+            IF #IsTK THEN
+               "DB_SCADA_CW".RequestedTK := INT_TO_WORD(#Channel - 6);
+               "DB_SCADA_CW".RequestedSpeed := INT_TO_WORD(#Action - 10);
+            END_IF;
+            "DB_OutputStatus".ManualRun[#Channel] := TRUE;
+            "DB_SCADA_CW".StartEvent := INT_TO_WORD(#Channel);
+            #Result := #Action;
+         END_IF;
+      END_IF;
+   END_IF;
+   "DB_SCADA_CW".Decision := (#Packet AND DW#16#FFFFFF00) OR INT_TO_DWORD(#Result);
+END_FUNCTION
+
+FUNCTION "FC_OutputStatusControl" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.4
+VAR_TEMP
+   Index : Int;
+   Audible : Bool;
+   Muted : Bool;
+   ClockResult : Int;
+   Stamp : DTL;
+   Pulse : Bool;
+   Gate : Int;
+END_VAR
+BEGIN
+   #Audible := FALSE;
+   #Muted := FALSE;
+   FOR #Index := 1 TO 53 DO
+      "DB_OutputStatus".Silenced[#Index] := "DB_OutputStatus".Trip[#Index] AND
+                                           ("DB_OutputStatus".Silenced[#Index] OR "DB_OutputStatus".MuteRequest);
+      #Audible := #Audible OR ("DB_OutputStatus".Trip[#Index] AND NOT "DB_OutputStatus".Silenced[#Index]);
+      #Muted := #Muted OR "DB_OutputStatus".Silenced[#Index];
+   END_FOR;
+   "DB_OutputStatus".AlarmMuted := "DB_OutputStatus".ALM_FEED_TMO AND
+                                   ("DB_OutputStatus".AlarmMuted OR "DB_OutputStatus".MuteRequest);
+
+   #ClockResult := RD_SYS_T(OUT => #Stamp);
+   #Pulse := TRUE;
+   IF #ClockResult = 0 THEN
+      #Pulse := #Stamp.NANOSECOND < UDINT#500000000;
+   END_IF;
+
+   #Gate := "DB_ReceivingSequence".Gate;
+
+   // بريمات وسواقي الاستقبال (يدوي ∪ تسلسل الاستقبال)
+   %Q2.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[1] OR "DB_ReceivingSequence".RunSRW1); // SRW_1
+   %Q2.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[2] OR "DB_ReceivingSequence".RunSAQ1); // SAQ_1
+   %Q2.2 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[3] OR "DB_ReceivingSequence".RunSRW2); // SRW_2
+   %Q2.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[4] OR "DB_ReceivingSequence".RunSRW3); // SRW_3
+   %Q2.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[5] OR "DB_ReceivingSequence".RunSAQ2); // SAQ_2
+   %Q2.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[6] OR "DB_ReceivingSequence".RunSRW4); // SRW_4
+
+   // بريمات التنسيب TK_1..TK_10 (يدوي ∪ دورة التنسيب التراكمي DB_LineControlRuntime)
+   %Q2.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[7] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[1])); // TK_1
+   %Q2.7 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[8] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[2])); // TK_2
+   %Q3.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[9] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[3])); // TK_3
+   %Q3.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[10] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[4])); // TK_4
+   %Q3.2 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[11] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[5])); // TK_5
+   %Q3.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[12] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[6])); // TK_6
+   %Q3.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[13] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[7])); // TK_7
+   %Q3.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[14] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[8])); // TK_8
+   %Q3.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[15] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[9])); // TK_9
+   %Q3.7 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[16] OR ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[10])); // TK_10
+
+   // الجرش والخلط والغربلة والطحن والتوزيع النهائي والإنذار الأول
+   %Q4.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[17] OR "DB_ReceivingSequence".RunMill1); // MILL_1
+   %Q4.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[18] OR "DB_ReceivingSequence".RunFeeder1); // F_MILL_1
+   %Q4.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[20] OR "DB_ReceivingSequence".RunSAQ3); // SAQ_3
+   %Q4.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[21] OR "DB_ProcessLineSequence".RunMIX1); // MIX_1
+   %Q4.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[22] OR "DB_ProcessLineSequence".RunSRW6); // SRW_6
+   %Q4.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[23] OR "DB_ProcessLineSequence".RunSAQ4); // SAQ_4
+   %Q4.7 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[24] OR "DB_ProcessLineSequence".RunVAIB1); // VAIB_1
+   %Q5.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[25] OR "DB_ProcessLineSequence".RunMILL2); // MILL_2
+   %Q5.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[26] OR "DB_ProcessLineSequence".RunFeeder2); // F_MILL_2
+   %Q5.2 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[27] OR "DB_ProcessLineSequence".RunMIX2); // MIX_2
+   %Q5.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[28] OR "DB_ProcessLineSequence".RunSRW7); // SRW_7
+   %Q5.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[29] OR "DB_ProcessLineSequence".RunSAQ5); // SAQ_5
+   %Q5.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[30] OR "DB_ProcessLineSequence".RunSRW8); // SRW_8
+   %Q5.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[31] OR "DB_ProcessLineSequence".RunSRW9); // SRW_9
+   %Q5.7 := "DB_OutputStatus".Armed AND #Audible; // SARENA
+
+   // مخارج البوابات GT_1..GT_16
+   %Q6.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[33] OR "DB_ReceivingSequence".RunG1); // GT_1
+   %Q6.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[34] OR (#Gate = 2)); // GT_2
+   %Q6.2 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[35] OR (#Gate = 3)); // GT_3
+   %Q6.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[36] OR (#Gate = 4)); // GT_4
+   %Q6.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[37] OR (#Gate = 5)); // GT_5
+   %Q6.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[38] OR (#Gate = 6)); // GT_6
+   %Q6.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[39] OR (#Gate = 7)); // GT_7
+   %Q6.7 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[40] OR (#Gate = 8)); // GT_8
+   %Q7.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[41] OR (#Gate = 9)); // GT_9
+   %Q7.1 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[42] OR (#Gate = 10)); // GT_10
+   %Q7.2 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[43] OR (#Gate = 11)); // GT_11
+   %Q7.3 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[44] OR (#Gate = 12)); // GT_12
+   %Q7.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[45] OR (#Gate = 13)); // GT_13
+   %Q7.5 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[46] OR "DB_ProcessLineSequence".RunGT14); // GT_14
+   %Q7.6 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[47] OR "DB_ProcessLineSequence".RunGT15); // GT_15
+   %Q7.7 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[48] OR "DB_ProcessLineSequence".RunGT16); // GT_16
+
+   // البلاور والسرينة الثانية
+   %Q8.0 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[49] OR "DB_ProcessLineSequence".RunBLAWER); // BLAWER
+   %Q8.4 := "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[53] OR ("DB_SCADA_CW".ManualReady AND ("DB_OutputStatus".WAIT_ADD_LMP OR
+      ("DB_OutputStatus".ALM_FEED_TMO AND NOT "DB_OutputStatus".AlarmMuted AND #Pulse)))); // Q_SIREN_2
+
+   // القناة الملغاة تبقى مفصولة دائماً
+   %Q4.2 := FALSE;
+
+   // نشر أعلام حالة التشغيل والكتم على DB3 بعد تحديث جميع المخارج
+   "DB_SCADA_CW".LineFlags := W#16#0;
+   IF "DB_OutputStatus".Armed THEN
+      "DB_SCADA_CW".LineFlags := "DB_SCADA_CW".LineFlags OR W#16#01;
+   END_IF;
+   IF #Muted AND NOT #Audible THEN
+      "DB_SCADA_CW".LineFlags := "DB_SCADA_CW".LineFlags OR W#16#04;
+   END_IF;
+END_FUNCTION
+
+FUNCTION "FC_DoseRuntimeBridge" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+VAR_TEMP
+   TankIndex : Int;
+END_VAR
+BEGIN
+   // ربط دورة التنسيب التراكمي بالبيانات الحقيقية (تظل آمنة حتى توصيل فيدباك الموقع)
+   "DB_LineControlRuntime".Stimulus.Permit := "DB_OutputStatus".Armed AND ("DB_SCADA_CW".ReviewMode = W#16#2);
+   "DB_LineControlRuntime".Stimulus.ScaleOK := "DB_BST106".LinkHealthy AND "DB_BST106".Valid;
+   "DB_LineControlRuntime".Stimulus.Fresh := "DB_BST106".Fresh;
+   "DB_LineControlRuntime".Stimulus.Gross_g := "DB_BST106".Weight_g;
+   FOR #TankIndex := 1 TO 10 DO
+      "DB_LineControlRuntime".Stimulus.Trip[#TankIndex] := "DB_OutputStatus".Trip[#TankIndex + 6];
+   END_FOR;
+   "DB_DoseInstance"(
+      StartReq := "DB_LineControlRuntime".Stimulus.StartReq,
+      StopReq := "DB_LineControlRuntime".Stimulus.StopReq OR NOT "DB_OutputStatus".Armed,
+      ResetReq := "DB_LineControlRuntime".Stimulus.ResetReq,
+      Permit := "DB_LineControlRuntime".Stimulus.Permit,
+      FeedbackValid := "DB_LineControlRuntime".Stimulus.FeedbackValid,
+      DriveReady := "DB_LineControlRuntime".Stimulus.DriveReady,
+      DriveFault := "DB_LineControlRuntime".Stimulus.DriveFault,
+      OutputDisabled := "DB_LineControlRuntime".Stimulus.OutputDisabled,
+      Closed := "DB_LineControlRuntime".Stimulus.Closed,
+      Trip := "DB_LineControlRuntime".Stimulus.Trip,
+      ScaleOK := "DB_LineControlRuntime".Stimulus.ScaleOK,
+      Fresh := "DB_LineControlRuntime".Stimulus.Fresh,
+      Gross_g := "DB_LineControlRuntime".Stimulus.Gross_g,
+      Capacity_g := "DB_LineControlRuntime".Stimulus.Capacity_g,
+      EmptyBand_g := "DB_LineControlRuntime".Stimulus.EmptyBand_g,
+      StableBand_g := "DB_LineControlRuntime".Stimulus.StableBand_g,
+      Target_g := "DB_LineControlRuntime".Stimulus.Target_g,
+      MediumRemain_g := "DB_LineControlRuntime".Stimulus.MediumRemain_g,
+      SlowRemain_g := "DB_LineControlRuntime".Stimulus.SlowRemain_g,
+      Flight_g := "DB_LineControlRuntime".Stimulus.Flight_g,
+      Tolerance_g := "DB_LineControlRuntime".Stimulus.Tolerance_g,
+      LearnEnable := "DB_LineControlRuntime".Stimulus.LearnEnable,
+      ProfileID := "DB_LineControlRuntime".Stimulus.ProfileID,
+      Division_g := "DB_LineControlRuntime".Stimulus.Division_g,
+      LearnPermit := "DB_LineControlRuntime".Stimulus.LearnPermit,
+      MaxGap := "DB_LineControlRuntime".Stimulus.MaxGap,
+      MaxStep := "DB_LineControlRuntime".Stimulus.MaxStep,
+      MaxDose := "DB_LineControlRuntime".Stimulus.MaxDose,
+      MinSettle := "DB_LineControlRuntime".Stimulus.MinSettle,
+      ConfirmTime := "DB_LineControlRuntime".Stimulus.ConfirmTime,
+      SelectK => "DB_LineControlRuntime".Result.SelectK,
+      RunReq => "DB_LineControlRuntime".Result.RunReq,
+      SelA => "DB_LineControlRuntime".Result.SelA,
+      SelB => "DB_LineControlRuntime".Result.SelB,
+      Done => "DB_LineControlRuntime".Result.Done,
+      StepNo => "DB_LineControlRuntime".Result.StepNo,
+      BinNo => "DB_LineControlRuntime".Result.BinNo,
+      FaultCode => "DB_LineControlRuntime".Result.FaultCode,
+      Actual_g => "DB_LineControlRuntime".Result.Actual_g,
+      Error_g => "DB_LineControlRuntime".Result.Error_g,
+      ObservedFlight_g => "DB_LineControlRuntime".Result.ObservedFlight_g,
+      AppliedFlight_g => "DB_LineControlRuntime".Result.AppliedFlight_g,
+      LearnedFlight_g => "DB_LineControlRuntime".Result.LearnedFlight_g,
+      LearnCount => "DB_LineControlRuntime".Result.LearnCount,
+      NetBatch_g => "DB_LineControlRuntime".Result.NetBatch_g
+   );
+END_FUNCTION
+
+FUNCTION "FC_LineControlCycle" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.4
+VAR_TEMP
+   TankIndex : Int;
+END_VAR
+BEGIN
+   // 1. ميزان BST106 يعمل دورياً في جميع الأوضاع والطوارئ
+   "DB_BSTPoll"();
+   "FC_BST106"();
+   "DB_SCADA_CW".Weight_kg := "DB_BST106".CurrentWeight_kg;
+   IF "DB_BST106".EnableRTU AND "DB_BST106".LinkHealthy AND "DB_BST106".DisplayValid THEN
+      "DB_SCADA_CW".Quality := W#16#1;
+   ELSE
+      "DB_SCADA_CW".Quality := W#16#0;
+   END_IF;
+
+   // 2. تحديث مداخل الأوفرلود ثم مشرف السلامة والأوامر اليدوية
+   "FC_LineTrips"();
+   "DB_LineSupervisor"();
+   "FC_ManualCommandHandler"();
+
+   // 3. دورة التنسيب التراكمي + تسلسل الاستقبال + تسلسل الخط اللاحق الكامل
+   "FC_DoseRuntimeBridge"();
+   "DB_ReceivingSequence"(Selection := "DB_LineSupervisor".ActiveCharge);
+   "DB_SCADA_CW".ChargeStep := "DB_ReceivingSequence".Step;
+   "DB_ProcessLineSequence"();
+
+   // 4. كتابة المخارج الفعلية وتأكيد إشارة الإيقاف
+   "FC_OutputStatusControl"();
+   "DB_SCADA_CW".StopAck := "DB_LineSupervisor".StopToken;
+
+   // 5. نشر صور TKS1 وبروتوكولات الواجهة على DB3
+   FOR #TankIndex := 1 TO 6 DO
+      "DB_SCADA_CW".TankMaterialView[#TankIndex] := "DB_ReceivingMaterial".TankMaterial[#TankIndex];
+      "DB_SCADA_CW".DefaultFlightView_g[#TankIndex] := "DB_ReceivingMaterial".DefaultFlight_g[#TankIndex];
+   END_FOR;
+   "DB_SCADA_CW".TankSettingsDecision := "DB_LineSupervisor".SettingsAck;
+   "DB_SCADA_CW".TankSettingsProtocol := DW#16#544B5331; // TKS1
+   "DB_SCADA_CW".Signature := W#16#4357;
+   "DB_SCADA_CW".MonitorProtocol := DW#16#43484731; // CHG1
+END_FUNCTION
+
+// مدخل OB1 المتوافق مع مشاريع V17 الأقدم — استدعِ أحد الاسمين فقط في OB1.
+FUNCTION "FC_DoseSim" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+BEGIN
+   "FC_LineControlCycle"();
+END_FUNCTION

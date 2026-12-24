@@ -1,0 +1,77 @@
+FUNCTION "FC_ManualRequests" : Void
+VERSION : 0.1
+VAR_TEMP
+    Packet : DWord;
+    Channel : Int;
+    ActionCode : Int;
+    ResultCode : Int;
+    Supported : Bool;
+    Trip : Bool;
+    OwnerTrip : Bool;
+    Owner : Int;
+    IsDose : Bool;
+END_VAR
+BEGIN
+   // Non-retained one-scan events, not run latches or safety permits.
+   "DB_SCADA_CW".StartEvent := W#16#0;
+   "DB_SCADA_CW".StopEvent := W#16#0;
+   // Operator selection only. Never use as contactor or drive feedback.
+   #Owner := WORD_TO_INT("DB_SCADA_CW".RequestedTK);
+   #OwnerTrip := FALSE;
+   CASE #Owner OF
+// OWNER_MAP
+   ELSE
+      #OwnerTrip := TRUE;
+   END_CASE;
+   IF #OwnerTrip OR NOT "DB_SCADA_CW".SessionReady OR ("DB_SCADA_CW".EmergencyState <> W#16#0) OR ("DB_SCADA_CW".ReviewMode <> W#16#1) THEN
+      "DB_SCADA_CW".RequestedTK := W#16#0;
+      "DB_SCADA_CW".RequestedSpeed := W#16#0;
+      #Owner := 0;
+   END_IF;
+   #Packet := "DB_SCADA_CW".RequestPacket;
+   IF NOT "DB_SCADA_CW".SessionReady THEN
+      "DB_SCADA_CW".Decision := (#Packet AND DW#16#FFFFFF00) OR DW#16#06;
+      "DB_SCADA_CW".SessionReady := TRUE;
+      RETURN;
+   END_IF;
+   IF (#Packet AND DW#16#FFFF0000) = ("DB_SCADA_CW".Decision AND DW#16#FFFF0000) THEN
+      RETURN;
+   END_IF;
+   #Channel := DWORD_TO_INT(SHR(IN := #Packet, N := 8) AND DW#16#FF);
+   #ActionCode := DWORD_TO_INT(#Packet AND DW#16#FF);
+   #IsDose := (#Channel >= 7) AND (#Channel <= 16);
+   #Supported := FALSE;
+   #Trip := FALSE;
+   CASE #Channel OF
+// CHANNEL_MAP
+   ELSE
+      #Supported := FALSE;
+   END_CASE;
+   #ResultCode := 3;
+   IF #Supported AND ((#Packet AND DW#16#FFFF0000) <> DW#16#0) THEN
+      IF #ActionCode = 2 THEN
+         "DB_SCADA_CW".StopEvent := INT_TO_WORD(#Channel);
+         IF #IsDose AND (#Owner = (#Channel - 6)) THEN
+            "DB_SCADA_CW".RequestedTK := W#16#0;
+            "DB_SCADA_CW".RequestedSpeed := W#16#0;
+         END_IF;
+         #ResultCode := 2;
+      ELSIF (NOT #IsDose AND (#ActionCode = 1)) OR (#IsDose AND (#ActionCode >= 11) AND (#ActionCode <= 13)) THEN
+         IF ("DB_SCADA_CW".EmergencyState <> W#16#0) OR ("DB_SCADA_CW".ReviewMode <> W#16#1) THEN
+            #ResultCode := 4;
+         ELSIF #Trip THEN
+            #ResultCode := 5;
+         ELSIF #IsDose AND (#Owner <> 0) THEN
+            #ResultCode := 7;
+         ELSE
+            IF #IsDose THEN
+               "DB_SCADA_CW".RequestedTK := INT_TO_WORD(#Channel - 6);
+               "DB_SCADA_CW".RequestedSpeed := INT_TO_WORD(#ActionCode - 10);
+            END_IF;
+            "DB_SCADA_CW".StartEvent := INT_TO_WORD(#Channel);
+            #ResultCode := #ActionCode;
+         END_IF;
+      END_IF;
+   END_IF;
+   "DB_SCADA_CW".Decision := (#Packet AND DW#16#FFFFFF00) OR INT_TO_DWORD(#ResultCode);
+END_FUNCTION

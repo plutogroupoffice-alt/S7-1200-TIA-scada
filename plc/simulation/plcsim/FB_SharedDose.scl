@@ -1,0 +1,321 @@
+// V17: single accumulating batch. Simulation requests only, no physical output writes.
+// Instance DB NON_RETAIN. Call once per scan, including during faults and stops.
+FUNCTION_BLOCK "FB_SharedDose"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+VAR_INPUT
+    StartReq : Bool;
+    StopReq : Bool;
+    ResetReq : Bool;
+    Permit : Bool;
+    FeedbackValid : Bool;
+    DriveReady : Bool;
+    DriveFault : Bool;
+    OutputDisabled : Bool;
+    Closed : Array[1..10] of Bool;
+    Trip : Array[1..10] of Bool;
+    ScaleOK : Bool;
+    Fresh : Bool;
+    Gross_g : DInt;
+    Capacity_g : DInt;
+    EmptyBand_g : DInt;
+    StableBand_g : DInt;
+    Target_g : Array[1..10] of DInt;
+    MediumRemain_g : Array[1..10] of DInt;
+    SlowRemain_g : Array[1..10] of DInt;
+    Flight_g : Array[1..10] of DInt;
+    Tolerance_g : Array[1..10] of DInt;
+    LearnEnable : Array[1..10] of Bool;
+    ProfileID : Array[1..10] of DInt;
+    Division_g : DInt;
+    LearnPermit : Bool;
+    MaxGap : Time;
+    MaxStep : Time;
+    MaxDose : Time;
+    MinSettle : Time;
+    ConfirmTime : Time;
+END_VAR
+VAR_OUTPUT
+    SelectK : Array[1..10] of Bool;
+    RunReq : Bool;
+    SelA : Bool;
+    SelB : Bool;
+    Done : Bool;
+    StepNo : Int;
+    BinNo : Int;
+    FaultCode : Int;
+    Actual_g : Array[1..10] of DInt;
+    Error_g : Array[1..10] of DInt;
+    ObservedFlight_g : Array[1..10] of DInt;
+    AppliedFlight_g : Array[1..10] of DInt;
+    LearnedFlight_g : Array[1..10] of DInt;
+    LearnCount : Array[1..10] of DInt;
+    NetBatch_g : DInt;
+END_VAR
+VAR
+    CurrentStep : Int := 0;
+    CurrentBin : Int := 0;
+    LatchedFault : Int := 0;
+    Armed : Bool;
+    PrevStart : Bool;
+    PrevReset : Bool;
+    Selected : Int;
+    LastStep : Int;
+    Samples : Int;
+    Speed : Int;
+    StartGross : DInt;
+    Base : DInt;
+    AtCut : DInt;
+    Lo : DInt;
+    Hi : DInt;
+    Target : Array[1..10] of DInt;
+    Medium : Array[1..10] of DInt;
+    Slow : Array[1..10] of DInt;
+    Flight : Array[1..10] of DInt;
+    Tol : Array[1..10] of DInt;
+    // Instance memory across scans; outputs are published only, never read.
+    StoredCount : Array[1..10] of DInt;
+    StoredFlight_g : Array[1..10] of DInt;
+    Profile : Array[1..10] of DInt;
+    Eligible : Array[1..10] of Bool;
+    ScaleDivision : DInt;
+    Gap : IEC_TIMER;
+    StepTimer : IEC_TIMER;
+    DoseTimer : IEC_TIMER;
+    Settle : IEC_TIMER;
+    Confirm : IEC_TIMER;
+END_VAR
+VAR_TEMP
+    i : Int;
+    NextBin : Int;
+    CountK : Int;
+    FeedbackIndex : Int;
+    Total : DInt;
+    Remaining : DInt;
+    Correction : DInt;
+    StartEdge : Bool;
+    ResetEdge : Bool;
+    Matched : Bool;
+    Active : Bool;
+END_VAR
+BEGIN
+    #StartEdge := #StartReq AND NOT #PrevStart AND #Armed;
+    #ResetEdge := #ResetReq AND NOT #PrevReset;
+    #PrevStart := #StartReq;
+    #PrevReset := #ResetReq;
+    IF NOT #StartReq THEN #Armed := TRUE; END_IF;
+    #CountK := 0;
+    #FeedbackIndex := 0;
+    FOR #i := 1 TO 10 DO
+        IF #Closed[#i] THEN
+            #CountK := #CountK + 1;
+            #FeedbackIndex := #i;
+        END_IF;
+    END_FOR;
+    #Matched := (#CountK = 1) AND (#FeedbackIndex = #Selected);
+    #Active := (#CurrentStep >= 10) AND (#CurrentStep <= 70);
+    #Gap.TON(IN := #Active AND NOT #Fresh, PT := #MaxGap);
+    #StepTimer.TON(IN := #Active AND (#CurrentStep = #LastStep), PT := #MaxStep);
+    #DoseTimer.TON(IN := (#CurrentStep = 40), PT := #MaxDose);
+    #Settle.TON(IN := (#CurrentStep = 70) AND (#CountK = 0), PT := #MinSettle);
+    #Confirm.TON(IN := #FeedbackValid AND (#CurrentStep = #LastStep) AND
+       (((#CurrentStep = 20) AND #OutputDisabled AND (#CountK = 0)) OR
+        ((#CurrentStep = 30) AND #OutputDisabled AND #Matched) OR
+        ((#CurrentStep = 50) AND #OutputDisabled AND #Matched) OR
+        ((#CurrentStep = 60) AND #OutputDisabled AND (#CountK = 0)) OR
+        ((#CurrentStep = 900) AND #OutputDisabled)), PT := #ConfirmTime);
+
+    #LastStep := #CurrentStep;
+    // Reset confirmation timer between distinct contactor transitions (steps 21, 51).
+    IF #Active THEN
+        FOR #i := 1 TO 10 DO
+            IF NOT #LearnPermit OR NOT #LearnEnable[#i] OR (#ProfileID[#i] <> #Profile[#i])
+                OR (#ScaleDivision <> #Division_g) THEN #Eligible[#i] := FALSE; END_IF;
+        END_FOR;
+        IF #StopReq OR #ResetReq THEN #LatchedFault := 1;
+        ELSIF NOT #Permit OR NOT #FeedbackValid OR #DriveFault OR NOT #DriveReady THEN #LatchedFault := 2;
+        ELSIF NOT #ScaleOK OR #Gap.Q THEN #LatchedFault := 3;
+        ELSIF #StepTimer.Q OR #DoseTimer.Q THEN #LatchedFault := 4;
+        ELSIF (#CountK > 1) OR ((#CountK = 1) AND (#FeedbackIndex <> #CurrentBin)) THEN #LatchedFault := 5;
+        ELSIF (#CurrentStep <> 40) AND (#CurrentStep <> 50) AND NOT #OutputDisabled THEN #LatchedFault := 6;
+        ELSIF #Fresh AND ((#Gross_g > #Capacity_g) OR (#Gross_g < -#EmptyBand_g)) THEN #LatchedFault := 7;
+        END_IF;
+        IF (#CurrentBin >= 1) AND (#CurrentBin <= 10) THEN
+            IF #Trip[#CurrentBin] THEN #LatchedFault := 8; END_IF;
+        ELSE
+            #LatchedFault := 9;
+        END_IF;
+    END_IF;
+    IF (#LatchedFault <> 0) AND (#CurrentStep < 900) THEN #CurrentStep := 900; END_IF;
+    #RunReq := FALSE;
+    CASE #CurrentStep OF
+        0:
+            IF #StartEdge AND NOT #StopReq AND NOT #ResetReq THEN
+                #Total := 0;
+                #ScaleDivision := #Division_g;
+                #CurrentBin := 0;
+                IF NOT #Permit OR NOT #FeedbackValid OR NOT #OutputDisabled OR (#CountK <> 0)
+                    OR NOT #ScaleOK OR #DriveFault OR NOT #DriveReady THEN #LatchedFault := 2; END_IF;
+                IF (#Capacity_g <= 0) OR (#Capacity_g > 500000000) OR (#EmptyBand_g < 0)
+                    OR (#EmptyBand_g >= #Capacity_g) OR (#StableBand_g < 0) OR (#StableBand_g > #EmptyBand_g)
+                    OR (#MaxGap <= T#0ms) OR (#MaxDose <= T#0ms) OR (#ConfirmTime <= T#0ms)
+                    OR (#MinSettle <= T#0ms) OR (#MaxStep <= #MinSettle) OR (#MaxStep <= #ConfirmTime)
+                    OR (#MaxStep < #MaxDose) THEN #LatchedFault := 10; END_IF;
+                FOR #i := 1 TO 10 DO
+                    #Target[#i] := #Target_g[#i];
+                    #Medium[#i] := #MediumRemain_g[#i];
+                    #Slow[#i] := #SlowRemain_g[#i];
+                    #Flight[#i] := #Flight_g[#i];
+                    #Tol[#i] := #Tolerance_g[#i];
+                    // Offline only. Change ProfileID for material, setup or calibration changes.
+                    IF #Profile[#i] <> #ProfileID[#i] THEN
+                        #Profile[#i] := #ProfileID[#i];
+                        #StoredCount[#i] := 0;
+                        #StoredFlight_g[#i] := #Flight_g[#i];
+                    END_IF;
+                    #Eligible[#i] := #LearnEnable[#i] AND #LearnPermit AND (#Profile[#i] > 0)
+                        AND (#ScaleDivision > 0) AND (#ScaleDivision <= #Tol[#i]);
+                    IF #Eligible[#i] AND (#StoredCount[#i] > 0) THEN
+                        #Flight[#i] := #StoredFlight_g[#i];
+                    END_IF;
+                    #AppliedFlight_g[#i] := #Flight[#i];
+                    #Actual_g[#i] := 0;
+                    #Error_g[#i] := 0;
+                    #ObservedFlight_g[#i] := 0;
+                    IF (#Target[#i] < 0) OR (#Target[#i] > 500000000) THEN
+                        #LatchedFault := 10;
+                    ELSIF #Target[#i] > 0 THEN
+                        IF (#Medium[#i] <= #Slow[#i]) OR (#Slow[#i] <= #Flight[#i]) OR
+                           (#Flight[#i] < 0) OR (#Flight[#i] >= #Target[#i]) OR
+                           (#Tol[#i] < #StableBand_g) OR (#Tol[#i] >= #Target[#i]) THEN
+                            #LatchedFault := 10;
+                        ELSIF #Total <= 500000000 THEN
+                            #Total := #Total + #Target[#i] + #Tol[#i];
+                            IF #CurrentBin = 0 THEN #CurrentBin := #i; END_IF;
+                        END_IF;
+                    END_IF;
+                END_FOR;
+                IF (#CurrentBin = 0) OR (#Total > (#Capacity_g - #EmptyBand_g)) THEN #LatchedFault := 10; END_IF;
+                IF #LatchedFault = 0 THEN
+                    #NetBatch_g := 0;
+                    #Samples := 0;
+                    #CurrentStep := 10;
+                END_IF;
+            END_IF;
+        10, 70: // stable empty scale or final ingredient weight
+            IF #CountK <> 0 THEN #LatchedFault := 5;
+            ELSIF #Fresh AND ((#CurrentStep = 10) OR #Settle.Q) THEN
+                IF #Samples = 0 THEN #Lo := #Gross_g; #Hi := #Gross_g; END_IF;
+                #Lo := MIN(IN1 := #Lo, IN2 := #Gross_g);
+                #Hi := MAX(IN1 := #Hi, IN2 := #Gross_g);
+                #Samples := #Samples + 1;
+                IF (#Hi - #Lo) > #StableBand_g THEN #Samples := 0; END_IF;
+                IF #Samples >= 5 THEN
+                    #Samples := 0;
+                    IF #CurrentStep = 10 THEN
+                        IF ABS(#Gross_g) > #EmptyBand_g THEN #LatchedFault := 11;
+                        ELSE #StartGross := #Gross_g; #Base := #Gross_g; #CurrentStep := 20; END_IF;
+                    ELSE
+                        #Actual_g[#CurrentBin] := #Gross_g - #Base;
+                        #Error_g[#CurrentBin] := #Actual_g[#CurrentBin] - #Target[#CurrentBin];
+                        #ObservedFlight_g[#CurrentBin] := #Gross_g - #AtCut;
+                        #NetBatch_g := #Gross_g - #StartGross;
+                        IF (ABS(#Error_g[#CurrentBin]) > #Tol[#CurrentBin]) OR (#ObservedFlight_g[#CurrentBin] < -#StableBand_g) THEN
+                            #LatchedFault := 12;
+                        ELSE
+                            #Base := #Gross_g;
+                            #NextBin := 0;
+                            FOR #i := 1 TO 10 DO
+                                IF (#i > #CurrentBin) AND (#Target[#i] > 0) AND (#NextBin = 0) THEN
+                                    #NextBin := #i;
+                                END_IF;
+                            END_FOR;
+                            IF #NextBin = 0 THEN
+                                // Commit once after the entire batch passes all normal checks.
+                                FOR #i := 1 TO 10 DO
+                                    IF #Eligible[#i] AND (#Target[#i] > 0) AND (#ObservedFlight_g[#i] >= 0) THEN
+                                        #Correction := LIMIT(MN := DINT#0 - #ScaleDivision, IN := #Error_g[#i] / 4, MX := #ScaleDivision);
+                                        #StoredFlight_g[#i] := LIMIT(MN := DINT#0, IN := #Flight[#i] + #Correction, MX := MIN(IN1 := #Target[#i], IN2 := #Slow[#i]) - 1);
+                                        IF #StoredCount[#i] < 2147483647 THEN #StoredCount[#i] := #StoredCount[#i] + 1; END_IF;
+                                    END_IF;
+                                END_FOR;
+                                #CurrentStep := 80;
+                            ELSE #CurrentBin := #NextBin; #CurrentStep := 20; END_IF;
+                        END_IF;
+                    END_IF;
+                END_IF;
+            END_IF;
+        20: // wait for all open and output disabled
+            IF #CountK <> 0 THEN #LatchedFault := 5;
+            ELSIF #Confirm.Q THEN #CurrentStep := 21; END_IF;
+        21:
+            IF #CountK <> 0 THEN #LatchedFault := 5;
+            ELSE #Selected := #CurrentBin; #CurrentStep := 30; END_IF;
+        30: // verify selected contactor before requesting run
+            IF #Confirm.Q AND #Fresh THEN
+                IF ABS(#Gross_g - #Base) > #StableBand_g THEN #LatchedFault := 11;
+                ELSE
+                    #Speed := 3;
+                    IF #Target[#CurrentBin] <= #Medium[#CurrentBin] THEN #Speed := 2; END_IF;
+                    IF #Target[#CurrentBin] <= #Slow[#CurrentBin] THEN #Speed := 1; END_IF;
+                    #CurrentStep := 35;
+                END_IF;
+            END_IF;
+        35: // preset speed before Run; require a fresh unchanged baseline
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSIF #Fresh THEN
+                IF ABS(#Gross_g - #Base) > #StableBand_g THEN #LatchedFault := 11;
+                ELSE #CurrentStep := 40; #RunReq := TRUE; END_IF;
+            END_IF;
+        40: // decelerate only; never re-accelerate on scale noise
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSE
+                #RunReq := TRUE;
+                IF #Fresh THEN
+                    #Remaining := #Target[#CurrentBin] - (#Gross_g - #Base);
+                    IF #Gross_g < (#Base - #StableBand_g) THEN #LatchedFault := 7;
+                    ELSIF #Remaining <= #Flight[#CurrentBin] THEN
+                        IF #Speed <> 1 THEN #Eligible[#CurrentBin] := FALSE; END_IF;
+                        #AtCut := #Gross_g;
+                        #RunReq := FALSE;
+                        #CurrentStep := 50;
+                    ELSIF #Remaining <= #Slow[#CurrentBin] THEN #Speed := 1;
+                    ELSIF (#Remaining <= #Medium[#CurrentBin]) AND (#Speed = 3) THEN #Speed := 2;
+                    END_IF;
+                END_IF;
+            END_IF;
+        50:
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSIF #Confirm.Q THEN #CurrentStep := 51; END_IF;
+        51:
+            IF NOT #Matched THEN #LatchedFault := 5;
+            ELSE #Selected := 0; #Speed := 0; #CurrentStep := 60; END_IF;
+        60:
+            IF #Confirm.Q THEN #CurrentStep := 70; END_IF;
+        80:
+            IF #ResetEdge AND NOT #StartReq AND #FeedbackValid AND #OutputDisabled AND (#CountK = 0) THEN #CurrentStep := 0; END_IF;
+        900: // retain selection until confirmed output disabled; no automatic restart
+            IF #Confirm.Q AND #FeedbackValid AND #OutputDisabled THEN
+                #Selected := 0; #Speed := 0; #CurrentStep := 910;
+            END_IF;
+        910:
+            IF #ResetEdge AND NOT #StartReq AND NOT #StopReq AND #FeedbackValid AND #OutputDisabled
+                AND (#CountK = 0) AND NOT #DriveFault THEN #LatchedFault := 0; #CurrentStep := 0; END_IF;
+        ELSE #LatchedFault := 9;
+    END_CASE;
+    IF #LatchedFault <> 0 THEN
+        #RunReq := FALSE;
+        IF #CurrentStep <> 910 THEN #CurrentStep := 900; END_IF;
+    END_IF;
+    #SelA := (#Speed = 2) OR (#Speed = 3);
+    #SelB := #Speed = 3;
+    #Done := #CurrentStep = 80;
+    FOR #i := 1 TO 10 DO
+        #LearnCount[#i] := #StoredCount[#i];
+        #LearnedFlight_g[#i] := #StoredFlight_g[#i];
+        #SelectK[#i] := #Selected = #i;
+    END_FOR;
+    #StepNo := #CurrentStep;
+    #BinNo := #CurrentBin;
+    #FaultCode := #LatchedFault;
+END_FUNCTION_BLOCK

@@ -1,0 +1,2137 @@
+@import "@fontsource/cairo/400.css";
+@import "@fontsource/cairo/600.css";
+@import "@fontsource/cairo/700.css";
+@import "@fontsource/cairo/800.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/jetbrains-mono/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   طبقة النماذج والصفوف — شكل واحد لكل الحقول والكروت في كل الشاشات
+   (أُضيفت بعد شكاوى تنسيق: حقول تتقاطع، أرقام تُقصّ، وأزرار حذف عملاقة)
+   ========================================================================== */
+
+/* 1) الحقول: لا تتجاوز عرض عمودها أبداً، والأرقام تُحاذى لليسار بأرقام ثابتة العرض */
+.app-main input:not([type="checkbox"]):not([type="radio"]),
+.app-main select,
+.app-main textarea {
+  min-width: 0;
+  max-width: 100%;
+  font-family: inherit;
+}
+
+.app-main input[type="number"],
+.app-main input[dir="ltr"] {
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.app-main table td,
+.app-main table th {
+  vertical-align: middle;
+}
+
+/* 1ب) توحيد ارتفاع كل الحقول داخل مساحة العمل.
+   المكوّنات القديمة مكتوبة بأدوات Tailwind مختلفة (py-0.5 / py-1 / py-1.5) فيخرج
+   الصف بمرتفعات متعرّجة وأزرار أعلى من الحقول. هذه القاعدة تجعل كل حقل بنفس
+   الارتفاع والحشو الرأسي والخط، مع الحفاظ على حشو الأيقونات الأفقي الخاص بكل حقل.
+   (الأنواع المستثناة: مربعات الاختيار والأزرار الدائرية والملفات والألوان) */
+.app-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+.app-main select {
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.app-main textarea {
+  font-size: 12px;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+/* الحقول الثابتة (قيم محسوبة لا تُدخل) بنفس ارتفاع الحقول المجاورة */
+.app-main .field-static {
+  min-height: 32px;
+}
+
+/* 2) شبكة نموذج مرنة: تتكيّف مع عرض اللوحة بدل عمودين مضغوطين */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 12px;
+}
+
+.form-grid.cols-1 {
+  grid-template-columns: 1fr;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.form-field > label,
+.form-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.form-field > label .hint {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.field-input,
+.field-select {
+  height: 32px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.field-input::placeholder {
+  color: color-mix(in srgb, var(--text-muted) 80%, transparent);
+  font-size: 11px;
+}
+
+.field-input:focus,
+.field-select:focus {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+}
+
+.field-input.numeric {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  text-align: left;
+  direction: ltr;
+}
+
+.field-input:disabled,
+.field-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field-static {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  color: var(--accent-text);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+/* 3) صف مكوّن (تركيبة/بنود فاتورة/أمر شراء): يلتف بدل أن يتقاطع */
+.line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.line-row.is-off {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.line-row .cell-grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.line-row .cell-num {
+  flex: 0 0 86px;
+}
+
+.line-row .cell-unit {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.line-row .cell-meta {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+/* حقول داخل صف: تأخذ عرضها من الصف لا 100% حتى لا تتقاطع مع الحقل الذي يتمدّد */
+.line-row .field-input,
+.line-row .field-select {
+  width: auto;
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+
+.line-row .cell-grow.field-input,
+.line-row .cell-grow.field-select {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.line-row .cell-qty {
+  flex: 0 0 92px;
+}
+
+.line-row .cell-price {
+  flex: 0 0 100px;
+}
+
+/* أزرار الصفوف: أيقونة فقط، بارتفاع الحقل، بلا امتداد يفسد الصف */
+.btn-icon-sm.btn-icon-danger {
+  border-color: color-mix(in srgb, var(--err) 45%, var(--line));
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+  color: var(--err);
+}
+
+.line-row .hmi-btn {
+  flex: 0 0 auto;
+}
+
+.btn-icon-sm {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--err) 45%, var(--line));
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+  color: var(--err);
+}
+
+.btn-icon-sm:hover {
+  background: color-mix(in srgb, var(--err) 24%, transparent);
+}
+
+.today-quick-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: right;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.today-quick-action:hover {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface-2));
+  transform: translateY(-1px);
+}
+
+.today-quick-action:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+}
+
+.today-quick-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+/* 4) عنوان اللوحة: لا يُدفع بالشارة خارج الحدود ولا يتقاطع معها */
+.scada-panel-header {
+  min-height: 40px;
+  flex-wrap: nowrap;
+}
+
+.scada-panel-header > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* أي شيء بعد العنوان (شارة، زر، أيقونة) يحتفظ بحجمه ولا يُضغط */
+.scada-panel-header > *:not(:first-child) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.scada-panel-header .ui-chip {
+  flex: 0 0 auto;
+}
+
+/* على الشاشات الضيقة يُسمح للعنوان بالالتفاف بدل القصّ الحاد */
+@media (max-width: 640px) {
+  .scada-panel-header {
+    flex-wrap: wrap;
+  }
+
+  .scada-panel-header > span:first-child {
+    white-space: normal;
+  }
+}
+
+/* حقل يأخذ عرض الشبكة كاملاً (ملاحظات، اسم، عنوان) */
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+/* 6) شبكات الحقول القديمة (grid-cols-2 / grid-cols-3) داخل لوحة ضيقة:
+   العامودان يتزاحمان فيُقصّ النص ويظهر الحقل أعلى من جاره. القاعدة تجعل
+   الشبكة تتكيّف حسب العرض المتاح: عمودان إن اتّسع، وإلا عمود واحد.
+   تخصّ الشبكات التي تحوي حقولاً/عناوين فقط، ولا تمسّ شبكات الكروت والإحصاءات. */
+.app-main .grid[class~="grid-cols-2"]:has(input),
+.app-main .grid[class~="grid-cols-2"]:has(select),
+.app-main .grid[class~="grid-cols-2"]:has(textarea),
+.app-main .grid[class~="grid-cols-3"]:has(input),
+.app-main .grid[class~="grid-cols-3"]:has(select) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+/* الحقول التي كانت تأخذ كل الأعمدة بـ col-span-2 تظل بعرض كامل عند الانهيار لعمود واحد */
+.app-main .grid[class~="grid-cols-2"] > .col-span-2,
+.app-main .grid[class~="grid-cols-3"] > .col-span-3 {
+  grid-column: 1 / -1;
+}
+
+/* 5) نص طويل داخل جدول: قصّ أنيق بدل تمدّد الصف */
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   PLUTO UI v3 — «عصري ومبهج»
+   لوحة ألوان واحدة (Design Tokens) تُغذّي الوضعين الفاتح والغامق:
+   بنفسجي/إنديجو للهوية، تركواز للمعلومات، كهرماني للتمييز، أخضر/أحمر للحالات.
+   لا لون مثبّت داخل الشاشات — كل شيء يقرأ من هذه المتغيرات.
+   ========================================================================== */
+/* ==========================================================================
+   PLUTO UI v4 — هوية «PLUTO GROUP»: الكحلي #023047 · البرتقالي #FFB703 · الأبيض
+   الألوان مأخوذة حرفياً من شعار المجموعة، ومعها ألوانها المكمّلة
+   (#219EBC أزرق بحري، #8ECAE6 سماوي فاتح، #FB8500 برتقالي غامق).
+   ========================================================================== */
+:root {
+  color-scheme: light;
+
+  --bg: #f4f7f9;
+  --bg-grad-1: #e7eff4;
+  --bg-grad-2: #eaf6fb;
+  --bg-grad-3: #fff6e2;
+
+  --surface: #ffffff;
+  --surface-2: #f6f9fb;
+  --surface-3: #e9f1f6;
+  --line: #dbe5ec;
+  --line-strong: #c2d3de;
+
+  --text: #062738;
+  --text-2: #274a60;
+  --text-muted: #5d7d92;
+
+  --brand: #023047;
+  --brand-2: #0b5f7d;
+  --brand-3: #219ebc;
+  --brand-ink: #ffffff;
+
+  --accent: #ffb703;
+  --accent-text: #9a5c00;
+  --accent-2: #fb8500;
+  --ok: #0f8b5f;
+  --warn: #b45309;
+  --err: #c02a1b;
+  --info: #1478a0;
+  --violet: #8ecae6;
+  --cyan: #219ebc;
+  --pink: #d1495b;
+
+  --ring: #219ebc;
+
+  --grad-brand: linear-gradient(135deg, #023047 0%, #0b5f7d 58%, #219ebc 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgba(2, 48, 71, 0.1), rgba(33, 158, 188, 0.1) 60%, rgba(255, 183, 3, 0.14));
+  --grad-sun: linear-gradient(135deg, #ffd166 0%, #ffb703 48%, #fb8500 100%);
+  --grad-mint: linear-gradient(135deg, #34d399, #0f8b5f);
+  --grad-sky: linear-gradient(135deg, #8ecae6, #219ebc);
+  --grad-rose: linear-gradient(135deg, #fb7185, #c02a1b);
+
+  --shadow-sm: 0 1px 2px rgba(2, 48, 71, 0.06), 0 1px 3px rgba(2, 48, 71, 0.05);
+  --shadow-md: 0 10px 28px -12px rgba(2, 48, 71, 0.3), 0 3px 10px -4px rgba(2, 48, 71, 0.12);
+  --shadow-lg: 0 24px 60px -22px rgba(2, 48, 71, 0.42);
+  --radius: 18px;
+  --radius-sm: 12px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg: #04121c;
+  --bg-grad-1: #062b3d;
+  --bg-grad-2: #07303f;
+  --bg-grad-3: #2a1f05;
+
+  --surface: #0a2230;
+  --surface-2: #0f2d3f;
+  --surface-3: #143a4f;
+  --line: #1c4a61;
+  --line-strong: #2c6480;
+
+  --text: #eef7fb;
+  --text-2: #c4dce7;
+  --text-muted: #90b0c2;
+
+  --brand: #219ebc;
+  --brand-2: #8ecae6;
+  --brand-3: #8ecae6;
+  --brand-ink: #04121c;
+
+  --accent: #ffb703;
+  --accent-text: #ffc93c;
+  --accent-2: #fb8500;
+  --ok: #3ddc97;
+  --warn: #ffc93c;
+  --err: #ff8b80;
+  --info: #8ecae6;
+  --violet: #8ecae6;
+  --cyan: #22d3ee;
+  --pink: #ff9db1;
+
+  --ring: #8ecae6;
+
+  --grad-brand: linear-gradient(135deg, #052435 0%, #0b5f7d 55%, #219ebc 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgba(33, 158, 188, 0.22), rgba(142, 202, 230, 0.14) 60%, rgba(255, 183, 3, 0.16));
+  --grad-sun: linear-gradient(135deg, #ffd166 0%, #ffb703 48%, #fb8500 100%);
+  --grad-mint: linear-gradient(135deg, #4ade80, #0d9488);
+  --grad-sky: linear-gradient(135deg, #8ecae6, #219ebc);
+  --grad-rose: linear-gradient(135deg, #fda4af, #e11d48);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 14px 34px -18px rgba(0, 0, 0, 0.85), 0 4px 12px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 30px 70px -28px rgba(0, 0, 0, 0.9);
+}
+
+@layer base {
+  html {
+    font-family: "Cairo", "Segoe UI", Tahoma, sans-serif;
+    font-weight: 600;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1000px 520px at 8% -8%, var(--bg-grad-1) 0%, transparent 62%),
+      radial-gradient(900px 480px at 100% 0%, var(--bg-grad-2) 0%, transparent 58%),
+      radial-gradient(760px 420px at 50% 110%, var(--bg-grad-3) 0%, transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+  }
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3 { letter-spacing: -0.01em; }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 28%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+/* ==========================================================================
+   1) قراءة مريحة: رفع أحجام النصوص الصغيرة جداً في كل الشاشات القديمة
+   (كانت 9.5–11 بكسل — وهي أول أسباب الإحساس بالجفاف)
+   ========================================================================== */
+[class*="text-[9.5px]"] { font-size: 10.5px; }
+[class*="text-[10px]"] { font-size: 11px; }
+[class*="text-[10.5px]"] { font-size: 11.5px; }
+[class*="text-[11px]"] { font-size: 12px; }
+[class*="text-[11.5px]"] { font-size: 12.5px; }
+[class*="text-[12px]"] { font-size: 13px; }
+
+/* ==========================================================================
+   2) البطاقات والحاويات — زوايا أنعم وظلال ألطف بدل الحدود الصلبة
+   ========================================================================== */
+.scada-panel {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  overflow: hidden;
+  transition: box-shadow 0.22s ease, transform 0.22s ease, border-color 0.22s ease;
+}
+.scada-panel:hover {
+  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--brand) 26%, var(--line));
+}
+
+.scada-panel-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem 0.7rem 1.15rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--text);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 9%, var(--surface)) 0%, var(--surface) 62%);
+  border-bottom: 1px solid var(--line);
+}
+.scada-panel-header::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--grad-brand);
+}
+
+.ui-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.ui-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--line));
+}
+.ui-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.95rem;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 8%, var(--surface)) 0%, var(--surface) 70%);
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.ui-subtle { color: var(--text-muted); }
+.ui-strong { color: var(--text); font-weight: 800; }
+
+/* ==========================================================================
+   3) الأزرار — تدرّجات لونية وظلال ملوّنة بدل المسطّحات الباهتة
+   ========================================================================== */
+.hmi-btn {
+  @apply inline-flex items-center justify-center gap-1.5 px-3 py-2 font-bold text-xs transition-all select-none disabled:opacity-40 disabled:pointer-events-none;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  line-height: 1.25;
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+/* زر داخل صف أو خلية جدول: لا يتمدّد ولا يلتف نصه على سطرين */
+.line-row > .hmi-btn,
+.app-main table .hmi-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.hmi-btn:hover { transform: translateY(-1px); }
+.hmi-btn:active { transform: translateY(0); box-shadow: none; }
+
+.hmi-btn-start {
+  background: var(--grad-mint);
+  color: #04170f;
+  border-color: color-mix(in srgb, #10b981 55%, #ffffff);
+  box-shadow: 0 8px 18px -10px rgba(5, 150, 105, 0.9);
+}
+.hmi-btn-stop {
+  background: var(--grad-rose);
+  color: #ffffff;
+  border-color: color-mix(in srgb, #e11d48 55%, #ffffff);
+  box-shadow: 0 8px 18px -10px rgba(225, 29, 72, 0.9);
+}
+.hmi-btn-amber {
+  background: var(--grad-sun);
+  color: #023047;
+  border-color: color-mix(in srgb, #f59e0b 55%, #ffffff);
+  box-shadow: 0 8px 18px -10px rgba(245, 158, 11, 0.95);
+  font-weight: 800;
+}
+.hmi-btn-navy {
+  background: var(--grad-brand);
+  color: var(--brand-ink);
+  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+  box-shadow: 0 10px 22px -12px rgba(2, 48, 71, 0.55);
+}
+.hmi-btn-navy:hover { filter: brightness(1.06); }
+.hmi-btn-neutral {
+  background: var(--surface);
+  color: var(--text-2);
+  border-color: var(--line);
+}
+.hmi-btn-neutral:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+}
+
+/* ==========================================================================
+   4) الشارات (Chips) — حبّات ملوّنة مضيئة
+   ========================================================================== */
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.ui-chip-ok { border-color: color-mix(in srgb, var(--ok) 42%, var(--line)); color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.ui-chip-warn { border-color: color-mix(in srgb, var(--warn) 42%, var(--line)); color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.ui-chip-err { border-color: color-mix(in srgb, var(--err) 42%, var(--line)); color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
+.ui-chip-info { border-color: color-mix(in srgb, var(--info) 42%, var(--line)); color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+
+/* بطاقة مؤشّر (KPI) بتدرّج خفيف وأيقونة ملوّنة */
+.ui-stat {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.7rem 0.85rem;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.ui-stat::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--grad-brand);
+  opacity: 0.85;
+}
+.ui-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+/* ==========================================================================
+   5) الجداول — رأس ملوّن لطيف، صفوف متنفّسة، وتمييز واضح للصف تحت المؤشر
+   ========================================================================== */
+.ui-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+}
+.ui-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: right;
+  padding: 0.6rem 0.75rem;
+  font-weight: 800;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 9%, var(--surface)) 0%, var(--surface-2) 100%);
+  border-bottom: 1px solid var(--line-strong);
+}
+.ui-table tbody td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--text-2);
+  vertical-align: middle;
+}
+.ui-table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--surface-3) 42%, transparent);
+}
+.ui-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  color: var(--text);
+}
+.ui-table tbody tr:last-child td { border-bottom: 0; }
+
+/* سطر المجاميع — يثبت أسفل منطقة التمرير ويُطبع مع الجدول */
+.ui-table tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.ui-table tfoot td {
+  padding: 0.55rem 0.75rem;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border-top: 2px solid var(--line-strong);
+  white-space: nowrap;
+}
+.ui-table tfoot td:first-child { color: var(--accent-text, var(--text)); }
+@media print {
+  .ui-table tfoot { position: static; }
+}
+
+/* جداول قديمة بلا الصنف ui-table: نفس الروح */
+table:not(.ui-table) thead th {
+  font-size: 0.74rem;
+  letter-spacing: 0.01em;
+}
+table:not(.ui-table) tbody tr:hover td {
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+/* ==========================================================================
+   6) حقول الإدخال — حواف أنعم وحلقة تركيز ملوّنة
+   ========================================================================== */
+.ui-field,
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="password"],
+input[type="file"],
+select,
+textarea {
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.ui-field {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+.ui-field:focus {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+  outline: none;
+}
+.ui-field::placeholder { color: var(--text-muted); }
+.ui-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+
+/* ==========================================================================
+   7) التبويبات — حبّات أنيقة بمؤشّر ملوّن
+   ========================================================================== */
+.ui-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  background: transparent;
+  transition: all 0.18s ease;
+}
+.ui-tab:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.ui-tab-active {
+  background: var(--grad-brand);
+  color: var(--brand-ink);
+  border-color: transparent;
+  box-shadow: 0 10px 20px -12px rgba(2, 48, 71, 0.55);
+}
+.ui-tab-active:hover {
+  background: var(--grad-brand);
+  color: var(--brand-ink);
+}
+
+/* ==========================================================================
+   8) الهيكل العام: ترويسة علوية + شريط شاشات جانبي احترافي (RTL)
+   ========================================================================== */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 8px 8px 0;
+  border-radius: 18px;
+  color: #fff;
+  background: var(--grad-brand);
+  box-shadow: 0 18px 40px -22px rgba(2, 48, 71, 0.55), inset 0 -3px 0 0 var(--accent);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.app-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 8px 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.brand-animated {
+  background-size: 220% 220%;
+  animation: gradientDrift 18s ease infinite;
+}
+
+/* ---------- الشريط الجانبي ---------- */
+.app-sidebar {
+  position: sticky;
+  top: 82px;
+  flex: 0 0 244px;
+  width: 244px;
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  transition: flex-basis 0.2s ease, width 0.2s ease;
+}
+.app-sidebar.is-collapsed {
+  flex-basis: 68px;
+  width: 68px;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 7%, var(--surface)), var(--surface));
+}
+.sidebar-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding-inline-start: 0.15rem;
+}
+.sidebar-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 10px;
+  color: var(--text-muted);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  transition: all 0.15s ease;
+}
+.sidebar-collapse:hover {
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 35%, var(--line));
+}
+
+.sidebar-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.45rem 0.45rem 0.6rem;
+}
+
+.side-group + .side-group { margin-top: 0.35rem; }
+
+.side-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.42rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  text-align: start;
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+.side-group-head:hover {
+  color: var(--text-strong, var(--brand));
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
+}
+.side-group-head.is-active {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+}
+
+.side-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-inline-start: 0.35rem;
+  border-inline-start: 2px solid color-mix(in srgb, var(--line) 80%, transparent);
+  margin-inline-start: 0.75rem;
+}
+
+.side-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: start;
+  transition: all 0.15s ease;
+}
+.side-item:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--text);
+}
+.side-item.is-active {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+  font-weight: 800;
+}
+.side-item.is-active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.45rem;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.side-item-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ---- أزرار فرعية داخل الزر الجانبي (توسيع عند الضغط) ---- */
+.side-subitems {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px;
+  padding-inline-start: 1.55rem;
+  animation: side-sub-expand 0.16s ease-out;
+}
+@keyframes side-sub-expand {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.side-subitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.side-subitem::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 70%, transparent);
+  flex: 0 0 auto;
+}
+.side-subitem:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+}
+.side-subitem.is-active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  font-weight: 800;
+}
+.side-subitem.is-active::before {
+  background: var(--accent);
+}
+
+/* نص الزر الفرعي: سطر واحد بقصّ أنيق بدل الالتفاف على سطرين يُقطعان في الشريط الضيق */
+.side-subitem-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.side-kbd {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  padding: 0.05rem 0.28rem;
+  border-radius: 5px;
+  color: var(--text-muted);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.side-item.is-active .side-kbd {
+  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.sidebar-foot {
+  border-top: 1px solid var(--line);
+  padding: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--surface-2);
+}
+.side-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.side-theme-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  border-radius: 8px;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+.side-theme-btn:hover { color: var(--text); background: var(--surface-3); }
+.side-theme-btn.is-active {
+  color: var(--brand-ink);
+  background: var(--grad-brand);
+  box-shadow: var(--shadow-sm);
+}
+.side-version {
+  text-align: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.58rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  padding-top: 0.1rem;
+}
+
+/* عمود المحتوى */
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+
+/* درج الجوال */
+.app-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(2, 20, 31, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+@media (max-width: 1023px) {
+  .app-sidebar {
+    position: fixed;
+    inset-block: 76px 12px;
+    inset-inline-start: 10px;
+    z-index: 50;
+    width: 260px;
+    flex-basis: 260px;
+    transform: translateX(110%);
+    transition: transform 0.22s ease;
+  }
+  [dir="rtl"] .app-sidebar { transform: translateX(110%); }
+  .app-sidebar.is-open { transform: translateX(0); }
+  .app-sidebar.is-collapsed { width: 260px; flex-basis: 260px; }
+  .app-main { padding: 2px 0 0; }
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.2rem 0.15rem 0.1rem;
+}
+.page-title {
+  font-size: 1.28rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--brand);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .page-title {
+    background: var(--grad-brand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+.page-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   9) توحيد الخلفيات والحدود القديمة المثبّتة بالأكواد السداسية
+   (بدل تعديل 15 شاشة يدوياً، تُترجم كلها إلى لغة التصميم الجديدة)
+   ========================================================================== */
+[class*="bg-[#032E47]"],
+[class*="bg-[#04364F]"],
+[class*="bg-[#09486B]"] {
+  background: var(--grad-brand) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+}
+[class*="bg-[#032E47]"] th,
+[class*="bg-[#032E47]"] td {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* الوضع الغامق: كل الأسطح الداكنة القديمة تُعاد إلى سطوح النظام المتناسقة */
+.dark [class*="dark:bg-[#"] {
+  background-color: var(--surface-2) !important;
+}
+.dark [class*="dark:bg-[#"]:hover {
+  background-color: var(--surface-3) !important;
+}
+.dark input[class*="dark:bg-[#"],
+.dark select[class*="dark:bg-[#"],
+.dark textarea[class*="dark:bg-[#"] {
+  background-color: var(--surface-3) !important;
+}
+.dark [class*="dark:border-[#"] {
+  border-color: var(--line) !important;
+}
+.dark [class*="dark:divide-[#"] > * + * {
+  border-color: var(--line) !important;
+}
+
+/* ==========================================================================
+   10) ضمان التباين في الوضعين — لا نص باهت على أي سطح
+   ========================================================================== */
+.dark .text-slate-500,
+.dark .dark\:text-slate-500 { color: var(--text-muted) !important; }
+.dark .text-slate-400,
+.dark .dark\:text-slate-400 { color: #aebbd6 !important; }
+.dark .text-slate-600,
+.dark .dark\:text-slate-600 { color: var(--text-2) !important; }
+.dark .text-slate-300,
+.dark .dark\:text-slate-300 { color: #d3dcf0 !important; }
+.dark .text-slate-200,
+.dark .dark\:text-slate-200 { color: var(--text) !important; }
+.dark .text-slate-700,
+.dark .dark\:text-slate-700 { color: var(--text-2) !important; }
+.dark .text-slate-800,
+.dark .dark\:text-slate-800,
+.dark .text-slate-900,
+.dark .dark\:text-slate-900 { color: var(--text) !important; }
+
+.dark input,
+.dark select,
+.dark textarea {
+  color: var(--text) !important;
+  background-color: var(--surface-2) !important;
+  border-color: var(--line) !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder { color: var(--text-muted) !important; }
+
+:root:not(.dark) .ui-card .text-slate-400,
+:root:not(.dark) .ui-card .text-slate-500,
+:root:not(.dark) .ui-table .text-slate-400,
+:root:not(.dark) .ui-table .text-slate-500,
+:root:not(.dark) .scada-panel .text-slate-400,
+:root:not(.dark) .scada-panel .text-slate-500 {
+  color: var(--text-muted);
+}
+:root:not(.dark) .ui-chip { color: var(--text-2); }
+:root:not(.dark) .ui-field::placeholder { color: #6f7c99; }
+
+/* ==========================================================================
+   11) لمسات حيوية: تدرّج متحرك في الترويسة، ودخول ناعم للبطاقات
+   ========================================================================== */
+@keyframes gradientDrift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scada-panel, .ui-card, .ui-stat {
+  animation: riseIn 0.26s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scada-panel, .ui-card, .ui-stat, .brand-animated { animation: none !important; }
+}
+
+/* شرائط تمرير رقيقة ومقروءة */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--brand); background-clip: content-box; }
+
+/* ==========================================================================
+   12) شاشة LCD الصناعية تبقى داكنة عمداً (قراءة سريعة من بعيد)
+   ========================================================================== */
+.lcd-bezel {
+  background: linear-gradient(180deg, #050b18 0%, #0a1526 100%);
+  border: 2px solid color-mix(in srgb, var(--brand) 42%, #0b1220);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.lcd-bezel .text-slate-400 { color: #9db0cc !important; }
+
+/* Mechanical P&ID Animations */
+@keyframes bucketAscend {
+  from { transform: translateY(0px); }
+  to { transform: translateY(-34px); }
+}
+.anim-buckets-up { animation: bucketAscend 0.65s linear infinite; }
+
+@keyframes augerTranslate {
+  from { transform: translateX(0px); }
+  to { transform: translateX(26px); }
+}
+.anim-auger-right { animation: augerTranslate 0.55s linear infinite; }
+
+@keyframes ribbonWave {
+  0% { transform: scaleY(1); }
+  50% { transform: scaleY(-1); }
+  100% { transform: scaleY(1); }
+}
+.anim-ribbon-mix {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ribbonWave 0.9s ease-in-out infinite;
+}
+@keyframes augerTranslateCompact {
+  from { transform: translateX(0px); }
+  to { transform: translateX(42px); }
+}
+.anim-auger-compact { animation: augerTranslateCompact 0.9s linear infinite; }
+
+@keyframes gearSpin { to { transform: rotate(360deg); } }
+.anim-gear-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gearSpin 1.2s linear infinite;
+}
+.anim-gear-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gearSpin 1.2s linear infinite reverse;
+}
+
+@keyframes pipeFlow { to { stroke-dashoffset: -24; } }
+.pipe-flow-grain { stroke-dasharray: 14 10; animation: pipeFlow 0.55s linear infinite; }
+.pipe-flow-oil { stroke-dasharray: 10 8; animation: pipeFlow 0.45s linear infinite; }
+
+@keyframes faultBeacon {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.anim-fault-blink { animation: faultBeacon 0.8s ease-in-out infinite; }
+
+.pid-machine:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 3px;
+}
+
+.pid-machine {
+  cursor: pointer;
+  transition: filter 0.14s ease;
+}
+.pid-machine:hover {
+  filter: brightness(1.14) drop-shadow(0 0 8px rgba(255, 183, 3, 0.45));
+}
+
+/* ==========================================================================
+   PLUTO UI v4 — «ضبط المقاسات» (Design System · Sizing Pass)
+   --------------------------------------------------------------------------
+   المشكلة: كل شاشة كانت مكتوبة بمقاسات Tailwind مختلفة (py-0.5 / py-1 / py-1.5 /
+   text-[10px] / text-[11.5px]) فظهرت الكروت والأزرار والتابز بأحجام متعرّجة بين
+   الشاشات. هذه الطبقة تُوحّد كل المقاسات على شبكة 4px واحدة، وتُطبَّق على كل
+   الوجهات لأنها تعتمد على الأصناف المشتركة (scada-panel / hmi-btn / ui-tab /
+   field-input / ui-table) لا على تعديل كل ملف.
+   ========================================================================== */
+
+:root {
+  /* شبكة المقاسات — 4px rhythm */
+  --ui-h-ctrl: 34px;   /* الحقول والقوائم */
+  --ui-h-btn: 34px;    /* الزر القياسي */
+  --ui-h-btn-sm: 26px; /* زر داخل جدول/صف */
+  --ui-h-btn-lg: 42px; /* زر تشغيل/إيقاف رئيسي */
+  --ui-h-tab: 34px;    /* التاب */
+  --ui-h-row: 34px;    /* صف جدول */
+  --ui-h-head: 42px;   /* ترويسة كارت */
+  --ui-h-chip: 22px;
+
+  --ui-pad-card: 0.9rem;
+  --ui-pad-cell: 0.55rem 0.7rem;
+  --ui-gap: 0.6rem;
+  --ui-gap-lg: 0.85rem;
+
+  --ui-fs-title: 0.84rem;
+  --ui-fs-body: 0.8rem;
+  --ui-fs-sm: 0.74rem;
+  --ui-fs-xs: 0.68rem;
+
+  --ui-r-panel: 16px;
+  --ui-r-ctrl: 10px;
+  --ui-r-sm: 8px;
+
+  --ui-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* --------------------------------------------------------------------------
+   1) الأزرار — كل الأزرار بنفس الارتفاع والخط والحشو، مع ثلاثة أحجام
+   -------------------------------------------------------------------------- */
+.hmi-btn {
+  min-height: var(--ui-h-btn);
+  height: var(--ui-h-btn);
+  padding: 0 0.8rem;
+  gap: 0.4rem;
+  border-radius: var(--ui-r-ctrl);
+  font-size: var(--ui-fs-body);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.002em;
+  transition: transform 0.15s var(--ui-ease), box-shadow 0.18s var(--ui-ease),
+    background-color 0.18s var(--ui-ease), border-color 0.18s var(--ui-ease);
+}
+.hmi-btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+.hmi-btn-sm,
+.app-main table .hmi-btn {
+  height: var(--ui-h-btn-sm);
+  min-height: var(--ui-h-btn-sm);
+  padding: 0 0.55rem;
+  font-size: var(--ui-fs-xs);
+  border-radius: var(--ui-r-sm);
+}
+.hmi-btn-sm svg,
+.app-main table .hmi-btn svg { width: 13px; height: 13px; }
+
+.hmi-btn-lg {
+  height: var(--ui-h-btn-lg);
+  min-height: var(--ui-h-btn-lg);
+  padding: 0 1.1rem;
+  font-size: 0.86rem;
+  border-radius: 12px;
+}
+.hmi-btn-lg svg { width: 18px; height: 18px; }
+
+/* زر أيقونة مربّع (لا نص) */
+.hmi-btn-icon {
+  width: var(--ui-h-btn);
+  padding: 0;
+}
+.hmi-btn-icon.hmi-btn-sm { width: var(--ui-h-btn-sm); }
+
+/* حلقة تركيز واضحة بلوحة المفاتيح — تفصيلة احترافية للوصول */
+.hmi-btn:focus-visible,
+.ui-tab:focus-visible,
+.side-item:focus-visible,
+.side-subitem:focus-visible,
+.btn-icon-sm:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 78%, #000 0%);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   2) التابز — شريط مُقسَّم واحد الشكل في كل الشاشات
+   -------------------------------------------------------------------------- */
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  box-shadow: inset 0 1px 2px rgba(2, 48, 71, 0.05);
+}
+.dark .ui-tabs {
+  background: color-mix(in srgb, var(--surface-3) 55%, var(--surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.ui-tab {
+  height: var(--ui-h-tab);
+  padding: 0 0.85rem;
+  gap: 0.4rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: var(--ui-fs-body);
+  font-weight: 800;
+  color: var(--text-2);
+  white-space: nowrap;
+  transition: color 0.15s var(--ui-ease), background-color 0.15s var(--ui-ease),
+    border-color 0.15s var(--ui-ease), box-shadow 0.15s var(--ui-ease);
+}
+.ui-tab svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.ui-tab:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.ui-tab-active,
+.ui-tab.is-active {
+  background: var(--surface);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--line));
+  box-shadow: 0 2px 6px -2px rgba(2, 48, 71, 0.22);
+}
+.ui-tab-active:hover,
+.ui-tab.is-active:hover {
+  background: var(--surface);
+  color: var(--brand);
+}
+.dark .ui-tab-active,
+.dark .ui-tab.is-active {
+  background: color-mix(in srgb, var(--brand) 26%, var(--surface));
+  color: #eaf7ff;
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+}
+
+/* تاب صغير لشرائط الأعمدة الفرعية داخل الجداول */
+.ui-tab-sm {
+  height: 26px;
+  padding: 0 0.55rem;
+  font-size: var(--ui-fs-xs);
+  border-radius: var(--ui-r-sm);
+}
+
+/* --------------------------------------------------------------------------
+   3) الكروت (scada-panel) — ترويسة موحّدة + جسم موحّد الحشو
+   -------------------------------------------------------------------------- */
+.scada-panel {
+  border-radius: var(--ui-r-panel);
+  box-shadow: var(--shadow-sm);
+}
+.scada-panel-header {
+  min-height: var(--ui-h-head);
+  padding: 0 0.9rem 0 1.05rem;
+  gap: 0.5rem;
+  font-size: var(--ui-fs-title);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.scada-panel-header::before {
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 3.5px;
+}
+/* جسم الكارت: حشو واحد بدل p-2 / p-2.5 / p-3 المتفاوتة */
+.scada-panel-body {
+  padding: var(--ui-pad-card);
+}
+.scada-panel > .scada-panel-body,
+.scada-panel > form {
+  padding: var(--ui-pad-card);
+}
+/* شبكة الكروت الإحصائية (KPI) */
+.ui-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--ui-gap);
+}
+.ui-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 64px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-r-ctrl);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 88%, transparent), var(--surface));
+}
+.ui-kpi-card .kpi-label {
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-kpi-card .kpi-value {
+  font-size: 1.02rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* --------------------------------------------------------------------------
+   4) الحقول — ارتفاع واحد وخط واحد في كل الشاشات
+   -------------------------------------------------------------------------- */
+.field-input,
+.field-select,
+.app-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+.app-main select {
+  height: var(--ui-h-ctrl);
+  border-radius: var(--ui-r-ctrl);
+  font-size: var(--ui-fs-body);
+}
+.app-main textarea {
+  border-radius: var(--ui-r-ctrl);
+  font-size: var(--ui-fs-body);
+}
+.form-field > label,
+.form-label {
+  font-size: var(--ui-fs-sm);
+  font-weight: 700;
+}
+.form-grid { gap: 0.6rem 0.75rem; }
+
+/* --------------------------------------------------------------------------
+   5) الجداول — كثافة موحّدة، أرقام جدولية، رأس ثابت بضبابية
+   -------------------------------------------------------------------------- */
+.ui-table {
+  font-size: var(--ui-fs-body);
+}
+.ui-table thead th {
+  height: 36px;
+  padding: var(--ui-pad-cell);
+  font-size: var(--ui-fs-sm);
+  letter-spacing: 0.005em;
+  backdrop-filter: blur(6px);
+}
+.ui-table tbody td {
+  height: var(--ui-h-row);
+  padding: var(--ui-pad-cell);
+  font-size: var(--ui-fs-body);
+}
+/* أي خلية رقمية: أرقام بعرض ثابت لتصطف الأعمدة رأسياً (احترافية تقارير) */
+.ui-table td.font-mono,
+.ui-table th.font-mono,
+.ui-table td[dir="ltr"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.ui-table tbody tr {
+  transition: background-color 0.13s var(--ui-ease);
+}
+.app-main table td .hmi-btn + .hmi-btn { margin-inline-start: 0.3rem; }
+
+/* حاوية جدول قابلة للتمرير: رأس لاصق + شريط تمرير رقيق */
+.app-main .overflow-x-auto { scrollbar-width: thin; }
+.app-main .overflow-x-auto::-webkit-scrollbar { height: 9px; }
+.app-main .overflow-x-auto::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--brand) 28%, var(--line));
+  border-radius: 999px;
+}
+.app-main .overflow-x-auto::-webkit-scrollbar-track { background: transparent; }
+
+/* --------------------------------------------------------------------------
+   6) الشارات والأرقام والحالات الفارغة
+   -------------------------------------------------------------------------- */
+.ui-chip {
+  height: var(--ui-h-chip);
+  padding: 0 0.55rem;
+  gap: 0.28rem;
+  font-size: var(--ui-fs-xs);
+  font-weight: 800;
+}
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.6rem 1rem;
+  color: var(--text-muted);
+  font-size: var(--ui-fs-sm);
+  text-align: center;
+}
+.numeric,
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* --------------------------------------------------------------------------
+   7) الترويسة العلوية وأسطر الصفحة
+   -------------------------------------------------------------------------- */
+.page-title { font-size: 1.24rem; letter-spacing: -0.005em; }
+.page-sub { font-size: var(--ui-fs-sm); color: var(--text-muted); }
+.page-head { padding: 0.15rem 0.1rem 0.35rem; }
+
+/* --------------------------------------------------------------------------
+   8) شريط جانبي: مقاسات ثابتة للأزرار الفرعية
+   -------------------------------------------------------------------------- */
+.side-item {
+  min-height: 32px;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.79rem;
+}
+.side-subitem {
+  min-height: 27px;
+  font-size: 0.73rem;
+}
+.side-group-head { min-height: 30px; }
+
+/* --------------------------------------------------------------------------
+   9) شاشات ضيقة (تابلت/جوال): الكروت عمود واحد والأزرار لا تتجاوز العرض
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  :root {
+    --ui-pad-card: 0.7rem;
+    --ui-h-btn: 38px;   /* أهداف لمس أكبر على الجوال */
+    --ui-h-tab: 36px;
+    --ui-h-ctrl: 38px;
+  }
+  .ui-tabs { gap: 0.25rem; padding: 0.25rem; border-radius: 12px; }
+  .ui-tab { padding: 0 0.65rem; font-size: var(--ui-fs-sm); }
+  .hmi-btn { padding: 0 0.65rem; }
+  .scada-panel-header { font-size: var(--ui-fs-body); padding: 0 0.7rem 0 0.8rem; }
+  .ui-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+}
+
+/* --------------------------------------------------------------------------
+   10) بطاقات المؤشرات المبنية على لوحة (scada-panel p-2.5) — نفس الارتفاع
+       والخط في كل الشاشات. :not(.grid) لحماية الشرائح التي تُستخدم كحاوية شبكة.
+   -------------------------------------------------------------------------- */
+.scada-panel.p-2\.5:not(.grid) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 68px;
+  padding: 0.62rem 0.8rem;
+  border-radius: 14px;
+}
+.scada-panel.p-2\.5:not(.grid) > :first-child {
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* كثافة موحّدة للجداول الخام داخل اللوحات (بلا مساس بألوان الصفوف الدلالية) */
+.scada-panel table:not(.ui-table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.scada-panel table:not(.ui-table) thead th {
+  padding: 0.5rem 0.65rem;
+  font-size: var(--ui-fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.scada-panel table:not(.ui-table) tbody td {
+  padding: 0.46rem 0.65rem;
+  font-size: var(--ui-fs-body);
+  vertical-align: middle;
+}
+.scada-panel table tbody td .font-mono,
+.scada-panel table thead th.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* أزرار الإجراءات المتجاورة في خلية واحدة تتباعد بانتظام */
+.app-main table td > .hmi-btn + .hmi-btn { margin-inline-start: 0.35rem; }
+
+/* ==========================================================================
+   11) قاعدة عامة: الجداول لا تُشارك صفّاً مع عنصر آخر
+   --------------------------------------------------------------------------
+   سبب خطأ ظهر فعلياً: لوحتان فيهما جدولان داخل `grid-cols-2` على شاشة عادية،
+   فينضغط كل جدول ويختفي جزء من أعمدته. القاعدة هنا تجعل أي عمود شبكة يحتوي
+   جدولاً يأخذ عرض الصف كاملاً تلقائياً (شبكة أمان لأي شاشة تُضاف مستقبلاً)،
+   حتى لو نسي المطوّر تثبيت العمود الواحد.
+   ========================================================================== */
+.app-main .grid > :has(table),
+.app-main .grid > :has(.overflow-x-auto) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* الشبكة لا تسمح لأي عمود بتجاوز عرضه (min-width الافتراضي auto يسبب قصّ المحتوى) */
+.app-main .grid > * {
+  min-width: 0;
+}
+
+/* الجدول نفسه: لا يكسر الحاوية، ويتمرّر أفقياً عند الحاجة بدل أن يخرج عن الكارت */
+.app-main table {
+  max-width: 100%;
+}
+.app-main .overflow-x-auto > table {
+  min-width: 100%;
+}
+
+/* خلايا الإجراءات: الأزرار تبقى في سطر واحد ولا تتزاحم */
+.app-main table td:last-child {
+  white-space: nowrap;
+}
+
+/* ============================================================================ */
+/*  سطر «بلوتو جروب» — رقم التواصل الدعائي في كل شاشة وكل طبعة                    */
+/*  المصدر الواحد للرقم: api.ts (PLUTO_CREDIT_LINE)                              */
+/* ============================================================================ */
+.app-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  opacity: 0.9;
+  border-top: 1px solid var(--line);
+}
+.app-credit-mark {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: #fff;
+  flex: none;
+}
+.app-credit-tel {
+  color: var(--accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+.app-credit-tel:hover { text-decoration: underline; }
+
+/* رقم واحد متّصل في اتجاه LTR معزول — لا يتبع ترتيب السطور العربي */
+.tel-ltr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.app-credit-line { direction: ltr; unicode-bidi: isolate; }
+.side-credit-line { direction: ltr; unicode-bidi: isolate; display: block; }
+
+/* ---- ترويسة الطباعة: هوية صاحب النشاط أعلى كل ورقة (لا تظهر على الشاشة) ---- */
+.print-letterhead { display: none; }
+
+.side-credit {
+  display: block;
+  text-align: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.54rem;
+  color: var(--text-muted);
+  opacity: 0.85;
+  text-decoration: none;
+  padding-top: 0.15rem;
+  letter-spacing: 0.01em;
+}
+.side-credit:hover { color: var(--accent); opacity: 1; }
+
+/* الطباعة: السطر يصغر ويُثبَّت أسفل كل صفحة، ويختفي ما لا يُطبع */
+@media print {
+  /* هامش صفحة صفري: يمنع المتصفح من طباعة عنوان URL ورقم الصفحة أعلى/أسفل الورقة.
+     كل التنفّس يُنقل إلى body، والفوتر يثبت داخل مساحة آمنة قبل الحدّ. */
+  @page { size: A4; margin: 0; }
+  .print-letterhead {
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10mm;
+    margin: 0 0 4mm;
+    padding-bottom: 2.5mm;
+    border-bottom: 1.2pt solid #023047;
+  }
+  .print-letterhead .pl-name { font-size: 13pt; font-weight: 900; color: #023047; }
+  .print-letterhead .pl-en { font-size: 8.5pt; letter-spacing: 0.08em; color: #475569; text-transform: uppercase; }
+  .print-letterhead .pl-meta { font-size: 8pt; color: #475569; margin-top: 1mm; }
+  .print-letterhead .pl-line { font-family: "JetBrains Mono", monospace; font-size: 8pt; color: #023047; }
+  .app-credit {
+    position: fixed;
+    inset-inline: 10mm;
+    bottom: 7mm;
+    border-top: 0.5pt solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    font-size: 7.5pt;
+    padding: 1.6mm 0 0;
+    opacity: 1;
+    justify-content: flex-start;
+    gap: 2mm;
+  }
+  .app-credit-mark { display: block; width: 4.6mm; height: 4.6mm; background: none; }
+  .app-credit-tel { margin-inline-start: auto; }
+  .app-credit-tel { color: #023047; }
+  .side-credit,
+  .app-sidebar,
+  .app-header { display: none !important; }
+  /* نوافذ الحوار/المودال لا تُطبع — تطبع الشاشة خلفها فقط */
+  div.fixed.inset-0,
+  .fixed.bottom-4.left-4 { display: none !important; }
+  .app-body { padding: 0 !important; }
+  body { padding: 12mm 10mm 20mm !important; background: #fff !important; }
+}
+
+/* ============================================================================
+   النبض الحيّ (v1.25.7) — مؤشر الاتصال + تمييز الصفوف التي وصلت الآن
+   ============================================================================ */
+
+/* مؤشر صغير في الشريط العلوي: نقطة نابضة + كلمة واحدة */
+.live-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: default;
+  user-select: none;
+}
+.live-pulse .live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  flex: none;
+}
+.live-pulse.is-live {
+  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+  color: #d8ffe9;
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+}
+.live-pulse.is-live .live-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 70%, transparent);
+  animation: liveDotPulse 2s ease-out infinite;
+}
+.live-pulse.is-wait {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: #fff3d6;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+.live-pulse.is-wait .live-dot {
+  background: var(--warn);
+  animation: liveDotBlink 1s steps(2, end) infinite;
+}
+.live-pulse.is-paused {
+  border-color: color-mix(in srgb, var(--danger, #b91c1c) 55%, transparent);
+  color: #ffe1e1;
+  background: color-mix(in srgb, var(--danger, #b91c1c) 20%, transparent);
+}
+.live-pulse.is-paused .live-dot { background: var(--danger, #b91c1c); }
+
+@keyframes liveDotPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 65%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes liveDotBlink {
+  50% { opacity: 0.25; }
+}
+
+/* صف وصل الآن من جهاز آخر: وميض خفيف يتلاشى — لا يزعج عمل المشغّل */
+@keyframes rowLiveArrive {
+  0% {
+    background: color-mix(in srgb, var(--ok) 30%, transparent);
+    box-shadow: inset 3px 0 0 var(--ok);
+  }
+  60% {
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--ok);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+tr.row-live-new > td {
+  animation: rowLiveArrive 2.4s ease-out 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  tr.row-live-new > td { animation: none; box-shadow: inset 3px 0 0 var(--ok); }
+  .live-pulse.is-live .live-dot,
+  .live-pulse.is-wait .live-dot { animation: none; }
+}
+
+/* ==========================================================================
+   2.11.0 — الشاشات المتعددة: شريط الحالة المصغّر، زر الفتح المستقل، الزوايا
+   ==========================================================================
+
+   فكرة التصميم: شاشة غرفة التحكم الثانوية (kiosk) ليست «نافذة أصغر» بل شاشة
+   عرض مستقلة تُقرأ من مترين. لذلك:
+     • لا شريط جانبي ولا فوتر ولا ترويسة تجارية — كل بكسلات العرض للمحتوى.
+     • شريط واحد رقيق (30px) يحمل ما لا يجوز أن يغيب: الاتصال، الإنذارات غير
+       المُقرّة، الساعة، وزر إغلاق النافذة.
+     • ألوان الحالة نفسها المستخدمة في بقية النظام (أخضر/كهرماني/أحمر) لكي
+       يقرأها المشغّل بالذاكرة العضلية لا بالقراءة.
+*/
+
+.pluto-kiosk-mode {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.kiosk-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.55rem;
+  background: var(--grad-brand);
+  color: #fff;
+  box-shadow: 0 10px 24px -18px rgba(2, 48, 71, 0.7), inset 0 -2px 0 0 var(--accent);
+  flex: 0 0 auto;
+  z-index: 30;
+}
+
+.kiosk-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45vw;
+}
+
+.kiosk-spacer {
+  flex: 1 1 auto;
+}
+
+.kiosk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.kiosk-chip.is-ok {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+.kiosk-chip.is-warn {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fef3c7;
+}
+.kiosk-chip.is-bad {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+
+.kiosk-clock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+/* في الكيوسك: منطقة العمل تملأ الشاشة بلا حشو ولا تمرير خارجي */
+.pluto-kiosk-mode .app-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px;
+  gap: 0;
+  overflow: hidden;
+}
+.pluto-kiosk-mode .app-main {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0;
+}
+
+/* الشاشات الرأسية (Portrait 9:16) — شائع لشاشات الإنذارات على حامل:
+   نُضيّق الحشو ونُظهر الجداول بلا كسر، ونمنع أي تمرير أفقي غير مرغوب. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .pluto-kiosk-mode .app-main {
+    padding: 0 2px;
+  }
+  .pluto-kiosk-mode .kiosk-title {
+    max-width: 60vw;
+    font-size: 0.72rem;
+  }
+  .pluto-kiosk-mode .ui-chip {
+    font-size: 0.66rem;
+  }
+}
+
+/* شاشات صغيرة جداً (شاشة سفلية/تابلوه 1024×600): نُخفي ما ليس ضرورياً */
+@media (max-width: 1100px) {
+  .kiosk-chip.kiosk-hide-sm {
+    display: none;
+  }
+}
+
+/* زر «فتح في نافذة مستقلة» بجوار كل تاب في الشريط الجانبي:
+   يظهر عند الوقوف على الصف فقط، حتى لا يزدحم الشريط بأيقونات دائمة. */
+.side-popout {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 6px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  opacity: 0;
+  transition: opacity 0.14s ease, color 0.14s ease;
+  z-index: 2;
+}
+.side-item:hover + .side-popout,
+.side-popout:hover,
+.side-popout:focus-visible {
+  opacity: 1;
+  color: var(--brand);
+}
+.side-item {
+  position: relative;
+}
+
+/* الحسم في وضع الشاشة النظيفة: أي عنصر يحمل .hidden يجب ألا يُظهره تعريف
+   أكثر تخصيصاً مثل .app-sidebar (نفس قاعدة إخفاء الشريط الجانبي في 2.9.x). */
+.pluto-kiosk-mode .app-sidebar.hidden,
+.pluto-kiosk-mode .app-header.hidden,
+.pluto-kiosk-mode .app-credit.hidden {
+  display: none !important;
+}
+
+/* F1 • Crisp industrial depth while preserving exact electrical state colours. */
+.s7-stage .pid-machine {touch-action:manipulation}
+/* A stale/partial frame keeps the last colours and route, pausing live motion smoothly. */
+.s7-stage:is([data-quality="STALE"], [data-quality="PARTIAL"]) svg * {
+  animation-play-state: paused !important;
+}
+.s7-stage time, .s7-console time {
+  font-variant-numeric: tabular-nums;
+}
+.s7-stage .s7-machine:is(:hover,:focus-visible) .s7-caption rect {stroke:#e0f2fe;stroke-width:2.2px}
+.scada-event-bar {
+  background: linear-gradient(180deg, #0d1d2f 0%, #091523 100%);
+  color: #e2eef8;
+}
+.scada-alarm-bar {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height:720px){.s7-console.scada-panel{padding:5px}.s7-console .hmi-btn{min-height:32px}}
+.s7-console.scada-panel {
+  color:#eef7ff;
+  background:#14293b;
+  border:1px solid #35516a;
+  border-radius:14px;
+  padding:10px 14px;
+  box-shadow:none;
+}
+.s7-console strong {color:#e6faff;border-inline-start:3px solid #64dce8;font-size:14px}
+.s7-console [role=group] {background:#091525;padding:3px;gap:4px}
+.s7-console [aria-pressed] {border-radius:5px;font-weight:800}
+.s7-console button:focus-visible {outline:2px solid #8debf5;outline-offset:2px}
+.s7-console .hmi-btn {border-radius:9px;min-height:38px}

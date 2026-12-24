@@ -1,0 +1,65 @@
+# Python, Node & Virtual Environments
+.venv/
+node_modules/
+frontend/node_modules/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Runtime SCADA Database & Backups (kept locally on Factory PC, excluded from Git)
+pluto_scada/data/
+pluto_scada/backups/
+pluto_scada/logs/
+
+# قاعدة العرض الجاهزة المشحونة مع الحزمة (يبنيها CI، لا تُلتزم)
+pluto_scada/db/seed/
+
+# Desktop packaging outputs (built in GitHub Actions, never committed)
+build/
+dist/
+installer/output/
+packaging_win/*.ico
+downloads/
+
+# عينات كشوف مطبوعة تُولَّد محلياً للعرض فقط
+docs/samples/
+
+# ملفات متولّدة من البناء — لا تُلتزم
+frontend/tsconfig.tsbuildinfo
+frontend/.uicheck/
+*.tsbuildinfo
+
+# أرشيف المصدر الأصلي الذي رُفع أول مرة (4+ MB) — لا يُلتزم
+Pluto_SCADA_2.10.1.rar
+
+# ناتج بناء الواجهة يُبنى في CI وفي التطوير
+pluto_scada/web_ui/
+
+# أرشيف حزم Kinco المسلَّمة (الملفات نفسها مُدرجة في الجذر) — لا يُرفع
+Kinco_PLC_HMI_Files*.zip
+
+# قواعد بيانات التشغيل التجريبية أثناء الفحص الميداني (لا تُرحَّل)
+tmp_live*.sqlite3*
+
+# Distribute generated packages via Releases only
+*.zip
+*.rar
+*.7z
+*.exe
+*.log
+*.sqlite*
+*.db
+!plc/legacy/el101/*.db
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+~$*
+.idea/
+.vscode/
+
+# External sources (not a runtime database); generated release files live in installer/output.
+!plc/current/tia_v17/line_control/*.db
+baseline-tia/

@@ -1,0 +1,18 @@
+name: TIA V17 Shared Dose
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/shared-dose.yml', 'plc/current/**', 'plc/simulation/plcsim/**', 'tools/package_shared_dose.py']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install openpyxl && python tools/package_shared_dose.py && unzip -tq dist/Project5_V17_SharedDose.zip
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "tia-v17-dose-${GITHUB_SHA:0:8}" dist/Project5_V17_SharedDose.zip --target "$GITHUB_SHA" --prerelease --title 'Project5 V17 Shared Dose' --notes 'للمحاكاة والمراجعة فقط، لا للتشغيل الميداني.'

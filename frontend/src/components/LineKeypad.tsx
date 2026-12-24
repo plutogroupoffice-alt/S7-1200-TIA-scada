@@ -1,0 +1,158 @@
+import {useState,type ReactNode,type RefObject} from 'react';
+import {Move,Sliders,PanelRight,CheckCircle2,Maximize,Minimize,Play,Scale,Square,VolumeX,Volume2} from 'lucide-react';
+import {FloatingPanel} from './FloatingPanel';
+
+type Action=()=>void;
+export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,start,stop,ack,mute,hornMuted=false,unackedCount=0,modeSelected=isLive,allowStop=allowWrite,startAllowed=allowWrite,autoLabel="أوتوماتيكي"}:{
+  isLive:boolean;isAuto:boolean;allowWrite:boolean;sysRun?:boolean;manual?:Action;auto?:Action;
+  start?:Action;stop?:Action;ack?:Action;mute?:Action;hornMuted?:boolean;unackedCount?:number;modeSelected?:boolean;allowStop?:boolean;startAllowed?:boolean;autoLabel?:string;
+}){return <>
+        {/* مفتاح نمط التشغيل — شكل مفتاح حقيقي بوضعين */}
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10.5px]" style={{ color: "var(--text-muted)" }}>
+              نمط التشغيل
+            </span>
+            <span
+              className="font-mono text-[10.5px] font-bold"
+              style={{ color: !isLive ? "var(--text-muted)" : isAuto ? "#34d399" : "#fbbf24" }}
+            >
+              {!isLive ? "---" : !modeSelected ? "اختر النمط" : isAuto ? `${autoLabel} ●` : "يدوي ●"}
+            </span>
+          </div>
+          <div
+            className="relative grid grid-cols-2 rounded-lg border overflow-hidden"
+            style={{ borderColor: "var(--line)", background: "var(--surface-2, rgba(15,23,42,.06))" }}
+            role="group"
+            aria-label="مفتاح نمط التشغيل"
+          >
+            {/* المؤشر المتحرك */}
+            <span
+              aria-hidden
+              className="absolute top-0 bottom-0 w-1/2 transition-transform duration-300 rounded-md"
+              style={{
+                visibility: !modeSelected ? "hidden" : "visible", transform: isAuto ? "translateX(-100%)" : "translateX(0%)",
+                background: isAuto
+                  ? "linear-gradient(180deg, rgba(16,185,129,.35), rgba(16,185,129,.15))"
+                  : "linear-gradient(180deg, rgba(245,158,11,.35), rgba(245,158,11,.15))",
+                boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)",
+              }}
+            />
+            <button
+              type="button"
+              disabled={!allowWrite} aria-pressed={modeSelected && !isAuto}
+              onClick={() => (isAuto || !modeSelected) && manual?.()}
+              className={`relative z-10 py-2 text-[11.5px] font-extrabold transition-colors disabled:opacity-50 ${
+                !isAuto && modeSelected ? "text-amber-300" : "text-slate-400"
+              }`}
+              title="تشغيل يدوي: كل دائرة تُدار بمفتاحها"
+            >
+              يدوي
+            </button>
+            <button
+              type="button"
+              disabled={!allowWrite} aria-pressed={isLive && isAuto}
+              onClick={() => !isAuto && auto?.()}
+              className={`relative z-10 py-2 text-[11.5px] font-extrabold transition-colors disabled:opacity-50 ${
+                isAuto && isLive ? "text-emerald-300" : "text-slate-400"
+              }`}
+              title="اختيار التشغيل الأوتوماتيكي"
+            >
+              {autoLabel}
+            </button>
+          </div>
+        </div>
+
+        {/* بدء / إيقاف */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            disabled={!start || !startAllowed || sysRun}
+            onClick={start}
+            className="hmi-btn hmi-btn-lg hmi-btn-start"
+            title={sysRun ? "التشغيل ممكّن بالفعل" : "تمكين التشغيل في النمط المختار"}
+          >
+            <Play className="w-4 h-4" /> بدء التشغيل
+          </button>
+          <button
+            onClick={stop}
+            disabled={!stop || !allowStop}
+            className="hmi-btn hmi-btn-lg hmi-btn-stop"
+            title="إيقاف فوري لكل المخارج"
+          >
+            <Square className="w-4 h-4" /> إيقاف فوري
+          </button>
+        </div>
+
+        {/* إقرار / كتم / تصفير */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={ack}
+            disabled={!ack}
+            className="hmi-btn hmi-btn-neutral justify-between"
+            title="إقرار الإنذارات وتوثيقها في سجل التشغيل"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" /> إقرار الإنذارات
+            </span>
+            {unackedCount > 0 && (
+              <span className="font-mono text-[10px] px-1.5 rounded bg-red-500/25 text-red-300">
+                {unackedCount}
+              </span>
+            )}
+          </button>
+          <button onClick={mute} disabled={!mute} className="hmi-btn hmi-btn-neutral" title="كتم السرينة دون إزالة الأوفرلود">
+            {hornMuted ? <VolumeX className="w-3.5 h-3.5 text-amber-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+            كتم السارينة
+          </button>
+        </div>
+</>}
+
+export function DockedControls({stateChip,float,children}:{stateChip:ReactNode;float:Action;children:ReactNode}){return (
+    <div className="scada-panel overflow-hidden flex flex-col">
+      <div className="scada-panel-header">
+        <span className="inline-flex items-center gap-1.5">
+          <Sliders className="w-3.5 h-3.5 text-amber-400" /> لوحة مفاتيح التشغيل الرئيسية
+        </span>
+        <span className="flex items-center gap-1">
+          {stateChip}
+          <button
+            onClick={float}
+            className="hmi-btn hmi-btn-neutral hmi-btn-sm"
+            title="تحويم اللوحة: اسحبها لأي مكان وكبّرها كما تريد"
+          >
+            <Move className="w-3 h-3" />
+          </button>
+        </span>
+      </div>
+      <div className="overflow-y-auto">{children}</div>
+    </div>
+)}
+
+export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,onStop,armed,stale,pending,hornMuted,overloads,result,tools,children}:{
+  bounds:RefObject<HTMLDivElement|null>;full:boolean;expand:Action;mode?:number;onMode?:(n:number)=>void;
+  onMute?:Action;onAck?:Action;onStart?:Action;onStop?:Action;
+  armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;children:ReactNode;
+}){
+  const [floating,setFloating]=useState(false);
+  const screen=<button onClick={expand} className="hmi-btn hmi-btn-amber hmi-btn-sm">{full?<Minimize size={14}/>:<Maximize size={14}/>}{full?'خروج من ملء الشاشة':'ملء الشاشة'}</button>;
+  const keys=<div dir="rtl" className="p-2.5 space-y-2">
+    <span aria-hidden={!stale} className={`block min-h-[16px] text-xs transition-opacity duration-300 ${stale?'text-amber-300 opacity-100':'opacity-0 select-none pointer-events-none'}`}>
+      {stale?'نمط وإذن آخر قراءة · لا يؤكدان حالة التشغيل':'\u00a0'}
+    </span>
+    <MainControls isLive={mode!==undefined} modeSelected={mode===1||mode===2} isAuto={mode===2} autoLabel="أوتوماتيك" allowWrite={!!onMode && !pending}
+      sysRun={armed && !stale} startAllowed={!pending && !stale} start={onStart} stop={onStop} allowStop={!!onStop}
+      manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads}/>
+    <button disabled className="w-full hmi-btn hmi-btn-neutral"><Scale size={15}/>تصفير الميزان</button>
+    {tools}
+    {result && <div role="status" className="text-amber-300 text-xs"><bdi>{result}</bdi></div>}
+  </div>;
+  return <div className="relative flex flex-col xl:flex-row gap-2 items-start" dir="ltr" ref={bounds}>
+    {!floating && <aside className="w-full xl:w-[336px] shrink-0"><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls></aside>}
+    <div className="w-full min-w-0 flex-1">{children}</div>
+    {floating && <FloatingPanel storageKey={full?'s7-keypad-fs':'s7-keypad'} boundsRef={bounds}
+      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={330} defaultHeight={370} minWidth={300} minHeight={280}
+      actions={<>{screen}<button className="hmi-btn hmi-btn-neutral hmi-btn-sm" title="تثبيت اللوحة" onClick={()=>setFloating(false)}><PanelRight size={14}/></button></>}>
+      {keys}
+    </FloatingPanel>}
+  </div>;
+}

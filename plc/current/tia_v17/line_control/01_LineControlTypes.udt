@@ -1,0 +1,78 @@
+﻿// ===========================================================================
+// 01_LineControlTypes.udt — هياكل بيانات خط الأعلاف (TIA Portal V17)
+// الأنواع: التنسيب التراكمي (UDT_Dose*) + حالة تشغيل الخط الكامل (UDT_Process*)
+// ملاحظة سلامة: غياب فيدباك البوابات/المستوى يعني عدم وجود تأكيد حركة ميداني.
+// ===========================================================================
+
+TYPE "UDT_DoseStimulus"
+VERSION : 0.2
+   STRUCT
+      // أوامر وسماحيات دورة التنسيب
+      StartReq : Bool;
+      StopReq : Bool;
+      ResetReq : Bool;
+      Permit : Bool;
+      // إثباتات العتاد (يجب بقاؤها FALSE حتى توصيل فيدباك حقيقي بالموقع)
+      FeedbackValid : Bool;
+      DriveReady : Bool;
+      DriveFault : Bool;
+      OutputDisabled : Bool;
+      Closed : Array[1..10] of Bool;
+      Trip : Array[1..10] of Bool;
+      // بيانات الميزان وحدود الجرعة والتوقيت (بالجرام)
+      ScaleOK : Bool;
+      Fresh : Bool;
+      Gross_g : DInt;
+      Capacity_g : DInt;
+      EmptyBand_g : DInt;
+      StableBand_g : DInt;
+      Target_g : Array[1..10] of DInt;
+      MediumRemain_g : Array[1..10] of DInt;
+      SlowRemain_g : Array[1..10] of DInt;
+      Flight_g : Array[1..10] of DInt;
+      Tolerance_g : Array[1..10] of DInt;
+      LearnEnable : Array[1..10] of Bool;
+      ProfileID : Array[1..10] of DInt;
+      Division_g : DInt;
+      LearnPermit : Bool;
+      MaxGap : Time;
+      MaxStep : Time;
+      MaxDose : Time;
+      MinSettle : Time;
+      ConfirmTime : Time;
+   END_STRUCT;
+END_TYPE
+
+TYPE "UDT_DoseResult"
+VERSION : 0.2
+   STRUCT
+      SelectK : Array[1..10] of Bool;
+      RunReq : Bool;
+      SelA : Bool;
+      SelB : Bool;
+      Done : Bool;
+      StepNo : Int;
+      BinNo : Int;
+      FaultCode : Int;
+      Actual_g : Array[1..10] of DInt;
+      Error_g : Array[1..10] of DInt;
+      ObservedFlight_g : Array[1..10] of DInt;
+      AppliedFlight_g : Array[1..10] of DInt;
+      LearnedFlight_g : Array[1..10] of DInt;
+      LearnCount : Array[1..10] of DInt;
+      NetBatch_g : DInt;
+   END_STRUCT;
+END_TYPE
+
+TYPE "UDT_ProcessLineStatus"
+VERSION : 0.1
+   STRUCT
+      Enabled : Bool;           // TRUE فقط بعد تفعيل AutoProcessEnable والخط مأذون في وضع أوتوماتيك
+      Running : Bool;           // تسلسل المعالجة اللاحقة قيد التشغيل
+      Faulted : Bool;           // عطل أوفرلود مقفل (لا إعادة تشغيل تلقائية)
+      ActiveStep : Word;        // 0 متوقف · 10..60 مراحل البدء والخلط · 70 تفريغ · 900 عطل
+      FaultChannel : Int;       // رقم القناة المتسببة في الإيقاف (0 = لا عطل)
+      FinalRouteSilo2 : Bool;   // FALSE = صومعة نهائي 1 (SRW_8) · TRUE = صومعة نهائي 2 (SRW_9)
+      Mix1Done : Bool;          // انتهى زمن الخلط الجاف بالخلاط 1
+   END_STRUCT;
+END_TYPE

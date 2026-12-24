@@ -1,0 +1,518 @@
+import asyncio
+import struct
+import threading
+import time
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+from fastapi import Response
+from snap7.type import Area
+
+from pluto_scada.api import auth_routes, plc_routes as api
+from pluto_scada.api.deps import get_current_user
+from pluto_scada.db.models import Permission, Role, SystemSetting, User
+from pluto_scada.plc import siemens_s7_manager as manager
+from pluto_scada.runtime import scada_runtime
+from pluto_scada.security import create_access_token
+from pluto_scada.services.session_service import bump_session_id, get_session_id
+from pluto_scada.plc import line_control as chg, tank_settings as tks
+from pluto_scada.plc.siemens_s7_manager import Profile, Session
+from receiving_scan_harness import Scan
+from tools.generate_tia_tag_catalog import CW_OFFSETS
+from tools.package_line_control import line_sources
+from tools.plc_tag_names import io_symbols
+
+
+class Controller:
+    """Test S7 DB wire protocol against the actual offline SCL scan harness."""
+    def __init__(self):
+        self.plc = Scan()
+        self.reads = []
+        self.writes = []
+        self.trace = []
+        self.online = True
+        self.cpu = 'S7CpuStatusRun'
+        self.fail_image = self.fail_status = self.fail_pulse = False
+
+    def set_param(self, *_args):
+        pass
+
+    def disconnect(self):
+        pass
+
+    def connect(self, *_args):
+        self.check_online()
+
+    def check_online(self):
+        if not self.online:
+            raise OSError('Test S7 link lost')
+
+    def get_cpu_state(self):
+        self.check_online()
+        return self.cpu
+
+    def read_area(self, area, db, start, length):
+        self.check_online()
+        assert db == 0 and area in (Area.PE, Area.PA)
+        self.trace.append(('read', area))
+        if self.fail_image:
+            self.fail_image = False
+            raise OSError('One missing process image')
+        data = bytearray(length)
+        image = self.image()
+        letter = 'I' if area == Area.PE else 'Q'
+        for address, value in image.items():
+            if value and address.startswith('%' + letter):
+                offset, bit = map(int, address[2:].split('.'))
+                assert 0 <= offset-start < length
+                data[offset-start] |= 1 << bit
+        return data
+
+    def db_read(self, db, address, length):
+        self.check_online()
+        self.reads.append((db, address, length))
+        assert db == 3
+        if self.fail_status and address <= chg.EXT_START < address + length:
+            self.fail_status = False
+            raise OSError('One missing extension')
+        cw = self.plc.cw
+        base = struct.pack('>HHfIHHHxxIIHHBxHHxx', cw.Signature, cw.Quality, cw.Weight_kg,
+                           cw.MonitorProtocol, 0, cw.ReviewMode, cw.EmergencyState,
+                           cw.RequestPacket, cw.Decision, cw.StartEvent, cw.StopEvent,
+                           int(cw.SessionReady), cw.RequestedTK, cw.RequestedSpeed)
+        extension = struct.pack('>II6H', cw.LineRequest, cw.LineDecision, cw.StopRequest, cw.StopAck,
+                                cw.Heartbeat, cw.LineFlags, cw.ChargeSelection, cw.ChargeStep)
+        settings = tks.WIRE.pack(cw.TankSettingsProtocol.to_bytes(4, 'big'), cw.TankSettingsRequest,
+                                 cw.TankSettingsDecision, *cw.TankMaterialView[1:], *cw.DefaultFlightView_g[1:])
+        return (base + extension + settings)[address:address+length]
+
+    def db_write(self, db, address, data):
+        self.check_online()
+        assert db == 3
+        if self.fail_pulse and address == chg.HEARTBEAT:
+            self.fail_pulse = False
+            raise OSError('One failed heartbeat')
+        self.trace.append(('write', address))
+        name = {20: 'RequestPacket', 40: 'LineRequest', 48: 'StopRequest', 52: 'Heartbeat',
+                tks.REQUEST: 'TankSettingsRequest'}[address]
+        self.writes.append((address, bytes(data)))
+        setattr(self.plc.cw, name, int.from_bytes(data, 'big'))
+        self.plc.scan(pulse=False)
+
+    def image(self, *, deadline=None):
+        values = {address: self.plc.tags[address] for address in io_symbols()}
+        return {**values, '%I0.0':self.plc.tags['%I0.0']}
+
+
+@pytest.mark.asyncio
+async def test_line_requests_gated_stop_bypasses_stale_and_weight_keeps_reading(monkeypatch, s7_database):
+    controller = Controller()
+    line = Session()
+    line.profile = Profile(enabled=True)
+    line.client = controller
+    line.read_line = controller.image
+    monkeypatch.setattr(api, 's7', line)
+    monkeypatch.setattr(api.runtime_instance, 'active_work_order_id', None)
+    monkeypatch.setattr(api, '_line_operator_authorized', lambda _ctx: True)
+    operator = SimpleNamespace(username='operator')
+    target = dict(ip=str(line.profile.ip),port=line.profile.port)
+    try:
+        async def command(action, **kwargs):
+            frame = await line.shared_line(fresh=True)
+            req = api.LineCommand(action=action, epoch=frame['epoch'], sampledAt=frame['sampledAt'], **target, **kwargs)
+            return await api.line_command(req, operator)
+
+        with pytest.raises(api.HTTPException, match='راجع نمط التشغيل'):
+            await command('start')
+        await command('ack')
+        await command('manual')
+        frame = await line.shared_line(fresh=True)
+        req = api.ManualEquipmentRequest(output='%Q2.0', desired=True, request_id='request-1',
+            epoch=frame['epoch'], sampledAt=frame['sampledAt'], **target)
+        assert (await api.manual_equipment(req, operator))['state'] == 'REJECTED_SEQUENCE'
+        assert not controller.plc.energized
+        await command('start')
+        frame = await line.shared_line(fresh=True)
+        req = req.model_copy(update={'epoch':frame['epoch'], 'sampledAt':frame['sampledAt']})
+        assert (await api.manual_equipment(req, operator))['state'] == 'OUTPUT_ON'
+        assert controller.plc.energized == {'SRW_1'}
+        await line.maintain_line()
+        assert controller.writes[-1][0] == chg.HEARTBEAT
+
+        # Changing mode disarms manual. Starting auto does not select a route.
+        await command('auto')
+        assert not controller.plc.energized
+        await command('start')
+        idle = await line.shared_line(fresh=True)
+        assert idle['monitor']['armed'] is True and not idle['monitor']['autoReady']
+        assert idle['monitor']['charge'] is None and not controller.plc.energized
+
+        # F1 submits the explicit request without a hardware-ready flag. The PLC
+        # alone may accept it after checking the material configuration and trips.
+        with pytest.raises(api.HTTPException, match='غير مخصّص للخامة المختارة') as incompatible:
+            await command('charge', tank=1, source=1, grind=True)
+        assert incompatible.value.status_code == 409
+        assert controller.writes[-1][0] == chg.LINE_REQUEST
+        assert not controller.plc.energized and not controller.plc.cw.ChargeSelection
+
+        controller.plc.material.TankMaterial[1] = 1
+        writes_before = list(controller.writes)
+        with pytest.raises(api.HTTPException, match='الجرش للذرة فقط'):
+            await command('charge', tank=1, source=4, grind=True)
+        assert controller.writes == writes_before and not controller.plc.energized
+
+        await command('charge', tank=1, source=1, grind=True)
+        assert controller.writes[-1][0] == chg.LINE_REQUEST and controller.writes[-1][1][-2:] == b'\x04\x19'
+        assert controller.plc.energized == {'GT_2'}
+        controller.plc.scan(2000, pulse=False)
+        assert controller.plc.energized == {'GT_2', 'SRW_2'}
+        frame = await line.shared_line(fresh=True)
+        stale_start = api.LineCommand(action='start',epoch=frame['epoch'],sampledAt=frame['sampledAt'],**target)
+        # Stop doesn't depend on frame freshness or even a present cached frame.
+        line.snapshot_cache = None
+        await api.line_command(api.LineCommand(action='stop', **target), operator)
+        assert controller.writes[-1][0] == chg.STOP_REQUEST and not controller.plc.energized
+        assert line.line_operator is None
+        assert (await line.shared_line(fresh=True))['weightKg'] == 39.62
+        with pytest.raises(api.HTTPException, match='انتهت صلاحية'):
+            await api.line_command(stale_start,operator)
+        writes = list(controller.writes)
+        await line.maintain_line()
+        assert controller.writes == writes
+    finally:
+        line.worker.shutdown()
+    assert {(3, 0, 38), (3, chg.EXT_START, chg.EXT_SIZE), (3, 24, 4), (3, chg.LINE_DECISION, 4)} <= set(controller.reads)
+
+
+@pytest.mark.parametrize('db3_available', [False, True])
+def test_no_fallback_or_writes_when_db3_is_missing_or_unrelated(db3_available):
+    plc = Controller()
+    # Even with a complete old block at DB100, do not probe or write it.
+    old_block = plc.db_read(3, 0, 38) + bytes(2) + plc.db_read(3, chg.EXT_START, chg.EXT_SIZE)
+
+    def read(db, start, size):
+        if db == 100:
+            return old_block[start:start+size]
+        assert db == 3
+        if not db3_available:
+            raise OSError('DB3 not found')
+        return bytes(size)  # A different DB, without the CW/CHG1 signature.
+
+    line = Session()
+    line.profile = Profile(enabled=True)
+    client = line.client = MagicMock()
+    client.get_cpu_state.return_value = 'S7CpuStatusRun'
+    client.db_read.side_effect = read
+    line.read_line = plc.image
+    assert line.read_snapshot()[1] is None
+    assert line.monitor_snapshot()[1:] == (None, None)
+    for request in (
+        lambda: line.submit_manual('%Q2.0', True),
+        lambda: line.line_command('start', 0, time.monotonic() + 2),
+        line.stop_charge_line,
+        lambda: line.renew_charge_line(time.monotonic() + 2),
+    ):
+        with pytest.raises(ValueError if db3_available else OSError):
+            request()
+    assert {call.args[0] for call in client.db_read.call_args_list} == {3}
+    client.db_write.assert_not_called()
+    client.write_area.assert_not_called()
+    line.worker.shutdown()
+
+
+def test_source_layout_and_malformed_extension_cannot_enable_control():
+    import re
+    db = line_sources()['02_DB_LineControlRuntime.db'].split('DATA_BLOCK "DB_SCADA_CW"')[1].split('END_STRUCT')[0]
+    fields = re.findall(r'^\s+(\w+) : (?:Array\[1\.\.(\d+)\] of )?(\w+);', db, re.M)
+    offset = 0
+    positions = {}
+    addresses = {}
+    assert "S7_Optimized_Access := 'FALSE'" in db
+    for name, count, dtype in fields:
+        if dtype != 'Bool':
+            alignment = 32 if dtype == 'DWord' and name in ('LineRequest','LineDecision') else 16
+            offset = (offset + alignment-1)//alignment*alignment
+        positions[name] = offset//8
+        addresses[name] = (f'DBX{offset//8}.{offset%8}' if dtype == 'Bool' else
+                           f'{"DBW" if dtype in ("Word", "Int") else "DBD"}{offset//8}')
+        offset += {'Bool':1,'Word':16,'Int':16,'DWord':32,'DInt':32,'Real':32}[dtype] * int(count or 1)
+    assert addresses == CW_OFFSETS
+    assert positions['Weight_kg'] == 4
+    assert positions['LineRequest'] == chg.LINE_REQUEST
+    assert positions['LineDecision'] == chg.LINE_DECISION
+    assert positions['StopRequest'] == chg.STOP_REQUEST
+    assert positions['Heartbeat'] == chg.HEARTBEAT
+    assert positions['ChargeStep'] + 2 == chg.EXT_START + chg.EXT_SIZE == tks.START
+    assert positions['TankSettingsProtocol'] == tks.START
+    assert positions['TankSettingsRequest'] == tks.REQUEST
+    assert positions['TankSettingsDecision'] == tks.DECISION
+    assert positions['TankMaterialView'] == tks.MATERIAL_VIEW
+    assert positions['DefaultFlightView_g'] == tks.FLIGHT_VIEW
+    assert offset//8 == tks.START + tks.WIRE.size
+    with pytest.raises(ValueError):
+        chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
+    line = Session()
+    controller = Controller()
+    line.client = controller
+    line.read_line = controller.image
+    data = controller.db_read(3,0,38)
+    controller.db_read = lambda db,address,size: data if address == 0 else bytes(1)
+    _, kg, status = line.monitor_snapshot()
+    assert kg == 39.62 and status is None
+
+
+@pytest.fixture
+def s7_line(monkeypatch, s7_database):
+    controller = Controller()
+    line = Session()
+    line.profile = Profile(enabled=True)
+    line.client = controller
+    monkeypatch.setattr('snap7.client.Client', lambda: controller)  # Never open a real connection.
+    monkeypatch.setattr(api, 's7', line)
+    monkeypatch.setattr(auth_routes, 's7', line)
+    monkeypatch.setattr(scada_runtime, 's7', line)
+    monkeypatch.setattr(api.runtime_instance, 'active_work_order_id', None)
+    # Use the same deterministic clock for the worker deadline and the PLC scan.
+    monotonic = lambda: 100 + controller.plc.now / 1000
+    monkeypatch.setattr(manager, 'time', SimpleNamespace(monotonic=monotonic,
+        time=lambda: 1_800_000_000 + monotonic(), sleep=time.sleep))
+    monkeypatch.setattr(api, 'time', SimpleNamespace(monotonic=monotonic, time=time.time))
+    with s7_database() as db:
+        role = Role(code='operator', name_ar='operator', name_en='operator', permissions=[
+            Permission(code=code, name_ar=code, name_en=code) for code in ('scada.view', 'scada.control')])
+        user = User(username='operator', full_name='Test operator', password_hash='unused', role=role)
+        db.add_all([user, SystemSetting(key=manager.KEY, value=line.profile.model_dump_json())])
+        db.flush()
+        token = create_access_token(user.id, user.username, role.code, session_id=get_session_id(db))
+        operator = get_current_user(authorization=f'Bearer {token}', x_pluto_token=None, pluto_token=None, session=db)
+    target = dict(ip=str(line.profile.ip), port=line.profile.port, rack=line.profile.rack, slot=line.profile.slot)
+
+    async def request(action, frame=None):
+        if frame is None:
+            frame = await api.line_io(operator)
+        return await api.line_command(api.LineCommand(action=action, epoch=frame['epoch'],
+                                      sampledAt=frame['sampledAt'], **target), operator)
+
+    async def start_manual(*, start=True):
+        await request('ack')
+        await request('manual')
+        if start:
+            await request('start')
+
+    async def turn_on(q):
+        frame = await api.line_io(operator)
+        req = api.ManualEquipmentRequest(output=q, desired=True, request_id=f'manual-{frame["epoch"]}',
+                                         epoch=frame['epoch'], sampledAt=frame['sampledAt'], **target)
+        assert (await api.manual_equipment(req, operator))['state'] == 'OUTPUT_ON'
+
+    try:
+        yield SimpleNamespace(line=line, controller=controller, plc=controller.plc, target=target,
+                              operator=operator, request=request, start_manual=start_manual, turn_on=turn_on)
+    finally:
+        line.worker.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_transient_reads_keep_physical_outputs_then_real_loss_expires_without_replay(s7_line, caplog):
+    f = s7_line
+    line, plc, controller = f.line, f.plc, f.controller
+    caplog.set_level('INFO', logger='pluto.s7')
+    await f.start_manual()
+    await f.turn_on('%Q2.0')
+    await line.maintain_line()
+    plc.scan(501, pulse=False)
+    await f.turn_on('%Q2.1')
+    assert plc.energized == {'SRW_1', 'SAQ_1'}
+    live = await api.line_io(f.operator)
+    lease = line.line_lease
+    stop_token = plc.cw.StopRequest
+    writes_before = list(controller.writes)
+
+    # Previously one failed PA/PE read disconnected the client AND discarded the lease.
+    plc.scan(1000, pulse=False)
+    controller.fail_image = True
+    with pytest.raises(api.HTTPException) as missing:
+        await api.line_io(f.operator)
+    assert missing.value.status_code == 503 and line.client is None
+    assert line.line_lease is lease
+    req = api.ManualEquipmentRequest(output='%Q2.0', desired=False, request_id='stale-toggle',
+                                     epoch=live['epoch'], sampledAt=live['sampledAt'], **f.target)
+    assert (await api.manual_equipment(req, f.operator))['state'] == 'STALE'
+    with pytest.raises(api.HTTPException, match='انتهت صلاحية'):
+        await f.request('start', live)
+    assert controller.writes == writes_before
+
+    # Resume renewing with no browser read or heartbeat request. Even one missed
+    # heartbeat and a separate partial DB read don't end this permission.
+    controller.fail_pulse = True
+    await line.maintain_line()
+    assert line.line_lease is lease and lease.last_error
+    plc.scan(250, pulse=False)
+    await line.maintain_line()
+    assert line.line_lease is lease and lease.last_error is None
+    controller.fail_status = True
+    partial = await api.line_io(f.operator)
+    assert partial['quality'] == 'PARTIAL' and partial['monitor'] is None
+    assert partial['image']['%Q2.0'] is True and partial['image']['%Q2.1'] is True
+    with pytest.raises(api.HTTPException, match='انتهت صلاحية'):
+        await f.request('mute', partial)
+    for _ in range(7):
+        plc.scan(1000, pulse=False)
+        await line.maintain_line()
+        assert plc.energized == {'SRW_1', 'SAQ_1'} and line.line_lease is lease
+    assert all(offset == chg.HEARTBEAT for offset, _packet in controller.writes[len(writes_before):])
+
+    # A genuine Runtime/PLC link loss: the unchanged PLC TON cuts actual Q.
+    controller.online = False
+    plc.scan(1, pulse=False)  # First scan without a new heartbeat starts the TON.
+    plc.scan(1000, pulse=False)
+    await line.maintain_line()
+    writes_before = list(controller.writes)
+    plc.scan(3999, pulse=False)
+    assert plc.energized == {'SRW_1', 'SAQ_1'} and plc.status.Armed
+    plc.scan(1, pulse=False)
+    await line.maintain_line()
+    assert not plc.energized and not plc.status.Armed and line.line_lease is None
+    assert plc.cw.StopRequest == stop_token and plc.cw.EmergencyState == 0
+    assert 'no confirmed renewal within PLC watchdog interval' in caplog.text
+
+    controller.online = True
+    recovered = await api.line_io(f.operator)
+    assert recovered['quality'] == 'LIVE' and not recovered['monitor']['armed']
+    assert not recovered['image']['%Q2.0'] and not recovered['image']['%Q2.1']
+    await line.maintain_line()
+    assert controller.writes == writes_before and not plc.energized
+
+
+@pytest.mark.asyncio
+async def test_freshness_checks_issued_samples_and_stop_checks_cpu_target(s7_line):
+    f = s7_line
+    await f.start_manual(start=False)
+    old = await api.line_io(f.operator)
+    f.plc.scan(1801, pulse=False)
+    current = await api.line_io(f.operator)
+    assert current['epoch'] == old['epoch']
+    for invalid in (old, {**current, 'sampledAt': current['sampledAt'] + 1}):
+        with pytest.raises(api.HTTPException, match='انتهت صلاحية'):
+            await f.request('start', invalid)
+    f.plc.scan(300, pulse=False)
+    await api.line_io(f.operator)
+    # A newer read by another window doesn't invalidate a still-fresh issued frame.
+    await f.request('start', current)
+    other_slot = {**f.target, 'slot': f.target['slot'] + 1}
+    before = list(f.controller.writes)
+    with pytest.raises(api.HTTPException, match='تغيرت وحدة التحكم'):
+        await api.line_command(api.LineCommand(action='stop', **other_slot), f.operator)
+    assert f.controller.writes == before and f.line.line_operator == 'operator'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('ending', ['emergency', 'cpu-stop', 'logout', 'permission', 'password', 'session', 'expiry', 'profile'])
+async def test_runtime_does_not_resume_ended_permission(s7_line, s7_database, caplog, ending):
+    f = s7_line
+    caplog.set_level('INFO', logger='pluto.s7')
+    await f.start_manual()
+    await f.line.maintain_line()
+    before = list(f.controller.writes)
+    f.plc.scan(1000, pulse=False)
+    if ending == 'emergency':
+        f.plc.tags['%I0.0'] = False
+        f.plc.scan(pulse=False)
+    elif ending == 'cpu-stop':
+        f.controller.cpu = 'S7CpuStatusStop'
+    elif ending == 'logout':
+        await auth_routes.logout(Response(), f.operator)
+    elif ending == 'expiry':
+        f.operator.expires_at = int(time.time()) - 1
+    elif ending in ('permission', 'password', 'session'):
+        with s7_database() as db:
+            user = db.get(User, f.operator.user_id)
+            if ending == 'permission':
+                user.role.permissions = [p for p in user.role.permissions if p.code != 'scada.control']
+            elif ending == 'password':
+                user.password_version += 1
+            else:
+                bump_session_id(db)
+    else:
+        await api.select_profile(f.line.profile.model_copy(update={'slot': 2}), f.operator)
+    await f.line.maintain_line()
+    assert f.line.line_lease is None and f.controller.writes == before
+    f.plc.tags['%I0.0'] = True
+    f.controller.cpu = 'S7CpuStatusRun'
+    f.plc.scan(pulse=False)
+    await api.line_io(f.operator)
+    await f.line.maintain_line()
+    assert f.controller.writes == before and 'S7 line renewal ended:' in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('with_stop', [False, True])
+async def test_display_coalesces_and_yields_the_transport_to_due_renewal_or_stop(s7_line, with_stop):
+    f = s7_line
+    await f.start_manual()
+    f.controller.trace.clear()
+
+    async def wait_until(predicate):
+        async with asyncio.timeout(2):
+            while not predicate():
+                await asyncio.sleep(0)
+
+    async with f.line.lock:
+        views = [asyncio.create_task(api.line_io(f.operator)) for _ in range(16)]
+        await wait_until(lambda: f.line._display_task is not None)
+        # Metadata lookup cannot be held hostage by the file/PLC lock.
+        assert (await asyncio.wait_for(api.active_endpoint(f.operator), 1))['siemens']
+        renewal = asyncio.create_task(f.line.maintain_line())
+        await wait_until(lambda: f.line._renewal_waiting)
+        if with_stop:
+            stopping = asyncio.create_task(api.line_command(api.LineCommand(action='stop', **f.target), f.operator))
+            await wait_until(lambda: f.line.stop_waiters)
+    await asyncio.gather(renewal, *views, *([stopping] if with_stop else []))
+    assert f.controller.trace == [
+        ('write', chg.STOP_REQUEST if with_stop else chg.HEARTBEAT), ('read', Area.PE), ('read', Area.PA),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_runtime_renews_without_f1_during_slow_event_journal_and_shutdown_disowns_it(s7_line, s7_database, monkeypatch):
+    f = s7_line
+    rt = scada_runtime.ScadaRuntime()
+    monkeypatch.setattr(rt, 'load_config_from_db', lambda: None)
+    monkeypatch.setattr(scada_runtime, 'db_session', s7_database)
+    await rt.start()
+    async def wait_first_heartbeat():
+        async with asyncio.timeout(3):
+            while not any(offset == chg.HEARTBEAT for offset, _ in f.controller.writes):
+                await asyncio.sleep(.01)
+
+    # Block the post-Start journal in its thread, not the S7 worker or event loop.
+    real_store = api._store_s7_event
+    gate = threading.Event()
+    journal_entered = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    def slow_journal(code, source, severity, message):
+        loop.call_soon_threadsafe(journal_entered.set)
+        assert gate.wait(5)
+        real_store(code, source, severity, message)
+
+    try:
+        await f.start_manual(start=False)
+        monkeypatch.setattr(api, '_store_s7_event', slow_journal)
+        start = asyncio.create_task(f.request('start'))
+        await asyncio.wait_for(journal_entered.wait(), 2)
+        await wait_first_heartbeat()
+        assert f.plc.status.Armed and not start.done()
+        gate.set()
+        assert (await start)['ok']
+    finally:
+        gate.set()
+        await rt.stop()
+    assert f.line.line_lease is None and f.line.client is None
+    last = list(f.controller.writes)
+    await rt.start()
+    try:
+        await f.line.maintain_line()
+        assert f.controller.writes == last
+    finally:
+        await rt.stop()

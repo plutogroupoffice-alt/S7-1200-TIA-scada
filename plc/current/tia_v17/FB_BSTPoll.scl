@@ -1,0 +1,77 @@
+// Called before the two existing LAD instructions: consume last scan's results.
+FUNCTION_BLOCK "FB_BSTPoll"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+VAR
+    Phase : Int := 0;
+    WaitPoll : IEC_TIMER;
+    Deadline : IEC_TIMER;
+    Age : IEC_TIMER;
+    Retry : IEC_TIMER;
+    Good : Bool;
+    WasEnabled : Bool;
+    Initialized : Bool := FALSE;
+    PrevDone : Bool;
+END_VAR
+BEGIN
+    // NON_RETAIN instance, called unconditionally from the first OB1 scan.
+    IF NOT #Initialized THEN
+        "DB_BST106".EnableRTU := TRUE;
+        #Initialized := TRUE;
+    END_IF;
+    "DB_BST106".LoadReq := FALSE;
+    "DB_BST106".ReadReq := FALSE;
+    #WaitPoll.TON(IN := (#Phase = 20), PT := T#200ms);
+    #Retry.TON(IN := (#Phase = 40), PT := T#2s);
+    #Deadline.TON(IN := (#Phase = 10) OR (#Phase = 30), PT := T#5s);
+    IF NOT "DB_BST106".EnableRTU THEN
+        IF #WasEnabled THEN
+            "DB_BST106".NewFrame := FALSE;
+            "DB_BST106".LinkHealthy := FALSE;
+            "DB_BST106".FormatVerified := FALSE;
+        END_IF;
+        #Good := FALSE;
+        #Phase := 0;
+    ELSE
+        "DB_BST106".UseFrames := TRUE;
+        "DB_BST106".NewFrame := FALSE;
+        CASE #Phase OF
+            0:
+                IF NOT "DB_BST106".ReadBusy THEN
+                    "DB_BST106".LoadReq := TRUE;
+                    #Phase := 10;
+                END_IF;
+            10:
+                IF "DB_BST106".LoadError THEN
+                    "DB_BST106".LastError := "DB_BST106".LoadStatus;
+                    #Phase := 90;
+                ELSIF #Deadline.Q THEN #Phase := 90;
+                ELSIF "DB_BST106".LoadDone THEN #Phase := 20;
+                END_IF;
+            20, 40:
+                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy AND NOT "DB_BST106".ReadDone THEN
+                    "DB_BST106".ReadReq := TRUE;
+                    #Phase := 30;
+                END_IF;
+            30:
+                IF "DB_BST106".ReadError THEN
+                    "DB_BST106".LastError := "DB_BST106".ReadStatus;
+                    #Good := FALSE;
+                    #Phase := 40;
+                ELSIF #Deadline.Q THEN #Phase := 90;
+                ELSIF "DB_BST106".ReadDone AND NOT #PrevDone THEN
+                    "DB_BST106".NewFrame := TRUE;
+                    #Good := TRUE;
+                    #Phase := 20;
+                END_IF;
+            ELSE #Phase := 90;
+        END_CASE;
+        IF #Phase = 90 THEN #Good := FALSE; END_IF;
+    END_IF;
+    #PrevDone := "DB_BST106".ReadDone;
+    #WasEnabled := "DB_BST106".EnableRTU;
+    #Age.TON(IN := #Good AND NOT "DB_BST106".NewFrame, PT := T#1500ms);
+    IF #Age.Q THEN #Good := FALSE; END_IF;
+    IF #WasEnabled THEN "DB_BST106".LinkHealthy := #Good; END_IF;
+    "DB_BST106".PollPhase := #Phase;
+END_FUNCTION_BLOCK
