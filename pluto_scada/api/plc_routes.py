@@ -2093,7 +2093,7 @@ async def upper_tank_settings(tank: UpperTankNumber, req: LineTarget = Depends()
 
 @router.put('/s7/upper-tank-settings/{tank}', dependencies=[Depends(require_perm('scada.view'))])
 async def save_upper_tank_settings(tank: UpperTankNumber, req: TankSettingsSave,
-                                   ctx: AuthContext = Depends(require_perm('plc.configure'))):
+                                   ctx: AuthContext = Depends(require_any_perm('plc.configure', 'scada.control'))):
     async with s7.command_slot():
         if not line_target_matches(req):
             raise HTTPException(409, 'تغيرت وحدة التحكم')

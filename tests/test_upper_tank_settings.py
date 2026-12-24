@@ -142,6 +142,31 @@ async def test_tank_settings_http_validates_permissions_target_snapshot_and_read
 
 
 @pytest.mark.asyncio
+async def test_operator_with_line_control_can_save_upper_tank_material(s7_line):
+    from types import SimpleNamespace
+
+    from pluto_scada.api import plc_routes as api
+    from pluto_scada.api.deps import get_current_user
+
+    f = s7_line
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        username='operator', permissions={'scada.view', 'scada.control'}, role_name_ar='المشغل')
+    url = '/api/plc/s7/upper-tank-settings/2'
+    empty = asdict(tks.TankSetting(0, 0))
+    desired = asdict(tks.TankSetting(1, 1275))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://testserver') as client:
+        frame = await api.line_io(f.operator)
+        save = dict(f.target, epoch=frame['epoch'], sampledAt=frame['sampledAt'], expected=empty, setting=desired)
+        changed = await client.put(url, json=save)
+        assert changed.status_code == 200 and changed.json() == dict(tank=2, **desired)
+        assert (await client.get(url, params=f.target)).json() == dict(tank=2, **desired)
+    assert f.plc.cw.TankMaterialView[2] == 1 and f.plc.cw.DefaultFlightView_g[2] == 1275
+    assert not f.plc.energized and not f.plc.status.Armed
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('mismatch', ['decision', 'readback', 'request'])
 async def test_settings_needs_matching_transaction_and_readback_and_does_not_retry(s7_line, monkeypatch, mismatch):
     from pluto_scada.api import plc_routes as api

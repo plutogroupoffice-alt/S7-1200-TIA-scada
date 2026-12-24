@@ -1526,7 +1526,7 @@ export const App: React.FC = () => {
           </div>
         </div>
         {workstation === "F1" && (
-          <LiveLine factory={factory} manage={hasPerm("workorder.manage")} dispatch={hasPerm("workorder.view") && (hasPerm("workorder.dispatch") || hasPerm("workorder.manage"))} onLink={setS7Quality} control={hasPerm("scada.control")} configureTanks={hasPerm("plc.configure")} notify={notify} endpoint={endpoint}
+          <LiveLine factory={factory} manage={hasPerm("workorder.manage")} dispatch={hasPerm("workorder.view") && (hasPerm("workorder.dispatch") || hasPerm("workorder.manage"))} onLink={setS7Quality} control={hasPerm("scada.control")} configureTanks={hasPerm("plc.configure") || hasPerm("scada.control")} notify={notify} endpoint={endpoint}
             setup={hasPerm("plc.configure") ? () => {setF6SubTab("plc_net"); setWorkstation("F6")} : undefined}
           />
         )}
