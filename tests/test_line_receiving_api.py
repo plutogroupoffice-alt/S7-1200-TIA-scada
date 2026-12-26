@@ -157,17 +157,11 @@ async def test_line_requests_gated_stop_bypasses_stale_and_weight_keeps_reading(
         assert idle['monitor']['armed'] is True and not idle['monitor']['autoReady']
         assert idle['monitor']['charge'] is None and not controller.plc.energized
 
-        # F1 submits the explicit request without a hardware-ready flag. The PLC
-        # alone may accept it after checking the material configuration and trips.
-        with pytest.raises(api.HTTPException, match='غير مخصّص للخامة المختارة') as incompatible:
-            await command('charge', tank=1, source=1, grind=True)
-        assert incompatible.value.status_code == 409
-        assert controller.writes[-1][0] == chg.LINE_REQUEST
-        assert not controller.plc.energized and not controller.plc.cw.ChargeSelection
-
+        # Corn/indomie naming abolished: F1 submits the explicit hopper route
+        # (خارجي/داخلي) and the PLC accepts it subject only to trips and route interlocks.
         controller.plc.material.TankMaterial[1] = 1
         writes_before = list(controller.writes)
-        with pytest.raises(api.HTTPException, match='الجرش للذرة فقط'):
+        with pytest.raises(api.HTTPException, match='الجرش من الهوبر الخارجي فقط'):
             await command('charge', tank=1, source=4, grind=True)
         assert controller.writes == writes_before and not controller.plc.energized
 

@@ -638,8 +638,6 @@ BEGIN
                         END_IF;
                         IF #RelevantTrip THEN
                            #Answer := 7;
-                        ELSIF "DB_ReceivingMaterial".TankMaterial[#Tank] <> #Source THEN
-                           #Answer := 8;
                         ELSE
                            #ActiveCharge := INT_TO_WORD(#Argument);
                            #Answer := 1;
@@ -714,7 +712,7 @@ BEGIN
          #Default_g := DWORD_TO_DINT(#SettingsPacket AND DW#16#0003FFFF);
          #SettingsResult := 3;
          IF (#Tank >= 1) AND (#Tank <= 6) AND
-            ((#Source = 1) OR (#Source = 4) OR ((#Source = 0) AND (#Default_g = 0))) AND
+            ((#Source = 0) OR (#Source = 1) OR (#Source = 4)) AND
             (#Default_g <= 100000) THEN
             "DB_ReceivingMaterial".TankMaterial[#Tank] := #Source;
             "DB_ReceivingMaterial".DefaultFlight_g[#Tank] := #Default_g;
@@ -827,7 +825,6 @@ BEGIN
          #TripSAQ2 := #TripSAQ2 OR "DB_OutputStatus".Trip[5];
          #TripSRW4 := #TripSRW4 OR "DB_OutputStatus".Trip[6];
       END_IF;
-      #Aborted := #Aborted OR ("DB_ReceivingMaterial".TankMaterial[#Tank] <> #Source);
    END_IF;
 
    #Gate := 0;

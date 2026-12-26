@@ -112,7 +112,7 @@ def test_receiving_reference_documents_operator_decision_and_material_configurat
     assert 'DB3.DBW48/50' in sheet['B9'].value
     assert sheet.data_validations is None or not sheet.data_validations.dataValidation
     assert list(sheet.iter_rows(min_row=16, max_row=21, values_only=True)) == [
-        (tank, f'TankMaterial[{tank}]', 0, '0 غير مخصص · 1 ذرة · 4 إندومي') for tank in range(low, high + 1)
+        (tank, f'TankMaterial[{tank}]', 0, '0 غير مخصص · 1 هوبر خارجي · 4 هوبر داخلي') for tank in range(low, high + 1)
     ]
     text = ' '.join(str(cell.value) for row in sheet for cell in row if cell.value is not None)
     assert not any(name in text for name in ('GateOpened', 'G1Open', 'G1Closed', 'TankAvailable', 'AutoHardwareReady'))

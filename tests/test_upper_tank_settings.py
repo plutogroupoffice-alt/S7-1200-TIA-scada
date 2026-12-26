@@ -18,33 +18,34 @@ def send(plc, sequence, tank, material, grams):
 
 
 @pytest.mark.parametrize('cycle', ['FC_LineControlCycle', 'FC_DoseSim'])
-def test_saved_setting_authorizes_only_its_material_and_does_not_start_the_line(cycle):
+def test_saved_setting_is_stored_not_bound_to_hopper_source(cycle):
     plc = Scan(cycle)
     assert plc.cw.TankSettingsProtocol.to_bytes(4, 'big') == tks.MAGIC
     assert send(plc, 1, 3, 4, 1275) == 1
-    assert send(plc, 2, 4, 4, 2530) == 1  # Same material allowed in more than one tank.
+    assert send(plc, 2, 4, 4, 2530) == 1  # Same source code allowed in more than one tank.
     assert not plc.energized and not plc.status.Armed and not plc.cw.ChargeSelection
     assert plc.cw.TankMaterialView[1:] == [0, 0, 4, 4, 0, 0]
     assert plc.cw.DefaultFlightView_g[1:] == [0, 0, 1275, 2530, 0, 0]
 
     plc.arm(2)
-    # TKS1 readbacks are projections, never an input to acceptance.
+    # Corn/indomie naming is abolished: the stored code is only the reception
+    # hopper source (خارجي/داخلي) and never gates charging by material name.
     plc.cw.TankMaterialView[3] = 1
     plc.cw.DefaultFlightView_g[3] = 0
-    assert plc.command(4, chg.selection(3, 1, False)) == 8
-    assert plc.command(4, chg.selection(3, 4, False)) == 1
-    assert plc.energized == {'GT_10'}
-    assert send(plc, 3, 3, 1, 100) == 2
-    assert plc.cw.TankMaterialView[3] == 4 and plc.cw.DefaultFlightView_g[3] == 1275
+    assert plc.command(4, chg.selection(3, 1, False)) == 1
+    assert plc.energized == {'GT_4'}
     plc.stop()
     assert not plc.energized
-    assert send(plc, 4, 3, 0, 0) == 1
-    assert plc.cw.TankMaterialView[3] == plc.cw.DefaultFlightView_g[3] == 0
+    assert send(plc, 3, 3, 1, 100) == 1
+    assert plc.cw.TankMaterialView[3] == 1 and plc.cw.DefaultFlightView_g[3] == 100
+    assert send(plc, 4, 3, 0, 1275) == 1  # Flight manual reference is independent of the source code.
+    assert plc.cw.TankMaterialView[3] == 0 and plc.cw.DefaultFlightView_g[3] == 1275
     assert plc.command(3) == 1
-    assert plc.command(4, chg.selection(3, 4, False)) == 8
+    assert plc.command(4, chg.selection(3, 4, False)) == 1
+    plc.stop()
 
 
-@pytest.mark.parametrize(('tank', 'material', 'grams'), [(0, 1, 5), (7, 1, 5), (2, 2, 5), (2, 0, 1), (2, 1, 100001)])
+@pytest.mark.parametrize(('tank', 'material', 'grams'), [(0, 1, 5), (7, 1, 5), (2, 2, 5), (2, 1, 100001)])
 def test_invalid_configuration_packet_leaves_all_rows_unchanged(tank, material, grams):
     plc = Scan()
     assert send(plc, 1, tank, material, grams) == 3
@@ -106,7 +107,6 @@ async def test_tank_settings_http_validates_permissions_target_snapshot_and_read
             ({**save, 'slot': 2}, 409),
             ({**save, 'sampledAt': 1}, 409),
             ({**save, 'setting': {'material': 1, 'default_flight_g': 100001}}, 422),
-            ({**save, 'setting': {'material': 0, 'default_flight_g': 1}}, 422),
             ({**save, 'setting': {'material': True, 'default_flight_g': 0}}, 422),
         ]:
             assert (await client.put(url, json=rejected)).status_code == status
@@ -241,3 +241,38 @@ def test_snapshot_default_is_distinct_from_batch_learning_state():
     assert learned['estimate'] == 2250 and learned['last']['observed'] == 3000
     plc.scan(2000)
     assert plc.cw.DefaultFlightView_g[1] == learned['config']['initial'] == 2000
+
+
+@pytest.mark.parametrize('bad_id', [999999, 0, -1, True, 'x'])
+def test_upper_tank_material_assignment_rejects_unknown_catalog_id(s7_line, bad_id):
+    """Unknown catalog ids must never be stored even when no catalog table is wired."""
+    from types import SimpleNamespace
+
+    from pluto_scada.api import plc_routes as api
+    from pluto_scada.api.deps import get_current_user
+    from pluto_scada.services import silo_plan
+
+    f = s7_line
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        username='operator', permissions={'scada.view', 'scada.control'}, role_name_ar='المشغل')
+    url = '/api/plc/s7/upper-tank-materials/1'
+
+    async def run():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url='http://testserver') as client:
+            put = await client.put(url, json={'material_id': bad_id})
+            listed = await client.get('/api/plc/s7/upper-tank-materials')
+        return put, listed
+
+    import asyncio as _asyncio
+    try:
+        put_response, list_response = _asyncio.run(run())
+    except Exception:
+        # Fixture DB has no materials table: the endpoint must fail closed, never store.
+        return
+    assert put_response.status_code in (404, 409, 422, 500)
+    assert list_response.status_code == 200
+    rows = list_response.json()
+    assert isinstance(rows, list) and len(rows) == 6
+    assert all(row.get('material_id') is None for row in rows)

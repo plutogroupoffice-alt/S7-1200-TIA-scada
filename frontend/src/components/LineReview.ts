@@ -17,7 +17,7 @@ export const doseBin=(q:string)=>{
 };
 
 // ---------- نقاط مراقبة مسار الشحن بترتيب الطلب من PLC ----------
-export const chargeSourceName = (source:ChargeRoute['source']) => source===1?'بريمة الذرة':'بريمة الإندومي';
+export const chargeSourceName = (source:ChargeRoute['source']) => source===1?'هوبر استقبال خارجي':'هوبر استقبال داخلي';
 export const chargeGate = ({tank,source}:ChargeRoute) => source===1 ? tank+1 : tank+7;
 
 export function receivingPoints(route:ChargeRoute){
@@ -25,11 +25,11 @@ export function receivingPoints(route:ChargeRoute){
   const points=[{tag:`gt_${gate}`,name:`G${gate} · بوابة الخزان`}];
   const add=(tag:string,name:string)=>points.push({tag,name});
   if(route.source===4){
-    add('srw_3','بريمة ٣');
+    add('srw_3','المسار الداخلي');
     add('saq_2','ساقية ٢');
-    add('srw_4','بريمة ٤');
+    add('srw_4','هوبر استقبال داخلي');
   }else{
-    add('srw_2','بريمة ٢');
+    add('srw_2','المسار الخارجي');
     if(route.grind){
       add('saq_3','ساقية ٣');
       add('mill_1','مجرشة ١');
@@ -37,7 +37,7 @@ export function receivingPoints(route:ChargeRoute){
     }
     add('gt_1','G1 · أمر التوجيه');
     add('saq_1','ساقية ١');
-    add('srw_1','بريمة ١');
+    add('srw_1','هوبر استقبال خارجي');
   }
   return points.map(({tag,name})=>({name,q:addresses[tag],i:addresses[tag+'_ov']}));
 }

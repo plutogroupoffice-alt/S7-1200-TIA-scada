@@ -34,7 +34,7 @@ ORDER_WIRE = struct.Struct('>4s hh10i')
 
 def selection(tank, source, grind):
     if not 1 <= tank <= 6 or source not in (1, 4) or (source == 4 and grind):
-        raise ValueError('اختر خزان 1–6 ومصدرًا صالحًا؛ الجرش للذرة فقط')
+        raise ValueError('اختر خزان 1–6 ومصدرًا صالحًا؛ الجرش من الهوبر الخارجي فقط')
     return (source << 4) | (int(grind) << 3) | tank
 
 

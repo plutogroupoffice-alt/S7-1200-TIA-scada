@@ -326,19 +326,25 @@ test('charge dialog shows the assigned material in parentheses next to each tank
   const {createRoot}=await import('react-dom/client');
   const root=createRoot(w.document.querySelector('main')!);
   const fetchOriginal=globalThis.fetch;
-  const assigned:Record<number,number>={1:1,2:4,4:0};
   globalThis.fetch=async (url:string)=>{
-    const tank=Number(String(url).split('/').pop()?.split('?')[0]);
-    if(!(tank in assigned))return Response.json({detail:'غير متاح'},{status:503});
-    return Response.json({tank,material:assigned[tank],default_flight_g:1275});
+    if(url==='/api/plc/s7/upper-tank-materials'){
+      return Response.json([
+        {tank:1,material_id:7,name:'كسب فول صويا 46%',code:'SOY46'},
+        {tank:2,material_id:8,name:'ذرة صفراء',code:'MAIZE'},
+      ]);
+    }
+    return Response.json({detail:'غير متاح'},{status:503});
   };
   try{
     await React.act(async()=>root.render(<ChargeDialog allowed pending={false} target={{ip:'192.0.2.12',port:102}} onClose={()=>{}} onConfirm={()=>{}}/>));
     const text=w.document.querySelector('dialog')!.textContent!;
-    assert.match(text,/خزان 1 \(ذرة\)/);
-    assert.match(text,/خزان 2 \(إندومي\)/);
-    assert.match(text,/خزان 4 \(غير مخصّص\)/);
+    assert.match(text,/خزان 1 \(كسب فول صويا 46%\)/);
+    assert.match(text,/خزان 2 \(ذرة صفراء\)/);
+    assert.match(text,/خزان 4/);
     assert.equal(/خزان 3 \(/.test(text),false);
+    assert.match(text,/هوبر استقبال خارجي/);
+    assert.match(text,/هوبر استقبال داخلي/);
+    assert.doesNotMatch(text,/بريمة الذرة|بريمة الإندومي|\(1\)|\(4\)/);
   }finally{await React.act(async()=>root.unmount());globalThis.fetch=fetchOriginal;w.close()}
 });
 
@@ -357,6 +363,9 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
       image:{'%I0.0':true,'%I2.2':false,'%Q2.2':false,'%Q6.1':false},
       monitor:{lineControl:true,armed:true,mode:2,alarm:0,autoReady:false,charge:null,step:0,tk:0,speed:0},
     });
+    if(url==='/api/plc/s7/upper-tank-materials'){
+      return Response.json([{tank:1,material_id:7,name:'كسب فول صويا 46%',code:'SOY46'},{tank:2,material_id:8,name:'ذرة صفراء',code:'MAIZE'}]);
+    }
     if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-settings/')){
       const tank=Number(url.split('/').pop()?.split('?')[0]);
       return Response.json({tank,material:tank===1?1:4,default_flight_g:1275});
@@ -374,7 +383,7 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
       picker.click();
     });
     assert.match(w.document.querySelector('dialog')!.textContent!,/المتابعة بالنظر.*إيقاف فوري.*لا يوجد قياس أو إيقاف تلقائي حسب المستوى/);
-    assert.match(w.document.querySelector('dialog')!.textContent!,/خزان 1 \(ذرة\)/);
+    assert.match(w.document.querySelector('dialog')!.textContent!,/خزان 1 \(كسب فول صويا 46%\)/);
     assert.doesNotMatch(w.document.body.textContent!,/AutoHardwareReady|سماح الموقع غير جاهز/);
     assert.equal(w.document.querySelector<HTMLButtonElement>('[type=submit]')!.disabled,true);
     await click('input[name=tank][value="1"]');
@@ -453,6 +462,21 @@ async function mountPollingLine({configureTanks=false,tankFetch,order}:{configur
       const poll={respond,signal};
       if(waiting){waiting(poll);waiting=undefined}else queued.push(poll);
     });
+    if(url==='/api/materials'){
+      return Response.json([
+        {id:7,code:'SOY46',name:'كسب فول صويا 46%',category_name:'خامات بروتين'},
+        {id:8,code:'MAIZE',name:'ذرة صفراء',category_name:'خامات طاقة'},
+        {id:9,code:'SUN36',name:'كسب عباد شمس 36%',category_name:'خامات بروتين'},
+      ]);
+    }
+    if(url==='/api/plc/s7/upper-tank-materials'){
+      return Response.json([1,2,3,4,5,6].map(tank=>({tank,material_id:tank===4?7:null,name:tank===4?'كسب فول صويا 46%':null,code:tank===4?'SOY46':null})));
+    }
+    if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-materials/')){
+      const tank=Number(url.split('/').pop());
+      const body=init?.body?JSON.parse(String(init.body)):undefined;
+      return Response.json({tank,material_id:body?.material_id??null,name:body?.material_id===7?'كسب فول صويا 46%':null,code:body?.material_id===7?'SOY46':null});
+    }
     if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-settings/')){
       if(tankFetch)return tankFetch(url,init);
       return Response.json({tank:Number(url.split('/').pop()?.split('?')[0]),material:0,default_flight_g:0});
@@ -639,7 +663,13 @@ test('right-clicking an upper tank opens PLC settings and stores only the select
     assert.equal(requests[0].method,'GET');
     const form=doc.querySelector('dialog form')!;
     assert.match(doc.querySelector('dialog')!.textContent!,/إعدادات الخزان العلوي 4.*ليست القيمة المرصودة أو المحسوبة/);
-    const select=form.querySelector('select')!;
+    const selects=form.querySelectorAll('select');
+    assert.equal(selects.length,2);
+    const catalogSelect=selects[0] as HTMLSelectElement;
+    assert.match(catalogSelect.textContent!,/كسب فول صويا 46%/);
+    assert.match(catalogSelect.textContent!,/ذرة صفراء/);
+    assert.equal(catalogSelect.value,'7');
+    const select=form.querySelectorAll('select')[1] as HTMLSelectElement;
     const weight=()=>form.querySelector<HTMLInputElement>('[name="default-flight-kg"]')!;
     const submit=()=>form.querySelector<HTMLButtonElement>('[type=submit]')!;
     assert.equal(select.value,'1');assert.equal(weight().value,'2.5');assert.ok(submit().disabled);

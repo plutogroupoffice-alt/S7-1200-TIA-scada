@@ -7,6 +7,8 @@ from pluto_scada.services.oil_service import dosing_bucket
 
 MAP = 's7_silo_material_ids'
 ACTIVE = 's7_display_plan'
+UPPER = 's7_upper_tank_materials'
+UPPER_TANKS = 6
 
 
 def read(db, key, default=None):
@@ -95,3 +97,33 @@ def display(db, active_id, *, preview=False):
     except ValueError as exc:
         result['error'] = str(exc)
     return result
+
+
+def upper_tank_ids(db):
+    ids = read(db, UPPER, [None] * UPPER_TANKS)
+    if not isinstance(ids, list) or len(ids) != UPPER_TANKS:
+        return [None] * UPPER_TANKS
+    return [i if type(i) is int else None for i in ids]
+
+
+def upper_tank_materials(db):
+    names = {m.id: (m.name, m.code) for m in
+             db.execute(select(Material).where(Material.is_active.is_(True))).scalars().all()}
+    result = []
+    for tank, mid in enumerate(upper_tank_ids(db), 1):
+        name, code = names.get(mid, (None, None)) if mid else (None, None)
+        result.append(dict(tank=tank, material_id=mid if name else None, name=name, code=code))
+    return result
+
+
+def set_upper_tank_material(db, tank, material_id, username):
+    if type(tank) is not int or not 1 <= tank <= UPPER_TANKS:
+        raise ValueError('اختر خزانًا علويًا من 1 إلى 6')
+    if material_id is not None:
+        material = db.get(Material, material_id) if type(material_id) is int else None
+        if material is None or not material.is_active:
+            raise ValueError('الخامة غير موجودة أو غير مفعّلة في السيستم')
+    ids = upper_tank_ids(db)
+    ids[tank - 1] = material_id
+    store(db, UPPER, ids, username)
+    return upper_tank_materials(db)[tank - 1]

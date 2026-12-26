@@ -2119,6 +2119,33 @@ async def save_upper_tank_settings(tank: UpperTankNumber, req: TankSettingsSave,
     return dict(tank=tank, **asdict(setting))
 
 
+class UpperTankMaterialIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+    material_id: int | None = Field(default=None, strict=True, ge=1)
+
+
+@router.get('/s7/upper-tank-materials', dependencies=[Depends(require_perm('scada.view'))])
+async def upper_tank_materials(session: Session = Depends(get_db)):
+    from pluto_scada.services import silo_plan
+
+    return silo_plan.upper_tank_materials(session)
+
+
+@router.put('/s7/upper-tank-materials/{tank}', dependencies=[Depends(require_perm('scada.view'))])
+async def save_upper_tank_material(tank: UpperTankNumber, req: UpperTankMaterialIn,
+                                   session: Session = Depends(get_db),
+                                   ctx: AuthContext = Depends(require_any_perm('plc.configure', 'scada.control'))):
+    from pluto_scada.services import silo_plan
+
+    try:
+        row = silo_plan.set_upper_tank_material(session, tank, req.material_id, ctx.username)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    session.commit()
+    await _record_s7_event('S7_UPPER_TANK_MATERIAL', 'SCADA', 'INFO', dict(user=ctx.username, **row))
+    return row
+
+
 @router.post('/s7/line-command', dependencies=[Depends(require_perm('scada.view'))])
 async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm('scada.control'))):
     from pluto_scada.plc.line_control import selection

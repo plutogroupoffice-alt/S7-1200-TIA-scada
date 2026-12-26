@@ -5,6 +5,8 @@ import type {LineTarget} from './LineStream';
 export type TankSetting={material:0|1|4;default_flight_g:number};
 export type TankReadback=TankSetting&{tank:number};
 export const tankSettingsPath=(tank:number)=>`/api/plc/s7/upper-tank-settings/${tank}`;
+export interface MaterialOption{id:number;code:string;name:string;category_name?:string|null}
+export interface UpperTankMaterial{tank:number;material_id:number|null;name:string|null;code:string|null}
 const kg=(grams:number)=>String(grams/1000);
 
 function flightGrams(text:string){
@@ -29,6 +31,12 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
   const [saved,setSaved]=useState(false);
+  const [catalog,setCatalog]=useState<MaterialOption[]>([]);
+  const [assignment,setAssignment]=useState<UpperTankMaterial>();
+  const [catalogError,setCatalogError]=useState('');
+  const [assignmentError,setAssignmentError]=useState('');
+  const [savingAssignment,setSavingAssignment]=useState(false);
+  const [assignmentSaved,setAssignmentSaved]=useState(false);
   const query=new URLSearchParams({ip:target.ip,port:String(target.port),rack:String(target.rack??0),slot:String(target.slot??1)}).toString();
 
   useEffect(()=>{
@@ -43,6 +51,22 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
 
   useEffect(()=>{
     const controller=new AbortController();
+    setCatalogError('');setAssignmentError('');setAssignmentSaved(false);setAssignment(undefined);
+    apiRequest<MaterialOption[]>('GET','/api/materials',undefined,controller.signal).then(result=>{
+      if(controller.signal.aborted)return;
+      setCatalog(Array.isArray(result)?result.filter(m=>Number.isInteger(m.id)&&m.name):[]);
+    }).catch(e=>{if(!controller.signal.aborted)setCatalogError(e instanceof Error?e.message:String(e))});
+    apiRequest<UpperTankMaterial[]>('GET','/api/plc/s7/upper-tank-materials',undefined,controller.signal).then(result=>{
+      if(controller.signal.aborted)return;
+      const row=Array.isArray(result)?result.find(r=>r.tank===tank):undefined;
+      if(row)setAssignment(row);
+      else throw new Error('تعذّرت قراءة تخصيص خامة هذا الخزان');
+    }).catch(e=>{if(!controller.signal.aborted)setAssignmentError(e instanceof Error?e.message:String(e))});
+    return ()=>controller.abort();
+  },[tank,revision]);
+
+  useEffect(()=>{
+    const controller=new AbortController();
     setCurrent(undefined);setError('');setSaved(false);
     apiRequest<TankReadback>('GET',`${tankSettingsPath(tank)}?${query}`,undefined,controller.signal).then(result=>{
       if(controller.signal.aborted)return;
@@ -53,12 +77,24 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
     return ()=>controller.abort();
   },[query,tank,revision]);
 
-  const default_g=material===0?0:flightGrams(weight);
+  const default_g=flightGrams(weight);
   const changed=!!current && (material!==current.material || default_g!==current.default_flight_g);
   const canSave=editable && allowed && changed && default_g!==undefined && !pending;
   function choose(next:TankSetting['material']){
     setMaterial(next);setSaved(false);
     setWeight(next===current?.material?kg(current.default_flight_g):'');
+  }
+  async function saveAssignment(){
+    if(!assignment||savingAssignment)return;
+    const material_id=catalog.find(m=>String(m.id)===String(assignment.material_id??''))?assignment.material_id:null;
+    setSavingAssignment(true);setAssignmentError('');setAssignmentSaved(false);
+    try{
+      const savedRow=await apiRequest<UpperTankMaterial>('PUT',`/api/plc/s7/upper-tank-materials/${tank}`,
+        {material_id:assignment.material_id});
+      setAssignment(savedRow);setAssignmentSaved(true);
+    }catch(e){
+      setAssignmentError(e instanceof Error?e.message:String(e));
+    }finally{setSavingAssignment(false)}
   }
   async function submit(e:FormEvent){
     e.preventDefault();
@@ -83,17 +119,34 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
       <button type="button" onClick={onClose} disabled={pending} className="hmi-btn hmi-btn-neutral hmi-btn-sm">إغلاق</button>
     </header>
     <form onSubmit={submit} className="space-y-3">
-      {!current && !error && <p role="status">جاري قراءة الإعداد من PLC…</p>}
-      {current && <fieldset disabled={!editable || !allowed || pending} className="space-y-3">
-        <label className="block text-sm">نوع الخامة
-          <select value={material} onChange={e=>choose(Number(e.target.value) as TankSetting['material'])} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2">
-            <option value={0}>غير مخصّص</option><option value={1}>ذرة</option><option value={4}>إندومي</option>
+      <fieldset disabled={!editable || !allowed || savingAssignment} className="space-y-3">
+        <label className="block text-sm">الخامة (من قائمة خامات السيستم)
+          <select aria-label="خامة الخزان" value={assignment?.material_id??''} disabled={!assignment} onChange={e=>{
+            const id=e.target.value?Number(e.target.value):null;
+            setAssignment(prev=>prev?{...prev,material_id:id,name:catalog.find(m=>m.id===id)?.name??null,code:catalog.find(m=>m.id===id)?.code??null}:prev);
+            setAssignmentSaved(false);
+          }} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2">
+            <option value="">غير مخصّص</option>
+            {catalog.map(m=><option key={m.id} value={m.id}>{m.name}{m.code?` (${m.code})`:''}</option>)}
           </select>
         </label>
-        {material!==0 && <label className="block text-sm">الوزن الطاير الافتراضي (كجم)
+        {catalogError && <p role="alert" className="text-xs text-rose-300">تعذّرت قراءة قائمة الخامات: {catalogError}</p>}
+        {assignmentError && <p role="alert" className="text-xs text-rose-300">{assignmentError}</p>}
+        {assignmentSaved && <p role="status" className="text-xs text-emerald-300">تم حفظ خامة الخزان من قائمة خامات السيستم.</p>}
+        {!editable && <p className="text-xs text-amber-200">للقراءة فقط · يلزم إذن إعداد PLC أو التحكم بالخط للحفظ.</p>}
+        {editable && <button type="button" onClick={saveAssignment} disabled={!assignment||savingAssignment||assignmentSaved} className="hmi-btn hmi-btn-neutral w-full">{savingAssignment?'بانتظار حفظ الخامة…':'حفظ خامة الخزان'}</button>}
+      </fieldset>
+      {!current && !error && <p role="status">جاري قراءة الإعداد من PLC…</p>}
+      {current && <fieldset disabled={!editable || !allowed || pending} className="space-y-3">
+        <label className="block text-sm">مصدر استقبال PLC
+          <select aria-label="مصدر استقبال PLC" value={material} onChange={e=>choose(Number(e.target.value) as TankSetting['material'])} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2">
+            <option value={0}>غير مخصّص</option><option value={1}>هوبر استقبال خارجي</option><option value={4}>هوبر استقبال داخلي</option>
+          </select>
+        </label>
+        <label className="block text-sm">الوزن الطاير الافتراضي (كجم)
           <input required name="default-flight-kg" type="number" min="0" max="100" step="0.001" dir="ltr" value={weight}
             onChange={e=>{setWeight(e.target.value);setSaved(false)}} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2"/>
-        </label>}
+        </label>
       </fieldset>}
       <p className="text-xs text-slate-300">القيمة المحفوظة هنا مرجع يدوي، وليست القيمة المرصودة أو المحسوبة بالتعلّم أثناء الباتشة. طابق الخامة الموجودة قبل تغيير التخصيص.</p>
       {editable && !allowed && <p className="text-xs text-amber-200">للحفظ: أوقف الخط وأمر التشغيل النشط، وانتظر قراءة حديثة من PLC.</p>}

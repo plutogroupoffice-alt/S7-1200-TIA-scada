@@ -34,8 +34,6 @@ class TankSetting:
             raise ValueError('نوع الخامة غير صالح')
         if type(self.default_flight_g) is not int or not 0 <= self.default_flight_g <= MAX_FLIGHT_G:
             raise ValueError('الوزن الطاير الافتراضي من 0 إلى 100 كجم بدقة جرام')
-        if self.material == 0 and self.default_flight_g:
-            raise ValueError('لا يُحفظ وزن طاير لخزان غير مخصّص')
 
 
 @dataclass(frozen=True)

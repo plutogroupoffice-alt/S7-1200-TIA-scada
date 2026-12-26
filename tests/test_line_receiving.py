@@ -117,11 +117,13 @@ def test_plc_owns_one_charge_selection_and_db3_only_publishes_it(cycle_name):
 @pytest.mark.parametrize(('material', 'source', 'grind'), [
     (0, 1, True), (4, 1, False), (4, 1, True), (1, 4, False), (99, 4, False),
 ])
-def test_unknown_or_different_tank_material_does_not_command_any_output(material, source, grind):
+def test_source_hopper_does_not_bind_tank_material(material, source, grind):
+    # Corn/indomie naming is abolished: the reception source is only
+    # هوبر استقبال خارجي (1) / داخلي (4); the PLC never gates on a material name.
     plc = Scan()
     plc.prepare_charge(1, material=material)
-    assert plc.command(4, selection(1, source, grind)) == 8
-    assert plc.cw.ChargeSelection == 0 and not plc.energized
+    assert plc.command(4, selection(1, source, grind)) == 1
+    assert plc.energized
 
 
 @pytest.mark.parametrize('tank', range(1, 7))
@@ -183,15 +185,15 @@ def coarse_running():
     return plc
 
 
-def test_losing_active_tank_material_match_cancels_route_without_resume():
+def test_revaluating_tank_material_code_does_not_cancel_route():
     plc = coarse_running()
-    plc.material.TankMaterial[1] = 4
+    before = set(plc.energized)
+    plc.material.TankMaterial[1] = 4  # Stored PLC code no longer gates the route.
     plc.scan()
-    assert not plc.energized and plc.cw.ChargeStep == 100
-    assert plc.cw.ChargeSelection == selection(1, 1, True)
+    assert plc.energized == before and plc.cw.ChargeStep != 100
     plc.material.TankMaterial[1] = 1
     plc.scan(3000)
-    assert not plc.energized and plc.cw.ChargeStep == 100
+    assert plc.energized
     plc.stop()
 
 
