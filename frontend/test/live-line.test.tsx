@@ -250,7 +250,7 @@ test('F1 pinned inspector follows current readings and tag display never issues 
   const {createRoot}=await import('react-dom/client');
   const root=createRoot(w.document.querySelector('main')!);
   const calls:string[]=[];
-  const render=(quality:LineQuality,trip:boolean)=>React.act(async()=>root.render(<S7Synoptic quality={quality} image={{'%Q2.0':!trip,'%I2.0':trip}} toggle={q=>calls.push(q)}/>));
+  const render=(quality:LineQuality,trip:boolean)=>React.act(async()=>root.render(<S7Synoptic quality={quality} image={{'%Q2.0':!trip,'%I2.0':trip}} canToggleTags toggle={q=>calls.push(q)}/>));
   const click=(selector:string)=>React.act(async()=>{w.document.querySelector(selector)!.dispatchEvent(new w.MouseEvent('click',{bubbles:true}))});
   try{
     await render('LIVE',false);
@@ -268,6 +268,14 @@ test('F1 pinned inspector follows current readings and tag display never issues 
     assert.equal(w.document.querySelector('[data-inspector]'),null);
     assert.deepEqual(calls,['%Q2.0']);
   }finally{await React.act(async()=>root.unmount());w.close()}
+});
+
+test('F1 tag toggle and PLC addresses stay hidden without tag-toggle permission',()=>{
+  const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={{'%Q2.0':true,'%I2.0':false}}/>)).window.document;
+  assert.equal(doc.querySelector('.scada-event-bar button[aria-pressed]'),null);
+  const caption=doc.querySelector('[data-q="%Q2.0"] .s7-caption')!.textContent!;
+  assert.match(caption,/بريمة 1/);
+  assert.equal(/%Q2\.0/.test(caption),false);
 });
 
 test('F1 elevators scale uniformly and adapt leg length to each discharge',()=>{

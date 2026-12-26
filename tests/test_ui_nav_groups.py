@@ -73,7 +73,7 @@ def test_group_screen_counts_are_the_agreed_ones() -> None:
         "OPS": {"S11", "F1", "F2", "F3", "F5", "S2", "S4"},
         "MANAGER": {"S11", "F1", "F2", "F3", "F4", "F5", "F7", "F8", "S1", "S2", "S4", "S6",
                     "S7", "S9", "S13", "S14", "S15", "S16"},
-        "ADMIN": {"S11", "F6", "S5"},
+        "ADMIN": {"S11", "F1", "F6", "S5"},
     }
     assert all(gs for _, gs in screens)
 
@@ -134,7 +134,7 @@ def test_today_is_the_landing_for_every_group() -> None:
 def test_admin_can_open_settings_and_records_directly_without_a_master() -> None:
     assert not ADMIN_CONSOLE.exists()
     assert 'workstation === "F6" &&' in _app() and 'workstation === "S5" &&' in _app()
-    assert set(k for k, gs in _screens() if "ADMIN" in gs) == {"S11", "F6", "S5"}
+    assert set(k for k, gs in _screens() if "ADMIN" in gs) == {"S11", "F1", "F6", "S5"}
 
 
 # --------------------------------------------------------------------------- #

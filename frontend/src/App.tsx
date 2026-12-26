@@ -149,7 +149,7 @@ export const WORKSTATION_DEFS: Array<{
 }> = [
   // ==================== التشغيل: الخط الحي وأوامر الإنتاج والدفعات ====================
   { key: "S11", group: "OPS", title: "اليوم — ما يحتاجك الآن", icon: Sparkles, perms: ["scada.view", "sales.manage", "party.view", "inventory.view", "workorder.view", "report.view"], userGroups: ["OPS", "ACC", "STOCK", "ADMIN", "MANAGER"] },
-  { key: "F1", group: "OPS", userGroups: ["OPS", "MANAGER"], title: "شاشة الخط الحية", icon: Activity, perms: ["scada.view"], hotkey: "F1" },
+  { key: "F1", group: "OPS", userGroups: ["OPS", "MANAGER", "ADMIN"], title: "شاشة الخط الحية", icon: Activity, perms: ["scada.view"], hotkey: "F1" },
   {
     key: "F2",
     group: "OPS",
@@ -1526,7 +1526,7 @@ export const App: React.FC = () => {
           </div>
         </div>
         {workstation === "F1" && (
-          <LiveLine factory={factory} manage={hasPerm("workorder.manage")} dispatch={hasPerm("workorder.view") && (hasPerm("workorder.dispatch") || hasPerm("workorder.manage"))} onLink={setS7Quality} control={hasPerm("scada.control")} configureTanks={hasPerm("plc.configure") || hasPerm("scada.control")} notify={notify} endpoint={endpoint}
+          <LiveLine factory={factory} manage={hasPerm("workorder.manage")} dispatch={hasPerm("workorder.view") && (hasPerm("workorder.dispatch") || hasPerm("workorder.manage"))} onLink={setS7Quality} control={hasPerm("scada.control")} configureTanks={hasPerm("plc.configure") || hasPerm("scada.control")} canToggleTags={hasPerm("plc.configure")} notify={notify} endpoint={endpoint}
             setup={hasPerm("plc.configure") ? () => {setF6SubTab("plc_net"); setWorkstation("F6")} : undefined}
           />
         )}

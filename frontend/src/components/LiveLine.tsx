@@ -14,7 +14,7 @@ type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute';
 type Props={
   factory?:FactoryIdentity|null; manage?:boolean; dispatch?:boolean;
   onLink?:(quality:LineQuality)=>void;
-  endpoint?:LineEndpoint; control:boolean; configureTanks?:boolean; setup?:()=>void; notify:(s:string,k:'error')=>void;
+  endpoint?:LineEndpoint; control:boolean; configureTanks?:boolean; canToggleTags?:boolean; setup?:()=>void; notify:(s:string,k:'error')=>void;
 };
 type Reading={frame?:Snapshot;quality:LineQuality;expires?:number};
 const noReading:Reading={quality:'DISCONNECTED'};
@@ -24,7 +24,7 @@ export default function LiveLine(props:Props){
   return <LineStation key={props.endpoint?.siemens?lineKey(props.endpoint):'none'} {...props}/>;
 }
 
-function LineStation({manage,dispatch,endpoint,control,configureTanks,setup,notify,onLink}:Props){
+function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleTags,setup,notify,onLink}:Props){
   const [speed,setSpeed]=useState(0);
   const [decision,showDecision]=useState('');
   const epoch=useRef(0);
@@ -260,6 +260,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,setup,noti
       sampledAt={frame?.sampledAt}
       emergencyAlarm={monitor?.alarm}
       statusSummary={statusSummary}
+      canToggleTags={canToggleTags}
     />
     </LineKeypad>
   </div>;

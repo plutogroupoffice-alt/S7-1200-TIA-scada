@@ -63,6 +63,7 @@ export function S7Synoptic({
   sampledAt,
   emergencyAlarm,
   statusSummary,
+  canToggleTags=false,
 }:{
   quality?:LineQuality;
   targets?:(number|null)[];
@@ -77,12 +78,14 @@ export function S7Synoptic({
   sampledAt?:number;
   emergencyAlarm?:number;
   statusSummary?:string;
+  canToggleTags?:boolean;
 }){
   const selected=image?charge:null;
   type Item={title:string;q:string;i?:string};
   const [hover,setHover]=useState<Item>();
   const [pinned,setPinned]=useState<Item>();
   const [showTags,setShowTags]=useState(false);
+  const tagsShown=canToggleTags && showTags;
   const [tankMenu,setTankMenu]=useState<{tank:number;x:number;y:number;trigger:SVGGElement}>();
   const menuButton=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
@@ -128,7 +131,7 @@ export function S7Synoptic({
     const runningCaption=kind==='horn'?(name.toLowerCase()==='sarena'?'#7f1d1d':'#78350f'):'#064e3b';
     const click=()=>{setPinned(info);command?.()};
     const hint=`${title} · ${name} · ${q}${i?' / '+i:''} · ${text}`;
-    const size=kind==='gate'?(showTags?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
+    const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
     const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:42;
@@ -139,8 +142,8 @@ export function S7Synoptic({
       <g className="s7-caption" transform={`translate(${longAuger?235:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
         {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
-        {label(kind==='gate'?0:4,4.5,fault?'أوفرلود':showTags?q:title,kind==='gate'?11:11.6,'#F8FAFC')}
-        {showTags && i && <g transform="translate(0 17)" pointerEvents="none">
+        {label(kind==='gate'?0:4,4.5,fault?'أوفرلود':tagsShown?q:title,kind==='gate'?11:11.6,'#F8FAFC')}
+        {tagsShown && i && <g transform="translate(0 17)" pointerEvents="none">
           <rect x="-31" y="-6" width="62" height="13" rx="3" fill="#06121e" stroke="#334d64" strokeWidth="0.7"/>
           {label(0,4,i,10.5,'#fcd34d')}
         </g>}
@@ -342,16 +345,16 @@ export function S7Synoptic({
             {new Date(sampledAt).toLocaleTimeString('ar-EG')}
           </time>
         ) : null}
-        <button
+        {canToggleTags && <button
           type="button"
-          aria-pressed={showTags}
+          aria-pressed={tagsShown}
           onClick={()=>setShowTags(v=>!v)}
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${showTags?'border-sky-400 bg-sky-500/20 text-sky-200':'border-[#29445e] bg-[#0f2235] text-slate-300 hover:border-sky-500'}`}
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${tagsShown?'border-sky-400 bg-sky-500/20 text-sky-200':'border-[#29445e] bg-[#0f2235] text-slate-300 hover:border-sky-500'}`}
           title="إظهار أو إخفاء عناوين PLC"
         >
           <Tag className="w-3 h-3"/>
           <bdi dir="ltr">%Q / %I</bdi>
-        </button>
+        </button>}
       </div>
     </div>
 
