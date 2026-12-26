@@ -318,6 +318,29 @@ test('charge dialog requires one tank and source; only corn can be ground',async
   }finally{await React.act(async()=>root.unmount());w.close()}
 });
 
+test('charge dialog shows the assigned material in parentheses next to each tank',async()=>{
+  const {ChargeDialog}=await import('../src/components/ChargeDialog');
+  const {window:w}=new JSDOM('<main></main>');
+  Object.assign(globalThis,{window:w,document:w.document,IS_REACT_ACT_ENVIRONMENT:true});
+  const {createRoot}=await import('react-dom/client');
+  const root=createRoot(w.document.querySelector('main')!);
+  const fetchOriginal=globalThis.fetch;
+  const assigned:Record<number,number>={1:1,2:4,4:0};
+  globalThis.fetch=async (url:string)=>{
+    const tank=Number(String(url).split('/').pop()?.split('?')[0]);
+    if(!(tank in assigned))return Response.json({detail:'غير متاح'},{status:503});
+    return Response.json({tank,material:assigned[tank],default_flight_g:1275});
+  };
+  try{
+    await React.act(async()=>root.render(<ChargeDialog allowed pending={false} target={{ip:'192.0.2.12',port:102}} onClose={()=>{}} onConfirm={()=>{}}/>));
+    const text=w.document.querySelector('dialog')!.textContent!;
+    assert.match(text,/خزان 1 \(ذرة\)/);
+    assert.match(text,/خزان 2 \(إندومي\)/);
+    assert.match(text,/خزان 4 \(غير مخصّص\)/);
+    assert.equal(/خزان 3 \(/.test(text),false);
+  }finally{await React.act(async()=>root.unmount());globalThis.fetch=fetchOriginal;w.close()}
+});
+
 test('F1 explains visual supervision and shows the PLC rejection only after an explicit request',async()=>{
   const {default:LiveLine}=await import('../src/components/LiveLine');
   const {window:w}=new JSDOM('<main></main>');
@@ -333,6 +356,10 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
       image:{'%I0.0':true,'%I2.2':false,'%Q2.2':false,'%Q6.1':false},
       monitor:{lineControl:true,armed:true,mode:2,alarm:0,autoReady:false,charge:null,step:0,tk:0,speed:0},
     });
+    if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-settings/')){
+      const tank=Number(url.split('/').pop()?.split('?')[0]);
+      return Response.json({tank,material:tank===1?1:4,default_flight_g:1275});
+    }
     assert.equal(url,'/api/plc/s7/line-command');
     sent.push(JSON.parse(init?.body as string));
     return Response.json({detail:'الشحن مرفوض: الخزان غير مخصّص للخامة المختارة'},{status:409});
@@ -346,6 +373,7 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
       picker.click();
     });
     assert.match(w.document.querySelector('dialog')!.textContent!,/المتابعة بالنظر.*إيقاف فوري.*لا يوجد قياس أو إيقاف تلقائي حسب المستوى/);
+    assert.match(w.document.querySelector('dialog')!.textContent!,/خزان 1 \(ذرة\)/);
     assert.doesNotMatch(w.document.body.textContent!,/AutoHardwareReady|سماح الموقع غير جاهز/);
     assert.equal(w.document.querySelector<HTMLButtonElement>('[type=submit]')!.disabled,true);
     await click('input[name=tank][value="1"]');
@@ -401,7 +429,10 @@ async function mountPollingLine({configureTanks=false,tankFetch}:{configureTanks
       const poll={respond,signal};
       if(waiting){waiting(poll);waiting=undefined}else queued.push(poll);
     });
-    if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-settings/') && tankFetch)return tankFetch(url,init);
+    if(typeof url==='string' && url.startsWith('/api/plc/s7/upper-tank-settings/')){
+      if(tankFetch)return tankFetch(url,init);
+      return Response.json({tank:Number(url.split('/').pop()?.split('?')[0]),material:0,default_flight_g:0});
+    }
     assert.ok(url==='/api/plc/s7/line-command' || url==='/api/plc/s7/manual-request');
     writes.push(JSON.parse(init!.body as string));
     return Response.json({ok:true});

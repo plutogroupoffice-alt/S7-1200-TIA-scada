@@ -1,18 +1,36 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import type {ChargeRoute} from './LineStream';
+import {apiRequest} from '../api';
+import type {ChargeRoute,LineTarget} from './LineStream';
 import type {ImageBits} from './S7Synoptic';
 import {chargeGate,chargeSourceName} from './LineReview';
 import {ReceivingBits} from './ReceivingTrace';
 
+const TANK_MATERIALS:Record<number,string>={0:'غير مخصّص',1:'ذرة',4:'إندومي'};
+
 // ---------- اختيار المسار وإرسال الطلب؛ قرار التنفيذ لدورة PLC ----------
-export function ChargeDialog({allowed,pending,image,stale,error,onClose,onConfirm,onStop}:{
-  allowed:boolean;pending:boolean;stale?:boolean;image?:ImageBits;error?:string;
+export function ChargeDialog({allowed,pending,image,stale,error,target,onClose,onConfirm,onStop}:{
+  allowed:boolean;pending:boolean;stale?:boolean;image?:ImageBits;error?:string;target?:LineTarget;
   onClose:()=>void;onStop?:()=>void;onConfirm:(route:ChargeRoute)=>void;
 }){
   const dialog=useRef<HTMLDialogElement>(null);
   const [tank,setTank]=useState(0);
   const [source,setSource]=useState<0|1|4>(0);
   const [grind,setGrind]=useState(false);
+  const [materials,setMaterials]=useState<Record<number,number>>({});
+  const query=target?new URLSearchParams({ip:target.ip,port:String(target.port),rack:String(target.rack??0),slot:String(target.slot??1)}).toString():'';
+  useEffect(()=>{
+    if(!query)return;
+    const controller=new AbortController();
+    for(const n of [1,2,3,4,5,6]){
+      apiRequest<{tank:number;material:number}>('GET',`/api/plc/s7/upper-tank-settings/${n}?${query}`,undefined,controller.signal)
+        .then(result=>{
+          if(!controller.signal.aborted&&result.tank===n&&result.material in TANK_MATERIALS)
+            setMaterials(prev=>({...prev,[n]:result.material}));
+        })
+        .catch(()=>{});
+    }
+    return ()=>controller.abort();
+  },[query]);
   useEffect(()=>{
     const node=dialog.current;
     if(node && !node.open){
@@ -39,9 +57,9 @@ export function ChargeDialog({allowed,pending,image,stale,error,onClose,onConfir
       <fieldset disabled={pending} className="space-y-2">
         <legend className="mb-2 text-sm font-bold">الخزان العلوي</legend>
         <div className="grid grid-cols-3 gap-2">
-          {[1,2,3,4,5,6].map(n=><label key={n} className="flex items-center gap-2 rounded-md border border-slate-700 p-2 text-sm">
-            <input type="radio" name="tank" value={n} checked={tank===n} onChange={()=>setTank(n)} required/> خزان {n}
-          </label>)}
+          {[1,2,3,4,5,6].map(n=>{const material=TANK_MATERIALS[materials[n]];return <label key={n} className="flex items-center gap-2 rounded-md border border-slate-700 p-2 text-sm">
+            <input type="radio" name="tank" value={n} checked={tank===n} onChange={()=>setTank(n)} required/> خزان {n}{material?` (${material})`:''}
+          </label>})}
         </div>
       </fieldset>
       <fieldset disabled={pending} className="flex flex-wrap gap-3">

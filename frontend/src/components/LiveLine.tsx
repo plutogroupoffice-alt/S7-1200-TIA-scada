@@ -229,7 +229,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       {!!monitor.tk && <span className="text-amber-300">طلب TK {monitor.tk} — ليس تأكيد دوران</span>}
     </div>}
     {!image && <ConnectionLoss noReading address={active?`${endpoint.ip}:${endpoint.port}`:'Siemens S7-1200'} onNavigatePlcSetup={setup}/>}
-    {chargeOpen && <ChargeDialog allowed={canOrder} image={image} stale={!live} pending={pending} error={chargeError}
+    {chargeOpen && <ChargeDialog allowed={canOrder} image={image} stale={!live} pending={pending} error={chargeError} target={endpoint?.siemens?endpoint:undefined}
       onClose={()=>showCharge(false)} onConfirm={route=>void command('charge',route)} onStop={canStop?()=>void command('stop'):undefined}/>}
     {settingsTank && endpoint?.siemens && <TankSettingsDialog key={settingsTank} tank={settingsTank} target={endpoint}
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
