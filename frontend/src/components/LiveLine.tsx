@@ -248,7 +248,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       onAck={live && control && chg && !pending && !stopping?()=>void command('ack'):undefined}
       armed={monitor?.armed} pending={pending} hornMuted={monitor?.hornMuted} overloads={monitor?.hornMuted?0:overloads}
       result={decision} full={full} expand={()=>setFull(!full)}
-      tools={active?<>
+      stages={active?<>
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}>بدء شحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}>ايقاف شحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}>بدء تنسيب وخلط</button>
@@ -256,6 +256,8 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canGrind} onClick={()=>void command('grindStart')}>بدء طحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('grindStop')}>ايقاف طحن</button>
         {chg && monitor?.mode===2 && <p dir="rtl" className="text-xs text-amber-300">الشحن بمتابعة المشغّل بالنظر. استخدم «إيقاف فوري» قبل الامتلاء.</p>}
+      </>:undefined}
+      tools={active?<>
         <OrderDesk image={live?image:undefined} alarm={live?monitor?.alarm:undefined} weight={live?frame?.weightKg:null} edit={!!setup} manage={manage} dispatch={dispatch} order={order} refresh={()=>{setOrder(undefined);reload(v=>v+1)}}/>
       </>:undefined}>
     <S7Synoptic

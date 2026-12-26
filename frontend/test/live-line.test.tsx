@@ -115,10 +115,11 @@ test('click requests the inverse of Q, not local optimistic state',async()=>{
 });
 
 test('F1 keypad is docked left and contains the line-order tools under the controls',()=>{
-  const html=renderToStaticMarkup(<LineKeypad bounds={{current:null}} full={false} expand={()=>{}} result="" tools={<div data-line-tools="true">بيانات الباتشة</div>}><div data-synoptic="true">المخطط</div></LineKeypad>);
+  const html=renderToStaticMarkup(<LineKeypad bounds={{current:null}} full={false} expand={()=>{}} result="" stages={<div data-stage-buttons="true">أزرار المراحل</div>} tools={<div data-line-tools="true">بيانات الباتشة</div>}><div data-synoptic="true">المخطط</div></LineKeypad>);
   const doc=new JSDOM(html).window.document;
   const layout=doc.querySelector('[dir="ltr"]')!;
   assert.ok(layout.querySelector('aside'));
+  assert.ok(layout.querySelector('aside [data-stage-buttons="true"]'));
   assert.ok(layout.querySelector('aside [data-line-tools="true"]'));
   assert.ok(layout.querySelector('[data-synoptic="true"]'));
   assert.equal(layout.getAttribute('dir'),'ltr');

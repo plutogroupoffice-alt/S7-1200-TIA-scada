@@ -3,9 +3,9 @@ import {Move,Sliders,PanelRight,CheckCircle2,Maximize,Minimize,Play,Scale,Square
 import {FloatingPanel} from './FloatingPanel';
 
 type Action=()=>void;
-export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,start,stop,ack,mute,hornMuted=false,unackedCount=0,modeSelected=isLive,allowStop=allowWrite,startAllowed=allowWrite,autoLabel="أوتوماتيكي"}:{
+export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,start,stop,ack,mute,hornMuted=false,unackedCount=0,modeSelected=isLive,allowStop=allowWrite,startAllowed=allowWrite,autoLabel="أوتوماتيكي",stages}:{
   isLive:boolean;isAuto:boolean;allowWrite:boolean;sysRun?:boolean;manual?:Action;auto?:Action;
-  start?:Action;stop?:Action;ack?:Action;mute?:Action;hornMuted?:boolean;unackedCount?:number;modeSelected?:boolean;allowStop?:boolean;startAllowed?:boolean;autoLabel?:string;
+  start?:Action;stop?:Action;ack?:Action;mute?:Action;hornMuted?:boolean;unackedCount?:number;modeSelected?:boolean;allowStop?:boolean;startAllowed?:boolean;autoLabel?:string;stages?:ReactNode;
 }){return <>
         {/* مفتاح نمط التشغيل — شكل مفتاح حقيقي بوضعين */}
         <div>
@@ -83,6 +83,8 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
           </button>
         </div>
 
+        {stages}
+
         {/* إقرار / كتم / تصفير */}
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -128,10 +130,10 @@ export function DockedControls({stateChip,float,children}:{stateChip:ReactNode;f
     </div>
 )}
 
-export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,onStop,armed,stale,pending,hornMuted,overloads,result,tools,children}:{
+export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,onStop,armed,stale,pending,hornMuted,overloads,result,tools,stages,children}:{
   bounds:RefObject<HTMLDivElement|null>;full:boolean;expand:Action;mode?:number;onMode?:(n:number)=>void;
   onMute?:Action;onAck?:Action;onStart?:Action;onStop?:Action;
-  armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;children:ReactNode;
+  armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;stages?:ReactNode;children:ReactNode;
 }){
   const [floating,setFloating]=useState(false);
   const screen=<button onClick={expand} className="hmi-btn hmi-btn-amber hmi-btn-sm">{full?<Minimize size={14}/>:<Maximize size={14}/>}{full?'خروج من ملء الشاشة':'ملء الشاشة'}</button>;
@@ -141,7 +143,7 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
     </span>
     <MainControls isLive={mode!==undefined} modeSelected={mode===1||mode===2} isAuto={mode===2} autoLabel="أوتوماتيك" allowWrite={!!onMode && !pending}
       sysRun={armed && !stale} startAllowed={!pending && !stale} start={onStart} stop={onStop} allowStop={!!onStop}
-      manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads}/>
+      manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads} stages={stages}/>
     <button disabled className="w-full hmi-btn hmi-btn-neutral"><Scale size={15}/>تصفير الميزان</button>
     {tools}
     {result && <div role="status" className="text-amber-300 text-xs"><bdi>{result}</bdi></div>}
