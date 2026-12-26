@@ -10,7 +10,7 @@ import {ChargeDialog} from './ChargeDialog';
 import {S7Synoptic} from './S7Synoptic';
 import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback} from './TankSettingsDialog';
 
-type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute';
+type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute'|'chargePause'|'chargeResume'|'doseMixStart'|'doseMixStop'|'grindStart'|'grindStop';
 type Props={
   factory?:FactoryIdentity|null; manage?:boolean; dispatch?:boolean;
   onLink?:(quality:LineQuality)=>void;
@@ -123,6 +123,10 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && !monitor.charge && !order?.number && !stopping;
   const canSaveTank=live && chg && monitor?.armed===false && !monitor.charge && !order?.number && !pending && !stopping;
   const canStop=!!(control && active); // The backend checks CHG1 even when no F1 frame exists.
+  const chargePaused=monitor?.step===95 && !!monitor?.charge;
+  const canDoseMix=modeOk && !!monitor?.armed && monitor?.mode===2 && !!order?.number && !!order?.targets && !order.error && !pending && !stopping;
+  const canGrind=modeOk && !!monitor?.armed && monitor?.mode===2 && !pending && !stopping;
+  const canStageStop=live && chg && !pending && !stopping;
   function freshFrame(){
     const reading=latest.current;
     return reading.frame===frame && reading.quality==='LIVE' && reading.expires!==undefined &&
@@ -158,7 +162,10 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       if(action==='charge')showCharge(false);
       showDecision({manual:'تم اختيار اليدوي · اضغط بدء التشغيل',auto:'تم اختيار «أوتوماتيك» · اضغط بدء التشغيل',
         start:'التشغيل ممكّن · لا تبدأ أي معدة تلقائياً حتى اختيار أمر التشغيل',charge:'PLC قَبِل طلب المسار · تابع المرحلة؛ القبول ليس تأكيد تغذية',
-        ack:'تم إقرار الإنذار؛ الإقرار لا يعيد تشغيل المعدات',mute:'تم كتم السرينة؛ الأوفرلود يظل ظاهرًا'}[action]);
+        ack:'تم إقرار الإنذار؛ الإقرار لا يعيد تشغيل المعدات',mute:'تم كتم السرينة؛ الأوفرلود يظل ظاهرًا',
+        chargePause:'تم إيقاف الشحن مؤقتًا؛ اضغط «بدء شحن» للاستكمال من نفس المكان',chargeResume:'تم استكمال الشحن من نفس المكان',
+        doseMixStart:'PLC قَبِل بدء التنسيب والخلط بأمر التشغيل المفعّل',doseMixStop:'تم إيقاف التنسيب والخلط',
+        grindStart:'PLC قَبِل بدء الطحن',grindStop:'تم إيقاف الطحن'}[action]);
     }catch(e){
       if(isStop || id===epoch.current){
         const message=e instanceof Error?e.message:String(e);
@@ -242,7 +249,12 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       armed={monitor?.armed} pending={pending} hornMuted={monitor?.hornMuted} overloads={monitor?.hornMuted?0:overloads}
       result={decision} full={full} expand={()=>setFull(!full)}
       tools={active?<>
-        <button type="button" className="w-full hmi-btn hmi-btn-amber" disabled={!canOrder || pending} onClick={()=>{setChargeError('');showCharge(true)}}>شحن خامة / استقبال</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}>بدء شحن</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}>ايقاف شحن</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}>بدء تنسيب وخلط</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}>ايقاف تنسيب وخلط</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canGrind} onClick={()=>void command('grindStart')}>بدء طحن</button>
+        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('grindStop')}>ايقاف طحن</button>
         {chg && monitor?.mode===2 && <p dir="rtl" className="text-xs text-amber-300">الشحن بمتابعة المشغّل بالنظر. استخدم «إيقاف فوري» قبل الامتلاء.</p>}
         <OrderDesk image={live?image:undefined} alarm={live?monitor?.alarm:undefined} weight={live?frame?.weightKg:null} edit={!!setup} manage={manage} dispatch={dispatch} order={order} refresh={()=>{setOrder(undefined);reload(v=>v+1)}}/>
       </>:undefined}>

@@ -368,7 +368,7 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
   try{
     await React.act(async()=>root.render(<LiveLine endpoint={endpoint} control notify={()=>{}}/>));
     await React.act(async()=>{
-      const picker=[...w.document.querySelectorAll('button')].find(b=>b.textContent==='شحن خامة / استقبال');
+      const picker=[...w.document.querySelectorAll('button')].find(b=>b.textContent==='بدء شحن');
       assert.ok(picker && !picker.disabled);
       picker.click();
     });
@@ -396,6 +396,29 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
   }
 });
 
+test('F1 stage buttons pause and resume charge and start dose-mix and grinding', {timeout:7000}, async()=>{
+  const f=await mountPollingLine({order:{number:'WO-7',targets:[100,50,0,0,0,0,0,0,0,0],remaining:2}});
+  const action=(index:number)=>(f.writes[index] as Record<string,unknown>).action;
+  try{
+    await f.render();
+    await f.reply(Response.json(f.frame()));
+    await f.click(f.button('ايقاف شحن'));
+    assert.equal(action(0),'chargePause');
+    await f.reply(Response.json(f.frame({step:95})));
+    await f.click(f.button('بدء شحن'));
+    assert.equal(action(1),'chargeResume');
+    assert.equal(f.w.document.querySelector('dialog'),null);
+    await f.click(f.button('بدء تنسيب وخلط'));
+    assert.equal(action(2),'doseMixStart');
+    await f.click(f.button('ايقاف تنسيب وخلط'));
+    assert.equal(action(3),'doseMixStop');
+    await f.click(f.button('بدء طحن'));
+    assert.equal(action(4),'grindStart');
+    await f.click(f.button('ايقاف طحن'));
+    assert.equal(action(5),'grindStop');
+  }finally{await f.cleanup()}
+});
+
 test('F1 renders both selected transfers, no screw 5, and named overload below the process image',()=>{
   const image=Object.fromEntries(Object.values(addresses).map(a=>[a,false]));
   for(const tag of ['srw_3','gt_8','saq_1','gt_1','saq_3','sarena','srw_2_ov'])image[addresses[tag]]=true;
@@ -409,7 +432,7 @@ test('F1 renders both selected transfers, no screw 5, and named overload below t
   assert.match(doc.querySelector('[data-meter="الوزن الحي CW"]')!.textContent!,/39\.62/);
 });
 
-async function mountPollingLine({configureTanks=false,tankFetch}:{configureTanks?:boolean;tankFetch?:(url:string,init?:RequestInit)=>Response}={}){
+async function mountPollingLine({configureTanks=false,tankFetch,order}:{configureTanks?:boolean;tankFetch?:(url:string,init?:RequestInit)=>Response;order?:Record<string,unknown>}={}){
   const {default:LiveLine}=await import('../src/components/LiveLine');
   const {window:w}=new JSDOM('<main></main>');
   Object.assign(globalThis,{window:w,document:w.document,IS_REACT_ACT_ENVIRONMENT:true});
@@ -422,7 +445,7 @@ async function mountPollingLine({configureTanks=false,tankFetch}:{configureTanks
   const queued:Poll[]=[];
   let waiting:((poll:Poll)=>void)|undefined;
   globalThis.fetch=async (url,init)=>{
-    if(url==='/api/s7/line-order')return Response.json({});
+    if(url==='/api/s7/line-order')return Response.json(order??{});
     if(url==='/api/plc/s7/line-io')return new Promise<Response>((respond,reject)=>{
       const signal=init!.signal!;
       signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
@@ -447,11 +470,11 @@ async function mountPollingLine({configureTanks=false,tankFetch}:{configureTanks
   const click=(elm:Element)=>React.act(async()=>{elm.dispatchEvent(new w.MouseEvent('click',{bubbles:true}))});
   const quality=()=>w.document.querySelector('.s7-stage')!.getAttribute('data-quality');
   const sampledAt=Date.now()-3600_000; // Wall clocks may differ. Age is relative to the request.
-  function frame({mode=2,armed=true,route=true,running=true,stamp=sampledAt,slot=1}={}){
+  function frame({mode=2,armed=true,route=true,running=true,stamp=sampledAt,slot=1,step}:{mode?:number;armed?:boolean;route?:boolean;running?:boolean;stamp?:number;slot?:number;step?:number}={}){
     return {...endpoint,slot,epoch:98,sampledAt:stamp,ageMs:20,weightKg:39.62,
       image:{'%I0.0':true,'%I2.0':false,'%I2.1':false,'%I2.2':false,'%Q2.0':running,'%Q2.1':running,'%Q2.2':running,'%Q6.1':running},
       monitor:{lineControl:true,armed,mode,alarm:0,autoReady:false,charge:route?{tank:1,source:1,grind:true}:null,
-        step:route?80:0,tk:0,speed:0}};
+        step:step??(route?80:0),tk:0,speed:0}};
   }
   const cleanup=async()=>{await React.act(async()=>root.unmount());globalThis.fetch=fetchOriginal;w.close()};
   return {w,endpoint,writes,render,poll,reply,machine,button,click,quality,frame,sampledAt,cleanup};
@@ -488,7 +511,7 @@ test('one failed F1 read keeps the same equipment, route, weight and age; Stop b
     assert.equal(f.w.getComputedStyle(motion).animationPlayState,'paused');
     assert.match(f.w.document.querySelector('[data-meter="الوزن الحي CW"] title')!.textContent!,/آخر قراءة.*39\.62/);
     assert.match(f.w.document.body.textContent!,/قراءة قديمة محفوظة/);
-    assert.ok(f.button('بدء التشغيل').disabled && f.button('شحن خامة / استقبال').disabled);
+    assert.ok(f.button('بدء التشغيل').disabled && f.button('بدء شحن').disabled);
     await f.click(motor); // Still inspectable, never a toggle while stale.
     assert.ok(f.w.document.querySelector('[data-inspector="%Q2.0"]'));
     assert.deepEqual(f.writes,[]);
@@ -547,7 +570,7 @@ test('F1 distinguishes the charge request acknowledgment from the next PLC phase
   try{
     await f.render();
     await f.reply(Response.json(f.frame({route:false,running:false})));
-    await f.click(f.button('شحن خامة / استقبال'));
+    await f.click(f.button('بدء شحن'));
     for(const selector of ['input[name=tank][value="1"]','input[name=source][value="1"]']){
       await f.click(f.w.document.querySelector(selector)!);
     }
@@ -564,7 +587,7 @@ test('F1 distinguishes the charge request acknowledgment from the next PLC phase
     assert.match(trace.textContent!,/مرحلة 10.*أمر بوابة الخزان/);
     assert.equal(f.machine('%Q6.1').getAttribute('data-state'),'OUTPUT_ON');
     assert.equal(f.machine('%Q2.2').getAttribute('data-state'),'OUTPUT_OFF');
-    assert.equal(f.button('شحن خامة / استقبال').disabled,true);
+    assert.equal(f.button('بدء شحن').disabled,true);
     assert.match(f.w.document.body.textContent!,/الشحن بمتابعة المشغّل بالنظر/);
     assert.equal(f.button('إيقاف فوري').disabled,false);
     assert.equal(f.writes.length,1);
@@ -576,7 +599,7 @@ test('F1 retains an unsent charge selection while old, and recovery does not sub
   try{
     await f.render();
     await f.reply(Response.json(f.frame({route:false})));
-    await f.click(f.button('شحن خامة / استقبال'));
+    await f.click(f.button('بدء شحن'));
     const select=(selector:string)=>f.w.document.querySelector<HTMLInputElement>(selector)!;
     await f.click(select('input[name=tank][value="3"]'));
     await f.click(select('input[name=source][value="4"]'));

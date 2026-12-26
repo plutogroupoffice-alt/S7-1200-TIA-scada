@@ -119,26 +119,29 @@ class Scan:
     def __init__(self, cycle_name="FC_LineControlCycle"):
         self.cycle_name = cycle_name
         self.now = self.polls = self.decodes = self.seq = 0
-        self.cw = Fields(TankMaterialView=[0]*7, DefaultFlightView_g=[0]*7)
+        self.cw = Fields(TankMaterialView=[0]*7, DefaultFlightView_g=[0]*7,
+                         OrderProtocol=0, OrderPlannedBatches=0, OrderDoneBatches=0, OrderTarget_g=[0]*11)
         self.status = Fields(ManualRun=[False]*54, Trip=[False]*54, Silenced=[False]*54)
         self.material = Fields(TankMaterial=[0]*7, DefaultFlight_g=[0]*7)
         self.dose_runtime = Fields(
-            Stimulus=Fields(Trip=[False]*11),
-            Result=Fields(SelectK=[False]*11, RunReq=False),
+            Stimulus=Fields(Trip=[False]*11, Gross_g=0, StartReq=False, StopReq=False, ResetReq=False),
+            Result=Fields(SelectK=[False]*11, RunReq=False, Done=False, StepNo=0, FaultCode=0),
         )
         self.process_cfg = Fields(
             AutoProcessEnable=False,
-            ProcessStartReq=False,
             ProcessStopReq=False,
             ProcessResetReq=False,
-            WeigherDumpReq=False,
+            DoseMixReq=False,
+            GrindReq=False,
             FinalRouteSilo2=False,
             StageStartDelay=3000,
             BlowerWarmupDelay=5000,
-            WeigherDumpTime=15000,
             Mix1DryTime=180000,
-            MixerDumpTime=20000,
-            Status=Fields(Enabled=False, Running=False, Faulted=False, ActiveStep=0, FaultChannel=0, FinalRouteSilo2=False, Mix1Done=False),
+            MixerDumpOpenTime=20000,
+            MixerDumpCloseTime=10000,
+            MixerDumpCycles=3,
+            WeigherEmpty_g=5000,
+            Status=Fields(Enabled=False, Running=False, Faulted=False, ActiveStep=0, FaultChannel=0, FinalRouteSilo2=False, Mix1Done=False, Paused=False, DumpCycle=0, BatchesDone=0),
         )
         # No gate or level feedback exists here, and only absolute I/Q tags are mapped.
         self.tags = dict.fromkeys(io_symbols(), False)

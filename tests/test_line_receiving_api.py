@@ -85,7 +85,9 @@ class Controller:
                                 cw.Heartbeat, cw.LineFlags, cw.ChargeSelection, cw.ChargeStep)
         settings = tks.WIRE.pack(cw.TankSettingsProtocol.to_bytes(4, 'big'), cw.TankSettingsRequest,
                                  cw.TankSettingsDecision, *cw.TankMaterialView[1:], *cw.DefaultFlightView_g[1:])
-        return (base + extension + settings)[address:address+length]
+        order = struct.pack('>Ihh10i', cw.OrderProtocol, cw.OrderPlannedBatches, cw.OrderDoneBatches,
+                            *cw.OrderTarget_g[1:])
+        return (base + extension + settings + order)[address:address+length]
 
     def db_write(self, db, address, data):
         self.check_online()
@@ -94,6 +96,13 @@ class Controller:
             self.fail_pulse = False
             raise OSError('One failed heartbeat')
         self.trace.append(('write', address))
+        if address == chg.ORDER_START:
+            _magic, planned, done, *targets = chg.ORDER_WIRE.unpack(bytes(data))
+            self.plc.cw.OrderPlannedBatches, self.plc.cw.OrderDoneBatches = planned, done
+            self.plc.cw.OrderTarget_g[1:] = targets
+            self.writes.append((address, bytes(data)))
+            self.plc.scan(pulse=False)
+            return
         name = {20: 'RequestPacket', 40: 'LineRequest', 48: 'StopRequest', 52: 'Heartbeat',
                 tks.REQUEST: 'TankSettingsRequest'}[address]
         self.writes.append((address, bytes(data)))
@@ -185,6 +194,55 @@ async def test_line_requests_gated_stop_bypasses_stale_and_weight_keeps_reading(
     assert {(3, 0, 38), (3, chg.EXT_START, chg.EXT_SIZE), (3, 24, 4), (3, chg.LINE_DECISION, 4)} <= set(controller.reads)
 
 
+@pytest.mark.asyncio
+async def test_dose_mix_start_transfers_active_work_order(monkeypatch, s7_database):
+    from pluto_scada.services import silo_plan
+
+    controller = Controller()
+    line = Session()
+    line.profile = Profile(enabled=True)
+    line.client = controller
+    line.read_line = controller.image
+    monkeypatch.setattr(api, 's7', line)
+    monkeypatch.setattr(api.runtime_instance, 'active_work_order_id', None)
+    monkeypatch.setattr(api, '_line_operator_authorized', lambda _ctx: True)
+    operator = SimpleNamespace(username='operator')
+    target = dict(ip=str(line.profile.ip), port=line.profile.port)
+    try:
+        async def command(action, **kwargs):
+            frame = await line.shared_line(fresh=True)
+            req = api.LineCommand(action=action, epoch=frame['epoch'], sampledAt=frame['sampledAt'], **target, **kwargs)
+            return await api.line_command(req, operator)
+
+        await command('ack')
+        await command('auto')
+        await command('start')
+
+        # No active work order on screen: dosing cannot start and nothing is written.
+        monkeypatch.setattr(silo_plan, 'display', lambda db, wid, **kw: {})
+        with pytest.raises(api.HTTPException, match='فعّل أمر تشغيل'):
+            await command('doseMixStart')
+        assert all(address != chg.ORDER_START for address, _ in controller.writes)
+
+        # Active order: planned batches + gram targets transfer before the CHG1 start.
+        monkeypatch.setattr(api.runtime_instance, 'active_work_order_id', 77)
+        monkeypatch.setattr(silo_plan, 'display',
+                            lambda db, wid, **kw: {'number': 'WO-77', 'remaining': 2,
+                                                   'targets': [100.0, 50.5] + [None] * 8})
+        await command('doseMixStart')
+        assert controller.plc.cw.OrderPlannedBatches == 2
+        assert controller.plc.cw.OrderTarget_g[1] == 100000 and controller.plc.cw.OrderTarget_g[2] == 50500
+        assert controller.plc.process_cfg.DoseMixReq is True
+        await command('doseMixStop')
+        assert controller.plc.process_cfg.DoseMixReq is False
+        await command('grindStart')
+        assert controller.plc.process_cfg.GrindReq is True
+        await command('grindStop')
+        assert controller.plc.process_cfg.GrindReq is False
+    finally:
+        line.worker.shutdown()
+
+
 @pytest.mark.parametrize('db3_available', [False, True])
 def test_no_fallback_or_writes_when_db3_is_missing_or_unrelated(db3_available):
     plc = Controller()
@@ -249,9 +307,14 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['TankSettingsDecision'] == tks.DECISION
     assert positions['TankMaterialView'] == tks.MATERIAL_VIEW
     assert positions['DefaultFlightView_g'] == tks.FLIGHT_VIEW
-    assert offset//8 == tks.START + tks.WIRE.size
+    assert positions['OrderProtocol'] == chg.ORDER_START
+    assert positions['OrderPlannedBatches'] == chg.ORDER_PLANNED
+    assert positions['OrderDoneBatches'] == chg.ORDER_DONE
+    assert positions['OrderTarget_g'] == chg.ORDER_TARGETS
+    assert offset//8 == chg.ORDER_START + chg.ORDER_WIRE.size
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
+    assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95
     line = Session()
     controller = Controller()
     line.client = controller

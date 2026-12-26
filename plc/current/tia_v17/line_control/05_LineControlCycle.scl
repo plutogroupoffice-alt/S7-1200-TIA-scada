@@ -266,6 +266,7 @@ BEGIN
    "DB_LineControlRuntime".Stimulus.Gross_g := "DB_BST106".Weight_g;
    FOR #TankIndex := 1 TO 10 DO
       "DB_LineControlRuntime".Stimulus.Trip[#TankIndex] := "DB_OutputStatus".Trip[#TankIndex + 6];
+      "DB_LineControlRuntime".Stimulus.Target_g[#TankIndex] := "DB_SCADA_CW".OrderTarget_g[#TankIndex];
    END_FOR;
    "DB_DoseInstance"(
       StartReq := "DB_LineControlRuntime".Stimulus.StartReq,
@@ -340,8 +341,10 @@ BEGIN
 
    // 3. دورة التنسيب التراكمي + تسلسل الاستقبال + تسلسل الخط اللاحق الكامل
    "FC_DoseRuntimeBridge"();
-   "DB_ReceivingSequence"(Selection := "DB_LineSupervisor".ActiveCharge);
+   "DB_ReceivingSequence"(Selection := "DB_LineSupervisor".ActiveCharge, Hold := "DB_LineSupervisor".ChargeHold);
    "DB_SCADA_CW".ChargeStep := "DB_ReceivingSequence".Step;
+   "DB_ProcessLineConfig".DoseMixReq := "DB_LineSupervisor".DoseMixReq;
+   "DB_ProcessLineConfig".GrindReq := "DB_LineSupervisor".GrindReq;
    "DB_ProcessLineSequence"();
 
    // 4. كتابة المخارج الفعلية وتأكيد إشارة الإيقاف
@@ -355,6 +358,7 @@ BEGIN
    END_FOR;
    "DB_SCADA_CW".TankSettingsDecision := "DB_LineSupervisor".SettingsAck;
    "DB_SCADA_CW".TankSettingsProtocol := DW#16#544B5331; // TKS1
+   "DB_SCADA_CW".OrderProtocol := DW#16#4F524431; // ORD1
    "DB_SCADA_CW".Signature := W#16#4357;
    "DB_SCADA_CW".MonitorProtocol := DW#16#43484731; // CHG1
 END_FUNCTION

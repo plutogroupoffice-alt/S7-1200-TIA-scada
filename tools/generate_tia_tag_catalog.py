@@ -29,6 +29,8 @@ CW_OFFSETS = {
     'TankSettingsProtocol': f'DBD{tks.START}', 'TankSettingsRequest': f'DBD{tks.REQUEST}',
     'TankSettingsDecision': f'DBD{tks.DECISION}', 'TankMaterialView': f'DBW{tks.MATERIAL_VIEW}',
     'DefaultFlightView_g': f'DBD{tks.FLIGHT_VIEW}',
+    'OrderProtocol': f'DBD{chg.ORDER_START}', 'OrderPlannedBatches': f'DBW{chg.ORDER_PLANNED}',
+    'OrderDoneBatches': f'DBW{chg.ORDER_DONE}', 'OrderTarget_g': f'DBD{chg.ORDER_TARGETS}',
 }
 
 EQUIPMENT = {
@@ -135,6 +137,11 @@ def db_symbol_rows():
                         effect = 'إعداد خزانات TKS1 دون أمر حركة أو نتيجة تعلّم.'
                     if symbol == 'TankSettingsRequest':
                         owner = 'SCADA يكتب طلب TKS1؛ PLC يتحقق ويحفظ إذا كان الخط غير ممكّن'
+                    if symbol.startswith('Order'):
+                        used_by = 'FB_ProcessLineSequence وFC_LineControlCycle'
+                        effect = 'نقل أمر التشغيل ORD1: عدد الباتشات وأهداف الخزانات العشرة بالجرام.'
+                    if symbol in ('OrderPlannedBatches', 'OrderTarget_g'):
+                        owner = 'SCADA يكتب أمر التشغيل ORD1 عند بدء التنسيب والخلط؛ PLC يعدّ الباتشات المكتملة'
                 else:
                     address = 'DB رمزي؛ العنوان يحدده TIA'
                     owner = 'متغير داخلي في PLC؛ لا يُعامل كعنوان M مباشر'

@@ -64,6 +64,28 @@ def test_operator_charge_has_no_fill_timeout_and_stop_wins_over_a_concurrent_cha
     assert plc.status.Armed and not plc.energized and not plc.cw.ChargeSelection
 
 
+def test_charge_pause_freezes_outputs_and_resume_continues_same_route():
+    plc = Scan()
+    route = selection(1, 1, False)
+    plc.prepare_charge(1)
+    assert plc.command(7) == 9  # Pause without an active charge is rejected.
+    assert plc.command(4, route) == 1
+    for _ in range(3):
+        plc.scan(2000)
+    assert plc.energized == {'GT_2', 'SRW_2', 'SAQ_1', 'SRW_1'} and plc.cw.ChargeStep == 80
+
+    assert plc.command(7) == 1  # chargePause
+    plc.scan(100)
+    assert not plc.energized and plc.cw.ChargeSelection == route and plc.cw.ChargeStep == 95
+    assert plc.command(4, route) == 4  # A second route cannot replace the held one.
+
+    assert plc.command(8) == 1  # chargeResume
+    plc.scan(100)
+    assert plc.energized == {'GT_2', 'SRW_2', 'SAQ_1', 'SRW_1'} and plc.cw.ChargeStep == 80
+    plc.stop()
+    assert not plc.energized and plc.cw.ChargeSelection == 0
+
+
 @pytest.mark.parametrize('cycle_name', ['FC_LineControlCycle', 'FC_DoseSim'])
 def test_plc_owns_one_charge_selection_and_db3_only_publishes_it(cycle_name):
     plc = Scan(cycle_name)

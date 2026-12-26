@@ -600,6 +600,26 @@ class Session:
                 return setting
         raise TimeoutError('لم يتأكد حفظ إعداد الخزان؛ أعد القراءة دون إعادة تلقائية')
 
+    def write_order(self, planned_batches, targets_g, deadline):
+        # ORD1 transfer: planned batches + per-tank gram targets for TK1..TK10.
+        if type(planned_batches) is not int or not 1 <= planned_batches <= 32767:
+            raise ValueError('عدد باتشات أمر التشغيل غير صالح')
+        if len(targets_g) != chg.ORDER_TANKS or any(
+                type(value) is not int or not 0 <= value <= 500000000 for value in targets_g):
+            raise ValueError('أهداف خامات أمر التشغيل غير صالحة')
+        c = self._running_client(deadline)
+        if bytes(c.db_read(SCADA_DB, chg.ORDER_START, 4)) != chg.ORDER_MAGIC:
+            raise SequenceRejected('مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
+        self._check_deadline(deadline)
+        payload = chg.ORDER_WIRE.pack(chg.ORDER_MAGIC, planned_batches, 0, *targets_g)
+        c.db_write(SCADA_DB, chg.ORDER_START, bytearray(payload))
+        self._check_deadline(deadline)
+        magic, planned, _done, *targets = chg.ORDER_WIRE.unpack(
+            bytes(c.db_read(SCADA_DB, chg.ORDER_START, chg.ORDER_WIRE.size)))
+        if magic != chg.ORDER_MAGIC or planned != planned_batches or targets != list(targets_g):
+            raise IOError('لم يتأكد تحميل أمر التشغيل إلى PLC؛ أعد القراءة دون إعادة تلقائية')
+        return planned_batches
+
     def stop_charge_line(self):
         c = self._running_client()
         state = self._line_block()

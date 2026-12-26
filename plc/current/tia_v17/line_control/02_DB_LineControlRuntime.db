@@ -88,6 +88,11 @@ NON_RETAIN
       TankSettingsDecision : DWord;             // DBD68: قرار التعديل
       TankMaterialView : Array[1..6] of Int;    // DBW72..82
       DefaultFlightView_g : Array[1..6] of DInt;// DBD84..104
+      // امتداد ORD1 (DBB108..155) — أمر تشغيل التنسيب؛ إزاحات DBB0..107 دون تغيير
+      OrderProtocol : DWord;                    // DBD108: ORD1
+      OrderPlannedBatches : Int;                // DBW112: باتشات أمر التشغيل المطلوبة
+      OrderDoneBatches : Int;                   // DBW114: باتشات مكتملة (يكتبها PLC)
+      OrderTarget_g : Array[1..10] of DInt;     // DBD116..155: هدف كل خزان تنسيب بالجرام
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK
@@ -128,16 +133,18 @@ VERSION : 0.1
 NON_RETAIN
    STRUCT
       AutoProcessEnable : Bool := FALSE;   // إذن تفعيل التشغيل الآلي للخط اللاحق بعد مراجعة الموقع
-      ProcessStartReq : Bool := FALSE;     // طلب بدء تشغيل الخط اللاحق (أوتوماتيك فقط)
-      ProcessStopReq : Bool := FALSE;      // طلب إيقاف فوري للخط اللاحق
+      ProcessStopReq : Bool := FALSE;      // طلب إيقاف فوري للخط اللاحق من TIA
       ProcessResetReq : Bool := FALSE;     // إقرار وإعادة ضبط عطل الخط اللاحق بعد زوال السبب
-      WeigherDumpReq : Bool := FALSE;      // طلب فتح بوابة تفريغ الميزان GT_14 بعد جاهزية الخلاط 1
+      DoseMixReq : Bool := FALSE;          // بدء/إيقاف التنسيب والخلط (زر SCADA عبر CHG1)
+      GrindReq : Bool := FALSE;            // بدء/إيقاف الطحن (زر SCADA عبر CHG1)
       FinalRouteSilo2 : Bool := FALSE;     // FALSE: صومعة نهائي 1 (SRW_8) · TRUE: صومعة نهائي 2 (SRW_9)
       StageStartDelay : Time := T#3s;      // زمن التتابع بين تشغيل المراحل (من المصب إلى المنبع)
       BlowerWarmupDelay : Time := T#5s;    // تأخير بدء مطحنة 2 بعد تشغيل البلاور
-      WeigherDumpTime : Time := T#15s;     // زمن فتح بوابة تفريغ الميزان GT_14
       Mix1DryTime : Time := T#180s;        // زمن الخلط الجاف بالخلاط 1
-      MixerDumpTime : Time := T#20s;       // زمن فتح بوابة تفريغ الخلاط 1 GT_15
+      MixerDumpOpenTime : Time := T#20s;   // مدة فتح بوابة تفريغ الخلاط 1 GT_15 في كل دورة
+      MixerDumpCloseTime : Time := T#10s;  // مدة غلق GT_15 بين الدورات
+      MixerDumpCycles : Int := 3;          // عدد مرات فتح/غلق GT_15 لتفريغ الباتشة (يضبطه المشغل)
+      WeigherEmpty_g : DInt := 5000;       // الميزان شبه فارغ: تُغلق GT_14 عند هذا الوزن أو أقل
       Status : "UDT_ProcessLineStatus";
    END_STRUCT;
 BEGIN

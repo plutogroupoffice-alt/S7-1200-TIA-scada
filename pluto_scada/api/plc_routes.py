@@ -2013,7 +2013,8 @@ def line_target_matches(req: LineTarget):
 
 
 class LineCommand(LineTarget):
-    action: Literal['manual', 'auto', 'start', 'charge', 'stop', 'ack', 'mute']
+    action: Literal['manual', 'auto', 'start', 'charge', 'stop', 'ack', 'mute',
+                    'chargePause', 'chargeResume', 'doseMixStart', 'doseMixStop', 'grindStart', 'grindStop']
     epoch: int | None = Field(default=None, strict=True, ge=0)
     sampledAt: int | None = Field(default=None, strict=True, gt=0)
     tank: int | None = Field(default=None, strict=True, ge=1, le=6)
@@ -2156,6 +2157,16 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                     if s7.line_operator != ctx.username:
                         raise HTTPException(409, 'طلب الشحن من نفس مشغّل زر بدء التشغيل')
                     deadline = min(deadline, s7.line_lease.deadline)
+                if req.action == 'doseMixStart':
+                    from pluto_scada.services import silo_plan
+
+                    with db_session() as db:
+                        data = silo_plan.display(db, runtime_instance.active_work_order_id)
+                    if not data or data.get('error') or not data.get('remaining') or not data.get('targets'):
+                        raise HTTPException(409, (data or {}).get('error') or
+                                            'فعّل أمر تشغيل من «اختيار أمر التشغيل» قبل بدء التنسيب والخلط')
+                    targets_g = [int(round(float(kg or 0) * 1000)) for kg in data['targets']]
+                    await s7.run(s7.write_order, int(data['remaining']), targets_g, deadline)
                 try:
                     decision = await s7.run(s7.line_command, req.action, argument, deadline)
                 finally:

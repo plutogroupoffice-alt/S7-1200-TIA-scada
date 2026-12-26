@@ -526,6 +526,9 @@ VAR_OUTPUT
    StopToken : Word;
    SettingsAck : DWord;
    ActiveCharge : Word;
+   ChargeHold : Bool;
+   DoseMixReq : Bool;
+   GrindReq : Bool;
 END_VAR
 VAR
    LastHeartbeat : Word;
@@ -644,6 +647,42 @@ BEGIN
                      END_IF;
                   END_IF;
                END_IF;
+            7:
+               IF (#ActiveCharge <> W#16#0) AND (#Argument = 0) THEN
+                  #ChargeHold := TRUE;
+                  #Answer := 1;
+               ELSE
+                  #Answer := 9;
+               END_IF;
+            8:
+               IF (#ActiveCharge <> W#16#0) AND (#Argument = 0) THEN
+                  #ChargeHold := FALSE;
+                  #Answer := 1;
+               ELSE
+                  #Answer := 9;
+               END_IF;
+            9:
+               IF (#Argument = 0) AND "DB_OutputStatus".Armed AND
+                  ("DB_SCADA_CW".ReviewMode = W#16#2) THEN
+                  #DoseMixReq := TRUE;
+                  #Answer := 1;
+               END_IF;
+            10:
+               IF #Argument = 0 THEN
+                  #DoseMixReq := FALSE;
+                  #Answer := 1;
+               END_IF;
+            11:
+               IF (#Argument = 0) AND "DB_OutputStatus".Armed AND
+                  ("DB_SCADA_CW".ReviewMode = W#16#2) THEN
+                  #GrindReq := TRUE;
+                  #Answer := 1;
+               END_IF;
+            12:
+               IF #Argument = 0 THEN
+                  #GrindReq := FALSE;
+                  #Answer := 1;
+               END_IF;
             ELSE
                #Answer := 3;
          END_CASE;
@@ -653,6 +692,15 @@ BEGIN
 
    IF NOT "DB_OutputStatus".Armed OR ("DB_SCADA_CW".ReviewMode <> W#16#2) THEN
       #ActiveCharge := W#16#0;
+      #ChargeHold := FALSE;
+   END_IF;
+   IF NOT "DB_OutputStatus".Armed THEN
+      #DoseMixReq := FALSE;
+      #GrindReq := FALSE;
+   END_IF;
+   IF #DoseMixReq AND ("DB_SCADA_CW".OrderPlannedBatches > 0) AND
+      ("DB_SCADA_CW".OrderDoneBatches >= "DB_SCADA_CW".OrderPlannedBatches) THEN
+      #DoseMixReq := FALSE;
    END_IF;
 
    // بروتوكول TKS1 لتخصيص خامة الخزانات العلوية 1..6 (والخط متوقف فقط)
@@ -689,6 +737,7 @@ FUNCTION_BLOCK "FB_ReceivingSequence"
 VERSION : 0.3
 VAR_INPUT
    Selection : Word;
+   Hold : Bool;
 END_VAR
 VAR_OUTPUT
    Gate : Int;
@@ -830,6 +879,19 @@ BEGIN
          #RunMill1 := FALSE;
          #RunFeeder1 := FALSE;
          #Step := INT_TO_WORD(100);
+      ELSIF #Hold THEN
+         #Gate := 0;
+         #RunG1 := FALSE;
+         #RunSRW1 := FALSE;
+         #RunSRW2 := FALSE;
+         #RunSRW3 := FALSE;
+         #RunSRW4 := FALSE;
+         #RunSAQ1 := FALSE;
+         #RunSAQ2 := FALSE;
+         #RunSAQ3 := FALSE;
+         #RunMill1 := FALSE;
+         #RunFeeder1 := FALSE;
+         #Step := INT_TO_WORD(95);
       ELSIF #Held THEN
          #Step := INT_TO_WORD(90);
       ELSIF #RunSRW1 OR #RunSRW4 THEN
@@ -854,19 +916,20 @@ END_FUNCTION_BLOCK
 
 // ===========================================================================
 // FB_ProcessLineSequence — التسلسل الكامل لخط المعالجة اللاحقة بالتعشيقات
-// ترتيب البدء الآمن (من المصب إلى المنبع):
-//   10: التوجيه النهائي GT_16 + SRW_8 (نهائي 1) أو SRW_9 (نهائي 2)
-//   20: SAQ_5 ← SRW_7 ← MIX_2
-//   30: BLAWER ← (تسخين 5ث) ← MILL_2 ← F_MILL_2 ← VAIB_1
-//   40: SAQ_4 ← SRW_6
-//   50: MIX_1 (+ فتح GT_14 عند طلب WeigherDumpReq فقط)
-//   60: زمن الخلط الجاف بالخلاط 1 (Mix1DryTime)
-//   70: فتح بوابة تفريغ الخلاط 1 (GT_15) فقط مع عمل SRW_6 و SAQ_4
-//  900: عطل أوفرلود مقفل (لا إعادة تشغيل تلقائية حتى ProcessResetReq)
+// فرعان مستقلان بزرّي SCADA:
+//   التنسيب والخلط (DoseMixReq): الغربال VAIB_1 ← ساقية 4 ← بريمة 6 ← الخلاط 1 (GT_15 مغلقة وGT_14 مغلقة عند البدء)
+//     الباتشة 0→1: فتح GT_14 فقط والخلاط يعمل وGT_15 مغلقة حتى يفرغ الميزان (WeigherEmpty_g)
+//     الباتشة 2: زمن الخلط Mix1DryTime، وأثناءه تبدأ دورة التنسيب التالية في الميزان
+//     الباتشة 3/4: دورات فتح/غلق GT_15 (MixerDumpOpenTime/CloseTime × MixerDumpCycles) فقط مع
+//                  عمل VAIB_1 وSAQ_4 وSRW_6؛ ثم تُحتسب الباتشة مكتملة وتتوقف الدورة عند اكتمال أمر التشغيل
+//     أوفرلود VAIB_1/SAQ_4/SRW_6: توقف مؤقت لمسار التفريغ (GT_15 مغلقة، SAQ_4 وSRW_6 متوقفتان)
+//                  والخلاط يستمر في الخلط حتى عودة المعدات للطبيعي ثم يُستكمل من نفس الخطوة
+//   الطحن (GrindReq): التوجيه النهائي ← ساقية 5 وبريمة 7 وخلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2 بالتعشيقات
+//  900: عطل أوفرلود مقفل في معدات الطحن/الخلاط (لا إعادة تشغيل تلقائية حتى ProcessResetReq)
 // ===========================================================================
 FUNCTION_BLOCK "FB_ProcessLineSequence"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 VAR_OUTPUT
    RunGT14 : Bool;
    RunMIX1 : Bool;
@@ -885,34 +948,42 @@ VAR_OUTPUT
    RunSRW9 : Bool;
 END_VAR
 VAR
-   Active : Bool;
+   DoseActive : Bool;
+   GrindActive : Bool;
    Faulted : Bool;
    FaultCh : Int;
    LatchedSilo2 : Bool;
-   MixDone : Bool;
-   T_Stage20 : IEC_TIMER;
-   T_Stage30 : IEC_TIMER;
+   BatchStep : Int;
+   DumpCount : Int;
+   T_Dose40 : IEC_TIMER;
+   T_Dose50 : IEC_TIMER;
+   T_Grind20 : IEC_TIMER;
+   T_Grind30 : IEC_TIMER;
    T_Blower : IEC_TIMER;
    T_Mill2 : IEC_TIMER;
-   T_Stage40 : IEC_TIMER;
-   T_Stage50 : IEC_TIMER;
-   T_WeigherDump : IEC_TIMER;
-   T_Mix1Dry : IEC_TIMER;
-   T_MixerDump : IEC_TIMER;
+   T_Mix : IEC_TIMER;
+   T_DumpOpen : IEC_TIMER;
+   T_DumpClose : IEC_TIMER;
 END_VAR
 VAR_TEMP
    AutoOK : Bool;
-   Stage20Ready : Bool;
-   Stage30Ready : Bool;
-   BlowerReady : Bool;
-   Mill2Ready : Bool;
    Stage40Ready : Bool;
    Stage50Ready : Bool;
-   DumpDone : Bool;
-   MixDoneNow : Bool;
-   MixerDumpDone : Bool;
-   AnyTrip : Bool;
+   Grind20Ready : Bool;
+   Grind30Ready : Bool;
+   BlowerReady : Bool;
+   Mill2Ready : Bool;
+   FaultTrip : Bool;
    TripCode : Int;
+   DischargeTrip : Bool;
+   Paused : Bool;
+   DoseDoneNow : Bool;
+   DoseFaulted : Bool;
+   ScaleEmpty : Bool;
+   MixTimeDone : Bool;
+   OpenDone : Bool;
+   CloseDone : Bool;
+   PlannedNow : Int;
    StepVal : Int;
 END_VAR
 BEGIN
@@ -920,143 +991,199 @@ BEGIN
               ("DB_SCADA_CW".ReviewMode = W#16#2) AND
               "DB_ProcessLineConfig".AutoProcessEnable;
 
-   // فحص أوفرلود جميع معدات الخط اللاحق (أول قناة معطلة تُسجَّل)
-   #AnyTrip := FALSE;
+   // أعطال مقفلة: معدات الطحن والخلاط والتوجيه النهائي (أول قناة معطلة تُسجَّل)
+   #FaultTrip := FALSE;
    #TripCode := 0;
    IF "DB_OutputStatus".Trip[49] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 49; // BLAWER
    ELSIF "DB_OutputStatus".Trip[25] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 25; // MILL_2
    ELSIF "DB_OutputStatus".Trip[26] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 26; // F_MILL_2
-   ELSIF "DB_OutputStatus".Trip[24] THEN
-      #AnyTrip := TRUE;
-      #TripCode := 24; // VAIB_1
-   ELSIF "DB_OutputStatus".Trip[23] THEN
-      #AnyTrip := TRUE;
-      #TripCode := 23; // SAQ_4
-   ELSIF "DB_OutputStatus".Trip[22] THEN
-      #AnyTrip := TRUE;
-      #TripCode := 22; // SRW_6
    ELSIF "DB_OutputStatus".Trip[21] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 21; // MIX_1
    ELSIF "DB_OutputStatus".Trip[27] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 27; // MIX_2
    ELSIF "DB_OutputStatus".Trip[28] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 28; // SRW_7
    ELSIF "DB_OutputStatus".Trip[29] THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 29; // SAQ_5
    ELSIF "DB_OutputStatus".Trip[30] AND NOT #LatchedSilo2 THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 30; // SRW_8
    ELSIF "DB_OutputStatus".Trip[31] AND #LatchedSilo2 THEN
-      #AnyTrip := TRUE;
+      #FaultTrip := TRUE;
       #TripCode := 31; // SRW_9
    END_IF;
 
-   // إيقاف فوري أو إعادة ضبط العطل
+   // مسار تفريغ الخلاط: أوفرلود الغربال أو ساقية 4 أو بريمة 6 يوقف التفريغ مؤقتًا فقط
+   #DischargeTrip := "DB_OutputStatus".Trip[24] OR "DB_OutputStatus".Trip[23] OR "DB_OutputStatus".Trip[22];
+   #Paused := #DoseActive AND #DischargeTrip;
+
+   // إيقاف فوري أو إعادة ضبط العطل المقفل
    IF NOT #AutoOK OR "DB_ProcessLineConfig".ProcessStopReq THEN
-      #Active := FALSE;
-      #MixDone := FALSE;
+      #DoseActive := FALSE;
+      #GrindActive := FALSE;
+      #BatchStep := 0;
+      #DumpCount := 0;
    END_IF;
 
-   IF #Active AND #AnyTrip THEN
+   IF (#DoseActive OR #GrindActive) AND #FaultTrip THEN
       #Faulted := TRUE;
       #FaultCh := #TripCode;
-      #Active := FALSE;
-      #MixDone := FALSE;
-   ELSIF #Faulted AND "DB_ProcessLineConfig".ProcessResetReq AND NOT #AnyTrip THEN
+      #DoseActive := FALSE;
+      #GrindActive := FALSE;
+      #BatchStep := 0;
+      #DumpCount := 0;
+   ELSIF #Faulted AND "DB_ProcessLineConfig".ProcessResetReq AND NOT #FaultTrip AND NOT #DischargeTrip THEN
       #Faulted := FALSE;
       #FaultCh := 0;
    END_IF;
 
-   // بدء التشغيل الآلي فقط عند غياب الأعطال وتفعيل AutoProcessEnable
-   IF #AutoOK AND NOT #Active AND NOT #Faulted AND NOT #AnyTrip AND
-      "DB_ProcessLineConfig".ProcessStartReq AND NOT "DB_ProcessLineConfig".ProcessStopReq THEN
-      #Active := TRUE;
-      #LatchedSilo2 := "DB_ProcessLineConfig".FinalRouteSilo2;
-      #MixDone := FALSE;
+   // إيقاف أي فرع عند سحب طلبه من المشرف (زر الإيقاف أو فقدان الإذن)
+   IF NOT "DB_ProcessLineConfig".DoseMixReq THEN
+      #DoseActive := FALSE;
+      #BatchStep := 0;
+      #DumpCount := 0;
+   END_IF;
+   IF NOT "DB_ProcessLineConfig".GrindReq THEN
+      #GrindActive := FALSE;
    END_IF;
 
-   // المرحلة 10: التوجيه النهائي (تبادلي صارم بين صومعة 1 وصومعة 2)
-   #RunGT16 := #Active AND #LatchedSilo2;
-   #RunSRW8 := #Active AND NOT #LatchedSilo2;
-   #RunSRW9 := #Active AND #LatchedSilo2;
+   // بدء كل فرع مستقلًا عند طلبه وغياب الأعطال المقفلة
+   IF #AutoOK AND NOT #DoseActive AND NOT #Faulted AND NOT #FaultTrip AND
+      "DB_ProcessLineConfig".DoseMixReq AND NOT "DB_ProcessLineConfig".ProcessStopReq THEN
+      #DoseActive := TRUE;
+      #BatchStep := 0;
+      #DumpCount := 0;
+      "DB_SCADA_CW".OrderDoneBatches := 0;
+   END_IF;
+   IF #AutoOK AND NOT #GrindActive AND NOT #Faulted AND NOT #FaultTrip AND
+      "DB_ProcessLineConfig".GrindReq AND NOT "DB_ProcessLineConfig".ProcessStopReq THEN
+      #GrindActive := TRUE;
+      #LatchedSilo2 := "DB_ProcessLineConfig".FinalRouteSilo2;
+   END_IF;
 
-   // المرحلة 20: ساقية 5 ← بريمة 7 ← خلاط 2
-   #T_Stage20.TON(IN := #Active, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage20Ready);
-   #RunSAQ5 := #Stage20Ready;
-   #RunSRW7 := #Stage20Ready;
-   #RunMIX2 := #Stage20Ready;
+   // فرع التنسيب والخلط: الغربال أولًا ← ساقية 4 وبريمة 6 ← الخلاط 1
+   #RunVAIB1 := #DoseActive AND NOT "DB_OutputStatus".Trip[24];
+   #T_Dose40.TON(IN := #DoseActive, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage40Ready);
+   #RunSAQ4 := #Stage40Ready AND NOT #DischargeTrip;
+   #RunSRW6 := #Stage40Ready AND NOT #DischargeTrip;
+   #T_Dose50.TON(IN := #Stage40Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage50Ready);
+   #RunMIX1 := #DoseActive AND #Stage50Ready;
 
-   // المرحلة 30: البلاور أولاً ← مطحنة 2 ← فيدر 2 ← الغربال
-   #T_Stage30.TON(IN := #Stage20Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage30Ready);
-   #RunBLAWER := #Stage30Ready;
+   // فرع الطحن: التوجيه النهائي ← ساقية 5 وبريمة 7 وخلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2
+   #RunGT16 := #GrindActive AND #LatchedSilo2;
+   #RunSRW8 := #GrindActive AND NOT #LatchedSilo2;
+   #RunSRW9 := #GrindActive AND #LatchedSilo2;
+   #T_Grind20.TON(IN := #GrindActive, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind20Ready);
+   #RunSAQ5 := #Grind20Ready;
+   #RunSRW7 := #Grind20Ready;
+   #RunMIX2 := #Grind20Ready;
+   #T_Grind30.TON(IN := #Grind20Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind30Ready);
+   #RunBLAWER := #Grind30Ready;
    #T_Blower.TON(IN := #RunBLAWER, PT := "DB_ProcessLineConfig".BlowerWarmupDelay, Q => #BlowerReady);
    #RunMILL2 := #BlowerReady;
    #T_Mill2.TON(IN := #RunMILL2, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Mill2Ready);
    #RunFeeder2 := #Mill2Ready;
-   #RunVAIB1 := #Stage30Ready;
 
-   // المرحلة 40: نقل ما بعد خلاط 1 (ساقية 4 ثم بريمة 6)
-   #T_Stage40.TON(IN := #RunVAIB1, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage40Ready);
-   #RunSAQ4 := #Stage40Ready;
-   #RunSRW6 := #Stage40Ready;
+   // مؤقتات الباتشة: زمن الخلط يكتمل حتى أثناء التوقف المؤقت لمسار التفريغ
+   #DoseDoneNow := "DB_LineControlRuntime".Result.Done;
+   #DoseFaulted := "DB_LineControlRuntime".Result.StepNo >= 900;
+   #ScaleEmpty := "DB_LineControlRuntime".Stimulus.Gross_g <= "DB_ProcessLineConfig".WeigherEmpty_g;
+   #PlannedNow := "DB_SCADA_CW".OrderPlannedBatches;
+   #T_Mix.TON(IN := #DoseActive AND (#BatchStep = 2), PT := "DB_ProcessLineConfig".Mix1DryTime, Q => #MixTimeDone);
+   #T_DumpOpen.TON(IN := #DoseActive AND (#BatchStep = 3) AND #RunVAIB1 AND #RunSAQ4 AND #RunSRW6 AND NOT #DischargeTrip, PT := "DB_ProcessLineConfig".MixerDumpOpenTime, Q => #OpenDone);
+   #T_DumpClose.TON(IN := #DoseActive AND (#BatchStep = 4) AND NOT #DischargeTrip, PT := "DB_ProcessLineConfig".MixerDumpCloseTime, Q => #CloseDone);
+   #RunGT15 := #DoseActive AND (#BatchStep = 3) AND #RunVAIB1 AND #RunSAQ4 AND #RunSRW6 AND NOT #DischargeTrip AND NOT #OpenDone;
+   #RunGT14 := #DoseActive AND (#BatchStep = 1) AND #RunMIX1 AND NOT #RunGT15 AND NOT #ScaleEmpty;
 
-   // المرحلة 50: تشغيل خلاط 1 + فتح بوابة تفريغ الميزان GT_14 عند الطلب
-   #T_Stage50.TON(IN := #RunSRW6, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage50Ready);
-   #RunMIX1 := #Stage50Ready;
-   #T_WeigherDump.TON(IN := #RunMIX1 AND "DB_ProcessLineConfig".WeigherDumpReq,
-                      PT := "DB_ProcessLineConfig".WeigherDumpTime, Q => #DumpDone);
-   #RunGT14 := #RunMIX1 AND "DB_ProcessLineConfig".WeigherDumpReq AND NOT #DumpDone;
+   // تسلسل الباتشة الواحدة داخل فرع التنسيب والخلط
+   CASE #BatchStep OF
+      0: // انتظار اكتمال تنسيب الباتشة في الميزان
+         IF #DoseDoneNow AND #RunMIX1 THEN
+            #BatchStep := 1;
+         END_IF;
+      1: // تفريغ الميزان في الخلاط العامل حتى شبه الفراغ
+         IF #ScaleEmpty AND #RunMIX1 THEN
+            #BatchStep := 2;
+         END_IF;
+      2: // زمن الخلط داخل الخلاط
+         IF #MixTimeDone AND NOT #DischargeTrip THEN
+            #BatchStep := 3;
+            #DumpCount := 0;
+         END_IF;
+      3: // فتح GT_15 لمدة الدورة
+         IF #OpenDone THEN
+            #BatchStep := 4;
+         END_IF;
+      4: // غلق GT_15 لمدة الدورة ثم الدورة التالية أو إتمام الباتشة
+         IF #CloseDone THEN
+            #DumpCount := #DumpCount + 1;
+            IF #DumpCount >= "DB_ProcessLineConfig".MixerDumpCycles THEN
+               #DumpCount := 0;
+               "DB_SCADA_CW".OrderDoneBatches := "DB_SCADA_CW".OrderDoneBatches + 1;
+               #BatchStep := 0;
+               IF (#PlannedNow > 0) AND ("DB_SCADA_CW".OrderDoneBatches >= #PlannedNow) THEN
+                  #DoseActive := FALSE;
+               END_IF;
+            ELSE
+               #BatchStep := 3;
+            END_IF;
+         END_IF;
+      ELSE
+         #BatchStep := 0;
+   END_CASE;
 
-   // المرحلة 60: زمن الخلط الجاف بالخلاط 1
-   #T_Mix1Dry.TON(IN := #RunMIX1 AND NOT #RunGT14,
-                  PT := "DB_ProcessLineConfig".Mix1DryTime, Q => #MixDoneNow);
-   IF #MixDoneNow THEN
-      #MixDone := TRUE;
-   END_IF;
+   // دورة التنسيب: إعادة الضبط بعد تفريغ الميزان أو العطل، والبدء متاح أثناء الخلط والتفريغ
+   "DB_LineControlRuntime".Stimulus.ResetReq := #DoseActive AND (((#BatchStep >= 2) AND #DoseDoneNow) OR #DoseFaulted);
+   "DB_LineControlRuntime".Stimulus.StartReq := #DoseActive AND NOT #DoseDoneNow AND NOT #DoseFaulted AND
+      NOT "DB_LineControlRuntime".Stimulus.ResetReq AND ((#BatchStep = 0) OR (#BatchStep >= 2));
+   "DB_LineControlRuntime".Stimulus.StopReq := NOT #DoseActive;
 
-   // المرحلة 70: فتح بوابة تفريغ الخلاط 1 GT_15 فقط مع عمل المسار السفلي (SRW_6 + SAQ_4)
-   #T_MixerDump.TON(IN := #Active AND #MixDone AND #RunSRW6 AND #RunSAQ4,
-                    PT := "DB_ProcessLineConfig".MixerDumpTime, Q => #MixerDumpDone);
-   #RunGT15 := #Active AND #MixDone AND #RunSRW6 AND #RunSAQ4 AND NOT #MixerDumpDone;
-   IF #MixerDumpDone THEN
-      #MixDone := FALSE;
-   END_IF;
-
-   // نشر حالة الخط اللاحق الكاملة للتشخيص والمراقبة
+   // نشر حالة الخط الكاملة للتشخيص والمراقبة
    #StepVal := 0;
    IF #Faulted THEN
       #StepVal := 900;
    ELSIF #RunGT15 THEN
       #StepVal := 70;
-   ELSIF #RunMIX1 AND #MixDone THEN
+   ELSIF #DoseActive AND (#BatchStep = 4) THEN
+      #StepVal := 75;
+   ELSIF #Paused THEN
+      #StepVal := 65;
+   ELSIF #RunMIX1 AND (#BatchStep = 2) THEN
       #StepVal := 60;
+   ELSIF #RunGT14 THEN
+      #StepVal := 55;
    ELSIF #RunMIX1 THEN
       #StepVal := 50;
-   ELSIF #RunSRW6 THEN
+   ELSIF #RunSAQ4 THEN
       #StepVal := 40;
+   ELSIF #DoseActive THEN
+      #StepVal := 45;
    ELSIF #RunBLAWER THEN
       #StepVal := 30;
-   ELSIF #RunSAQ5 THEN
+   ELSIF #GrindActive AND #Grind20Ready THEN
       #StepVal := 20;
-   ELSIF #Active THEN
+   ELSIF #GrindActive THEN
       #StepVal := 10;
    END_IF;
 
    "DB_ProcessLineConfig".Status.Enabled := #AutoOK;
-   "DB_ProcessLineConfig".Status.Running := #Active;
+   "DB_ProcessLineConfig".Status.Running := #DoseActive OR #GrindActive;
    "DB_ProcessLineConfig".Status.Faulted := #Faulted;
    "DB_ProcessLineConfig".Status.ActiveStep := INT_TO_WORD(#StepVal);
    "DB_ProcessLineConfig".Status.FaultChannel := #FaultCh;
    "DB_ProcessLineConfig".Status.FinalRouteSilo2 := #LatchedSilo2;
-   "DB_ProcessLineConfig".Status.Mix1Done := #MixDone;
+   "DB_ProcessLineConfig".Status.Mix1Done := (#BatchStep = 3) OR (#BatchStep = 4);
+   "DB_ProcessLineConfig".Status.Paused := #Paused;
+   "DB_ProcessLineConfig".Status.DumpCycle := #DumpCount;
+   "DB_ProcessLineConfig".Status.BatchesDone := "DB_SCADA_CW".OrderDoneBatches;
 END_FUNCTION_BLOCK
