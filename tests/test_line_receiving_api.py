@@ -581,3 +581,37 @@ async def test_runtime_renews_without_f1_during_slow_event_journal_and_shutdown_
         assert f.controller.writes == last
     finally:
         await rt.stop()
+
+
+@pytest.mark.asyncio
+async def test_grind_start_destination_argument_reaches_plc(s7_line):
+    f = s7_line
+    f.plc.process_cfg.AutoProcessEnable = True
+    await f.request('ack')
+    await f.request('auto')
+    await f.request('start')
+
+    async def command(action, **kwargs):
+        frame = await api.line_io(f.operator)
+        req = api.LineCommand(action=action, epoch=frame['epoch'], sampledAt=frame['sampledAt'], **f.target, **kwargs)
+        return await api.line_command(req, f.operator)
+
+    # Destination selection belongs to grindStart only; anything else is rejected before any write.
+    writes_before = list(f.controller.writes)
+    with pytest.raises(api.HTTPException, match='وجهة الطحن') as wrong_action:
+        await command('ack', grind_to_extruder=True)
+    assert wrong_action.value.status_code == 422
+    assert f.controller.writes == writes_before
+
+    await command('grindStart', grind_to_extruder=True)  # إكسترودر: CHG1 action 11, argument 1.
+    assert f.controller.writes[-1][0] == chg.LINE_REQUEST and f.controller.writes[-1][1][-2:] == b'\x0b\x01'
+    assert f.plc.process_cfg.GrindToExtruder is True
+    assert 'SRW_9' not in f.plc.energized
+    await command('grindStop')
+    assert f.controller.writes[-1][1][-2:] == b'\x0c\x00'
+
+    await command('grindStart')  # Default destination: مكبس, argument 0.
+    assert f.controller.writes[-1][1][-2:] == b'\x0b\x00'
+    assert f.plc.process_cfg.GrindToExtruder is False
+    assert 'SRW_9' in f.plc.energized
+    f.plc.stop()

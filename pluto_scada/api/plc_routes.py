@@ -2020,6 +2020,7 @@ class LineCommand(LineTarget):
     tank: int | None = Field(default=None, strict=True, ge=1, le=6)
     source: Literal[1, 4] | None = None
     grind: bool | None = Field(default=None, strict=True)
+    grind_to_extruder: bool | None = Field(default=None, strict=True)
 
 
 def _line_operator_authorized(ctx: AuthContext) -> bool:
@@ -2160,7 +2161,9 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
     else:
         if any(value is not None for value in (req.tank, req.source, req.grind)):
             raise HTTPException(422, 'اختيار الخزان والمصدر لأمر الشحن فقط')
-        argument = 0
+        if req.grind_to_extruder is not None and req.action != 'grindStart':
+            raise HTTPException(422, 'اختيار وجهة الطحن لأمر بدء الطحن فقط')
+        argument = 1 if req.action == 'grindStart' and req.grind_to_extruder else 0  # 0=مكبس · 1=إكسترودر
 
     async with s7.command_slot(stop=req.action == 'stop'):
         if not line_target_matches(req):

@@ -133,16 +133,21 @@ def test_discharge_overload_pauses_dump_but_mixer_keeps_mixing():
     assert not plc.energized
 
 
-def test_grind_branch_sequence_and_overload_fault_latch():
+def test_grind_pellet_sequence_feeder_delay_and_motor_overload_fault_latch():
     plc = Scan()
     plc.arm(2)
     plc.process_cfg.AutoProcessEnable = True
-    assert plc.command(11) == 1  # grindStart
+    assert plc.command(11) == 1  # grindStart arg 0 = مكبس (pellet mill destination)
+    assert plc.process_cfg.GrindToExtruder is False
     plc.scan(100)
-    assert plc.energized == {'SRW_8'}
+    assert plc.energized == {'SRW_9'}
 
     plc.scan(3000)
-    assert {'SRW_8', 'SAQ_5', 'SRW_7', 'MIX_2'} == plc.energized
+    assert plc.energized == {'SRW_9', 'GT_16'}
+    plc.scan(3000)
+    assert plc.energized == {'SRW_9', 'GT_16', 'SRW_8'}
+    plc.scan(3000)
+    assert {'SRW_9', 'GT_16', 'SRW_8', 'SAQ_5', 'SRW_7', 'MIX_2'} == plc.energized
 
     plc.scan(3000)
     assert 'BLAWER' in plc.energized
@@ -151,6 +156,8 @@ def test_grind_branch_sequence_and_overload_fault_latch():
     assert 'MILL_2' in plc.energized
     assert 'F_MILL_2' not in plc.energized
     plc.scan(3000)
+    assert 'F_MILL_2' not in plc.energized  # Feeder waits MillFeederDelay (10 s), not the 3 s stage delay.
+    plc.scan(7000)
     assert 'F_MILL_2' in plc.energized
     assert 'MIX_1' not in plc.energized and 'VAIB_1' not in plc.energized
 
@@ -177,16 +184,61 @@ def test_grind_branch_sequence_and_overload_fault_latch():
     assert not plc.energized
 
 
-def test_grind_silo2_route_is_mutually_exclusive():
+def test_grind_extruder_destination_skips_screw9_and_rejects_bad_argument():
     plc = Scan()
     plc.arm(2)
     plc.process_cfg.AutoProcessEnable = True
-    plc.process_cfg.FinalRouteSilo2 = True
-    assert plc.command(11) == 1
+    assert plc.command(11, 2) == 2  # Unknown destination argument never starts grinding.
+    assert not plc.energized and plc.process_cfg.GrindToExtruder is False
+    assert plc.command(11, 1) == 1  # grindStart arg 1 = إكسترودر (extruder destination)
+    assert plc.process_cfg.GrindToExtruder is True
     plc.scan(100)
-    assert plc.energized == {'GT_16', 'SRW_9'}
-    assert 'SRW_8' not in plc.energized
+    assert plc.energized == set()  # G16 opens first; SRW_9 never runs toward the extruder.
+    plc.scan(3000)
+    assert plc.energized == {'GT_16'}
+    plc.scan(3000)
+    assert plc.energized == {'GT_16', 'SRW_8'}
+    plc.scan(3000)
+    assert {'GT_16', 'SRW_8', 'SAQ_5', 'SRW_7', 'MIX_2'} == plc.energized
+    for _ in range(8):
+        plc.scan(3000)
+        assert 'SRW_9' not in plc.energized
+    assert 'F_MILL_2' in plc.energized
     assert plc.command(12) == 1  # grindStop
+    plc.scan(100)
+    assert not plc.energized
+    plc.stop()
+
+
+def test_grind_feed_overload_pauses_chain_and_resumes_where_it_stopped():
+    plc = Scan()
+    plc.arm(2)
+    plc.process_cfg.AutoProcessEnable = True
+    assert plc.command(11) == 1
+    for _ in range(10):
+        plc.scan(3000)
+    assert 'F_MILL_2' in plc.energized
+
+    # SRW_9 overload (pellet selected): every feed stage and G16 stop; downstream keeps running.
+    plc.tags['%I4.2'] = True
+    plc.scan(100)
+    assert {'SRW_9', 'GT_16', 'SRW_8', 'SAQ_5', 'SRW_7'}.isdisjoint(plc.energized)
+    assert {'MIX_2', 'BLAWER', 'MILL_2', 'F_MILL_2'} <= plc.energized
+    assert plc.process_cfg.Status.Paused is True and plc.process_cfg.Status.Faulted is False
+    plc.tags['%I4.2'] = False
+    plc.scan(100)
+    assert {'SRW_9', 'GT_16', 'SRW_8', 'SAQ_5', 'SRW_7'} <= plc.energized
+
+    # SRW_8 overload: SAQ_5 and the rest of the feed chain stop too; mixer/mill keep running.
+    plc.tags['%I4.1'] = True
+    plc.scan(100)
+    assert 'SAQ_5' not in plc.energized and 'SRW_7' not in plc.energized
+    assert 'MIX_2' in plc.energized and 'MILL_2' in plc.energized
+    assert plc.process_cfg.Status.Paused is True
+    plc.tags['%I4.1'] = False
+    plc.scan(100)
+    assert 'SAQ_5' in plc.energized
+    assert plc.command(12) == 1
     plc.scan(100)
     assert not plc.energized
     plc.stop()

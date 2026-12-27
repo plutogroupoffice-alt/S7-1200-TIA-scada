@@ -147,8 +147,10 @@ NON_RETAIN
       DoseMixReq : Bool := FALSE;          // بدء/إيقاف التنسيب والخلط (زر SCADA عبر CHG1)
       GrindReq : Bool := FALSE;            // بدء/إيقاف الطحن (زر SCADA عبر CHG1)
       FinalRouteSilo2 : Bool := FALSE;     // FALSE: صومعة نهائي 1 (SRW_8) · TRUE: صومعة نهائي 2 (SRW_9)
+      GrindToExtruder : Bool := FALSE;     // وجهة فرع الطحن من زر SCADA: FALSE مكبس (SRW_9+G16+SRW_8) · TRUE إكسترودر (G16+SRW_8)
       StageStartDelay : Time := T#3s;      // زمن التتابع بين تشغيل المراحل (من المصب إلى المنبع)
       BlowerWarmupDelay : Time := T#5s;    // تأخير بدء مطحنة 2 بعد تشغيل البلاور
+      MillFeederDelay : Time := T#10s;     // تأخير بدء فيدر المطحنة 2 بعد تشغيل مطحنة 2
       Mix1DryTime : Time := T#180s;        // زمن الخلط الجاف بالخلاط 1
       MixerDumpOpenTime : Time := T#20s;   // مدة فتح بوابة تفريغ الخلاط 1 GT_15 في كل دورة
       MixerDumpCloseTime : Time := T#10s;  // مدة غلق GT_15 بين الدورات

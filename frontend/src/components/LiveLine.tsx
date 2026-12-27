@@ -34,6 +34,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const [stopping,setStopping]=useState(false);
   const stopBusy=useRef(false);
   const [chargeOpen,showCharge]=useState(false);
+  const [grindExtruder,setGrindExtruder]=useState(false);
   const [chargeError,setChargeError]=useState('');
   const [settingsTank,setSettingsTank]=useState<number>();
   const clicked=useRef(0);
@@ -156,6 +157,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     try{
       await apiPost('/api/plc/s7/line-command',{
         action,ip,port,rack,slot,...(!isStop && frame?{epoch:frame.epoch,sampledAt:frame.sampledAt}:{}),...route,
+        ...(action==='grindStart'?{grind_to_extruder:grindExtruder}:{}),
       });
       if(isStop){showDecision('PLC أكد أمر الإيقاف · راجع حالة المخارج');return}
       if(id!==epoch.current)return;
@@ -165,7 +167,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         ack:'تم إقرار الإنذار؛ الإقرار لا يعيد تشغيل المعدات',mute:'تم كتم السرينة؛ الأوفرلود يظل ظاهرًا',
         chargePause:'تم إيقاف الشحن مؤقتًا؛ اضغط «بدء شحن» للاستكمال من نفس المكان',chargeResume:'تم استكمال الشحن من نفس المكان',
         doseMixStart:'PLC قَبِل بدء التنسيب والخلط بأمر التشغيل المفعّل',doseMixStop:'تم إيقاف التنسيب والخلط',
-        grindStart:'PLC قَبِل بدء الطحن',grindStop:'تم إيقاف الطحن'}[action]);
+        grindStart:`PLC قَبِل بدء الطحن إلى ${grindExtruder?'الإكسترودر':'المكبس'}`,grindStop:'تم إيقاف الطحن'}[action]);
     }catch(e){
       if(isStop || id===epoch.current){
         const message=e instanceof Error?e.message:String(e);
@@ -253,6 +255,11 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}>ايقاف شحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}>بدء تنسيب وخلط</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}>ايقاف تنسيب وخلط</button>
+        <fieldset className="space-y-1" disabled={pending}>
+          <legend className="text-sm font-bold">وجهة الخام النهائي للطحن</legend>
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="grind-destination" value="pellet" checked={!grindExtruder} onChange={()=>setGrindExtruder(false)}/> مكبس</label>
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="grind-destination" value="extruder" checked={grindExtruder} onChange={()=>setGrindExtruder(true)}/> إكسترودر</label>
+        </fieldset>
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canGrind} onClick={()=>void command('grindStart')}>بدء طحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('grindStop')}>ايقاف طحن</button>
         {chg && monitor?.mode===2 && <p dir="rtl" className="text-xs text-amber-300">الشحن بمتابعة المشغّل بالنظر. استخدم «إيقاف فوري» قبل الامتلاء.</p>}

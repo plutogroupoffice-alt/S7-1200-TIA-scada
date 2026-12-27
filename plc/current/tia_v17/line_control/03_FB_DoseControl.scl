@@ -671,8 +671,9 @@ BEGIN
                   #Answer := 1;
                END_IF;
             11:
-               IF (#Argument = 0) AND "DB_OutputStatus".Armed AND
+               IF ((#Argument = 0) OR (#Argument = 1)) AND "DB_OutputStatus".Armed AND
                   ("DB_SCADA_CW".ReviewMode = W#16#2) THEN
+                  "DB_ProcessLineConfig".GrindToExtruder := #Argument = 1;
                   #GrindReq := TRUE;
                   #Answer := 1;
                END_IF;
@@ -921,7 +922,11 @@ END_FUNCTION_BLOCK
 //                  عمل VAIB_1 وSAQ_4 وSRW_6؛ ثم تُحتسب الباتشة مكتملة وتتوقف الدورة عند اكتمال أمر التشغيل
 //     أوفرلود VAIB_1/SAQ_4/SRW_6: توقف مؤقت لمسار التفريغ (GT_15 مغلقة، SAQ_4 وSRW_6 متوقفتان)
 //                  والخلاط يستمر في الخلط حتى عودة المعدات للطبيعي ثم يُستكمل من نفس الخطوة
-//   الطحن (GrindReq): التوجيه النهائي ← ساقية 5 وبريمة 7 وخلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2 بالتعشيقات
+//   الطحن (GrindReq): وجهة نهائية يختارها المشغّل عند بدء الطحن (GrindToExtruder):
+//     مكبس: بريمة 9 ← بوابة 16 ← بريمة 8 ← ساقية 5 وبريمة 7 ← خلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2
+//     إكسترودر: بوابة 16 ← بريمة 8 ← ساقية 5 وبريمة 7 ← خلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2 (بدون بريمة 9)
+//     أوفرلود أي مرحلة تغذية (بريمة 9/8 أو ساقية 5 أو بريمة 7): توقف مؤقت لكل مراحل التغذية والبوابة
+//     والخلاط والبلاور والمطحنة والفيدر يستمرون، ويُستكمل التسلسل من نفس الخطوة عند زوال العطل
 //  900: عطل أوفرلود مقفل في معدات الطحن/الخلاط (لا إعادة تشغيل تلقائية حتى ProcessResetReq)
 // ===========================================================================
 FUNCTION_BLOCK "FB_ProcessLineSequence"
@@ -950,10 +955,13 @@ VAR
    Faulted : Bool;
    FaultCh : Int;
    LatchedSilo2 : Bool;
+   LatchedExtruder : Bool;
    BatchStep : Int;
    DumpCount : Int;
    T_Dose40 : IEC_TIMER;
    T_Dose50 : IEC_TIMER;
+   T_Grind10 : IEC_TIMER;
+   T_Grind15 : IEC_TIMER;
    T_Grind20 : IEC_TIMER;
    T_Grind30 : IEC_TIMER;
    T_Blower : IEC_TIMER;
@@ -966,8 +974,11 @@ VAR_TEMP
    AutoOK : Bool;
    Stage40Ready : Bool;
    Stage50Ready : Bool;
+   Grind10Ready : Bool;
+   Grind15Ready : Bool;
    Grind20Ready : Bool;
    Grind30Ready : Bool;
+   GrindFeedTrip : Bool;
    BlowerReady : Bool;
    Mill2Ready : Bool;
    FaultTrip : Bool;
@@ -1006,23 +1017,16 @@ BEGIN
    ELSIF "DB_OutputStatus".Trip[27] THEN
       #FaultTrip := TRUE;
       #TripCode := 27; // MIX_2
-   ELSIF "DB_OutputStatus".Trip[28] THEN
-      #FaultTrip := TRUE;
-      #TripCode := 28; // SRW_7
-   ELSIF "DB_OutputStatus".Trip[29] THEN
-      #FaultTrip := TRUE;
-      #TripCode := 29; // SAQ_5
-   ELSIF "DB_OutputStatus".Trip[30] AND NOT #LatchedSilo2 THEN
-      #FaultTrip := TRUE;
-      #TripCode := 30; // SRW_8
-   ELSIF "DB_OutputStatus".Trip[31] AND #LatchedSilo2 THEN
-      #FaultTrip := TRUE;
-      #TripCode := 31; // SRW_9
    END_IF;
+
+   // أوفرلود مراحل تغذية الطحن يوقف التغذية مؤقتًا فقط (يُستكمل عند زوال السبب)؛
+   // بريمة 9 لا تخص فرع الطحن في وضع الإكسترودر فلا يوقف أوفرلودها هذا الفرع
+   #GrindFeedTrip := "DB_OutputStatus".Trip[28] OR "DB_OutputStatus".Trip[29] OR
+                     "DB_OutputStatus".Trip[30] OR (NOT #LatchedExtruder AND "DB_OutputStatus".Trip[31]);
 
    // مسار تفريغ الخلاط: أوفرلود الغربال أو ساقية 4 أو بريمة 6 يوقف التفريغ مؤقتًا فقط
    #DischargeTrip := "DB_OutputStatus".Trip[24] OR "DB_OutputStatus".Trip[23] OR "DB_OutputStatus".Trip[22];
-   #Paused := #DoseActive AND #DischargeTrip;
+   #Paused := (#DoseActive AND #DischargeTrip) OR (#GrindActive AND #GrindFeedTrip);
 
    // إيقاف فوري أو إعادة ضبط العطل المقفل
    IF NOT #AutoOK OR "DB_ProcessLineConfig".ProcessStopReq THEN
@@ -1066,6 +1070,7 @@ BEGIN
       "DB_ProcessLineConfig".GrindReq AND NOT "DB_ProcessLineConfig".ProcessStopReq THEN
       #GrindActive := TRUE;
       #LatchedSilo2 := "DB_ProcessLineConfig".FinalRouteSilo2;
+      #LatchedExtruder := "DB_ProcessLineConfig".GrindToExtruder;
    END_IF;
 
    // فرع التنسيب والخلط: الغربال أولًا ← ساقية 4 وبريمة 6 ← الخلاط 1
@@ -1076,19 +1081,23 @@ BEGIN
    #T_Dose50.TON(IN := #Stage40Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Stage50Ready);
    #RunMIX1 := #DoseActive AND #Stage50Ready;
 
-   // فرع الطحن: التوجيه النهائي ← ساقية 5 وبريمة 7 وخلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2
-   #RunGT16 := #GrindActive AND #LatchedSilo2;
-   #RunSRW8 := #GrindActive AND NOT #LatchedSilo2;
-   #RunSRW9 := #GrindActive AND #LatchedSilo2;
-   #T_Grind20.TON(IN := #GrindActive, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind20Ready);
-   #RunSAQ5 := #Grind20Ready;
-   #RunSRW7 := #Grind20Ready;
+   // فرع الطحن بالوجهة المختارة: مكبس (بريمة 9 ثم بوابة 16 ثم بريمة 8) أو إكسترودر (بوابة 16 ثم بريمة 8)
+   // ثم ساقية 5 وبريمة 7 وخلاط 2 ← البلاور ← مطحنة 2 ← فيدر 2 بعد تأخير المطحنة؛
+   // أوفرلود التغذية يوقف مراحل التغذية والبوابة فقط ويُستكمل التسلسل من نفس الخطوة
+   #T_Grind10.TON(IN := #GrindActive, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind10Ready);
+   #T_Grind15.TON(IN := #Grind10Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind15Ready);
+   #T_Grind20.TON(IN := #Grind15Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind20Ready);
+   #RunSRW9 := #GrindActive AND NOT #LatchedExtruder AND NOT #GrindFeedTrip;
+   #RunGT16 := #Grind10Ready AND NOT #GrindFeedTrip;
+   #RunSRW8 := #Grind15Ready AND NOT #GrindFeedTrip;
+   #RunSAQ5 := #Grind20Ready AND NOT #GrindFeedTrip;
+   #RunSRW7 := #Grind20Ready AND NOT #GrindFeedTrip;
    #RunMIX2 := #Grind20Ready;
    #T_Grind30.TON(IN := #Grind20Ready, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Grind30Ready);
    #RunBLAWER := #Grind30Ready;
    #T_Blower.TON(IN := #RunBLAWER, PT := "DB_ProcessLineConfig".BlowerWarmupDelay, Q => #BlowerReady);
    #RunMILL2 := #BlowerReady;
-   #T_Mill2.TON(IN := #RunMILL2, PT := "DB_ProcessLineConfig".StageStartDelay, Q => #Mill2Ready);
+   #T_Mill2.TON(IN := #RunMILL2, PT := "DB_ProcessLineConfig".MillFeederDelay, Q => #Mill2Ready);
    #RunFeeder2 := #Mill2Ready;
 
    // مؤقتات الباتشة: زمن الخلط يكتمل حتى أثناء التوقف المؤقت لمسار التفريغ

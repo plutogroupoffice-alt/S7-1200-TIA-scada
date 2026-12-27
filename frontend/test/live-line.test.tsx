@@ -460,8 +460,14 @@ test('F1 stage buttons pause and resume charge and start dose-mix and grinding',
     assert.equal(action(2),'doseMixStart');
     await f.click(f.button('ايقاف تنسيب وخلط'));
     assert.equal(action(3),'doseMixStop');
+    const pellet=f.w.document.querySelector<HTMLInputElement>('input[name=grind-destination][value=pellet]')!;
+    const extruder=f.w.document.querySelector<HTMLInputElement>('input[name=grind-destination][value=extruder]')!;
+    assert.ok(pellet.checked && !extruder.checked); // Default final destination: مكبس.
+    await f.click(extruder);
+    assert.ok(extruder.checked);
     await f.click(f.button('بدء طحن'));
     assert.equal(action(4),'grindStart');
+    assert.equal((f.writes[4] as Record<string,unknown>).grind_to_extruder,true);
     await f.click(f.button('ايقاف طحن'));
     assert.equal(action(5),'grindStop');
   }finally{await f.cleanup()}
