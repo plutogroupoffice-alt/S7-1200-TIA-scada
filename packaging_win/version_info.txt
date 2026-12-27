@@ -3,8 +3,8 @@
 # Windows PE version resource for PLUTO SCADA.exe (PyInstaller --version-file).
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 11, 46, 0),
-    prodvers=(2, 11, 46, 0),
+    filevers=(3, 0, 0, 0),
+    prodvers=(3, 0, 0, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -20,12 +20,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'Pluto Group'),
             StringStruct('FileDescription', 'Pluto Group SCADA Runtime Control Center'),
-            StringStruct('FileVersion', '2.11.46.0'),
+            StringStruct('FileVersion', '3.0.0.0'),
             StringStruct('InternalName', 'PLUTO SCADA'),
             StringStruct('LegalCopyright', 'Copyright (c) Pluto Group'),
             StringStruct('OriginalFilename', 'PLUTO SCADA.exe'),
             StringStruct('ProductName', 'Pluto Group SCADA System'),
-            StringStruct('ProductVersion', '2.11.46'),
+            StringStruct('ProductVersion', '3.0.0'),
           ]
         )
       ]
