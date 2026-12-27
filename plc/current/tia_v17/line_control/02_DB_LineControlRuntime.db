@@ -93,6 +93,15 @@ NON_RETAIN
       OrderPlannedBatches : Int;                // DBW112: باتشات أمر التشغيل المطلوبة
       OrderDoneBatches : Int;                   // DBW114: باتشات مكتملة (يكتبها PLC)
       OrderTarget_g : Array[1..10] of DInt;     // DBD116..155: هدف كل خزان تنسيب بالجرام
+      // امتداد DOS1 (DBB156..403) — صورة قراءة التنسيب الحية للعرض؛ إزاحات DBB0..155 دون تغيير
+      DoseProtocol : DWord;                     // DBD156: DOS1
+      DoseNetBatch_g : DInt;                    // DBD160: صافي وزن الباتشة الحالية بالجرام
+      DoseActual_g : Array[1..10] of DInt;      // DBD164..203: الفعلي المتراكم لكل خزان تنسيب
+      DoseError_g : Array[1..10] of DInt;       // DBD204..243: خطأ آخر جرعة لكل خزان تنسيب
+      DoseFlight_g : Array[1..10] of DInt;      // DBD244..283: الوزن الطاير المطبّق لكل خزان تنسيب
+      DoseLearnedFlight_g : Array[1..10] of DInt;// DBD284..323: الوزن الطاير المتعلّم لكل خزان تنسيب
+      DoseMedium_g : Array[1..10] of DInt;      // DBD324..363: باقي الوزن لتبديل السرعة للمتوسطة
+      DoseSlow_g : Array[1..10] of DInt;        // DBD364..403: باقي الوزن لتبديل السرعة للبطيئة
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK

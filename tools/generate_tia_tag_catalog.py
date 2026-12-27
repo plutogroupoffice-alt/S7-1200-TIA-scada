@@ -31,6 +31,10 @@ CW_OFFSETS = {
     'DefaultFlightView_g': f'DBD{tks.FLIGHT_VIEW}',
     'OrderProtocol': f'DBD{chg.ORDER_START}', 'OrderPlannedBatches': f'DBW{chg.ORDER_PLANNED}',
     'OrderDoneBatches': f'DBW{chg.ORDER_DONE}', 'OrderTarget_g': f'DBD{chg.ORDER_TARGETS}',
+    'DoseProtocol': f'DBD{chg.DOSE_START}', 'DoseNetBatch_g': f'DBD{chg.DOSE_NET}',
+    'DoseActual_g': f'DBD{chg.DOSE_ACTUAL}', 'DoseError_g': f'DBD{chg.DOSE_ERROR}',
+    'DoseFlight_g': f'DBD{chg.DOSE_FLIGHT}', 'DoseLearnedFlight_g': f'DBD{chg.DOSE_LEARNED}',
+    'DoseMedium_g': f'DBD{chg.DOSE_MEDIUM}', 'DoseSlow_g': f'DBD{chg.DOSE_SLOW}',
 }
 
 EQUIPMENT = {
@@ -123,6 +127,14 @@ def db_symbol_rows():
                     'DefaultFlightView_g': 'صورة الوزن الطاير الافتراضي بالجرام، وليست قراءة محسوبة.',
                     'TankMaterial': 'نوع الخامة المخصص لكل خزان علوي، لا يقيس المحتوى.',
                     'DefaultFlight_g': 'مرجع الوزن الطاير اليدوي بالجرام لكل خزان علوي، منفصل عن نتائج التعلم.',
+                    'DoseProtocol': 'معرّف امتداد قراءة التنسيب الحية الاختياري DOS1.',
+                    'DoseNetBatch_g': 'صافي وزن الباتشة الحالية المتنسّبة حركةً بالجرام من FB التنسيب.',
+                    'DoseActual_g': 'الوزن الفعلي المتراكم لكل خزان تنسيب بالجرام، صورة عرض حية.',
+                    'DoseError_g': 'خطأ آخر جرعة لكل خزان تنسيب بالجرام (فعلي ناقص مطلوب).',
+                    'DoseFlight_g': 'الوزن الطاير المطبّق لكل خزان تنسيب بالجرام عند قطع الجرعة.',
+                    'DoseLearnedFlight_g': 'الوزن الطاير المتعلّم من PLC لكل خزان تنسيب بالجرام.',
+                    'DoseMedium_g': 'باقي الوزن بالجرام الذي عنده يتحول الإنفرتر للسرعة المتوسطة لكل خزان.',
+                    'DoseSlow_g': 'باقي الوزن بالجرام الذي عنده يتحول الإنفرتر للسرعة البطيئة لكل خزان.',
                     'Silenced': 'حالة كتم إنذار الأوفرلود للمعدة.',
                     'AlarmMuted': 'حالة كتم إنذار التغذية.',
                     'MuteRequest': 'طلب كتم لحظي من واجهة التحكم.',
@@ -140,6 +152,9 @@ def db_symbol_rows():
                     if symbol.startswith('Order'):
                         used_by = 'FB_ProcessLineSequence وFC_LineControlCycle'
                         effect = 'نقل أمر التشغيل ORD1: عدد الباتشات وأهداف الخزانات العشرة بالجرام.'
+                    if symbol.startswith('Dose'):
+                        used_by = 'FB_DoseControl وFC_DoseRuntimeBridge وFC_LineControlCycle'
+                        effect = 'صورة عرض حية DOS1: فعلي وطاير وخطأ وعتبات سرعات الإنفرتر لكل خزان تنسيب.'
                     if symbol in ('OrderPlannedBatches', 'OrderTarget_g'):
                         owner = 'SCADA يكتب أمر التشغيل ORD1 عند بدء التنسيب والخلط؛ PLC يعدّ الباتشات المكتملة'
                 else:

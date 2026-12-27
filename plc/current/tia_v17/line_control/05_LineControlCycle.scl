@@ -359,6 +359,16 @@ BEGIN
    "DB_SCADA_CW".TankSettingsDecision := "DB_LineSupervisor".SettingsAck;
    "DB_SCADA_CW".TankSettingsProtocol := DW#16#544B5331; // TKS1
    "DB_SCADA_CW".OrderProtocol := DW#16#4F524431; // ORD1
+   "DB_SCADA_CW".DoseProtocol := DW#16#444F5331; // DOS1
+   "DB_SCADA_CW".DoseNetBatch_g := "DB_LineControlRuntime".Result.NetBatch_g;
+   FOR #TankIndex := 1 TO 10 DO
+      "DB_SCADA_CW".DoseActual_g[#TankIndex] := "DB_LineControlRuntime".Result.Actual_g[#TankIndex];
+      "DB_SCADA_CW".DoseError_g[#TankIndex] := "DB_LineControlRuntime".Result.Error_g[#TankIndex];
+      "DB_SCADA_CW".DoseFlight_g[#TankIndex] := "DB_LineControlRuntime".Result.AppliedFlight_g[#TankIndex];
+      "DB_SCADA_CW".DoseLearnedFlight_g[#TankIndex] := "DB_LineControlRuntime".Result.LearnedFlight_g[#TankIndex];
+      "DB_SCADA_CW".DoseMedium_g[#TankIndex] := "DB_LineControlRuntime".Stimulus.MediumRemain_g[#TankIndex];
+      "DB_SCADA_CW".DoseSlow_g[#TankIndex] := "DB_LineControlRuntime".Stimulus.SlowRemain_g[#TankIndex];
+   END_FOR;
    "DB_SCADA_CW".Signature := W#16#4357;
    "DB_SCADA_CW".MonitorProtocol := DW#16#43484731; // CHG1
 END_FUNCTION

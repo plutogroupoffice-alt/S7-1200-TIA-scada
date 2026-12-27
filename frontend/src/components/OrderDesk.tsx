@@ -3,6 +3,7 @@ import {FlightPanel} from './FlightPanel';
 import {useEffect,useState} from 'react';
 import {apiGet,activateOrder} from '../api';
 import {SiloSettings} from './SiloSettings';
+import type {DoseReadback} from './LineStream';
 
 export type LineOrder={
   number?:string;customer?:string;recipe?:string;total?:number;batch?:number;
@@ -29,6 +30,46 @@ export function BatchSheet({data}:{data?:LineOrder}){
       <p>الإضافات اليدوية: {data.manual?.map(m=>`${m.name} (${m.kg} كجم)`).join(' · ')||'لا يوجد'}</p>
       <p>الزيت: {data.oilLiters ? `${data.oilLiters} لتر · تأخير ${data.oilDelay} ث · ضخ ${data.oilDuration} ث`:'غير مفعّل'}</p>
     </>}
+  </section>;
+}
+
+const SPEED_NAMES:Record<number,string>={1:'بطيئة (١)',2:'متوسطة (٢)',3:'سريعة (٣)'};
+const kgText=(g?:number|null)=>typeof g==='number'&&Number.isFinite(g)?(g/1000).toFixed(2):'—';
+
+// أمر التشغيل على الشاشة الحية: مطلوب كل خزان من التركيبة + خامته، والفعلي والطاير والخطأ
+// من PLC (DOS1)، وعتبات السرعات الثلاث للإنفرتر والسرعة الحالية للخزان المختار.
+export function DosePlanPanel({order,dose,tk,speed}:{order?:LineOrder;dose?:DoseReadback|null;tk?:number;speed?:number}){
+  if(!order?.number&&!dose)return null;
+  return <section aria-label="خطة التنسيب من أمر التشغيل" className="mt-2 rounded-xl border border-slate-700 bg-[#0a1a2b] p-3 text-slate-100">
+    <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <h3 className="font-bold text-cyan-200">تنسيب أمر التشغيل على الخزانات العشرة</h3>
+      {order?.number&&<span className="text-sm">{order.number} · {order.recipe} · الباتشة {order.batch} كجم</span>}
+      {dose&&<span className="text-sm text-emerald-300">صافي الباتشة الحالية من PLC: {kgText(dose.net_g)} كجم</span>}
+    </div>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[780px] text-center text-sm">
+        <thead><tr className="text-slate-300">{['الخزان','الخامة','المطلوب (كجم)','الفعلي (كجم)','الطاير المطبّق (كجم)','الطاير المتعلّم (كجم)','الخطأ (كجم)','متوسطة عند باقي (كجم)','بطيئة عند باقي (كجم)','السرعة الآن'].map(h=><th key={h} className="border-b border-slate-700 px-2 py-1 font-semibold">{h}</th>)}</tr></thead>
+        <tbody>
+          {Array.from({length:10},(_,k)=>k).map(k=>{
+            const target=order?.targets?.[k];const name=order?.names?.[k];const active=tk===k+1;
+            return <tr key={k} className={active?'bg-sky-900/60 font-bold':'border-t border-slate-800'}>
+              <td className="px-2 py-1 whitespace-nowrap">TK {k+1}{k<6?' علوي':' سفلي'}</td>
+              <td className="px-2 py-1">{name||'غير مخصّصة'}{name&&target==null?' · ليست في التركيبة':''}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{target==null?'—':target.toFixed(2)}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.actual_g[k]):'—'}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.flight_g[k]):'—'}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.learned_g[k]):'—'}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.error_g[k]):'—'}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.medium_g[k]):'—'}</td>
+              <td className="px-2 py-1 font-mono" dir="ltr">{dose?kgText(dose.slow_g[k]):'—'}</td>
+              <td className="px-2 py-1 whitespace-nowrap">{active?`السرعة ${SPEED_NAMES[speed??0]??'—'}`:'—'}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+    {!dose&&<p className="mt-2 text-xs text-amber-200">قراءة التنسيب الحية من PLC (DOS1) غير متاحة؛ المطلوب والخامات من أمر التشغيل في السيستم.</p>}
+    {dose&&<p className="mt-2 text-xs text-slate-300">السرعات الثلاث للإنفرتر: يبدأ بالسرعة المناسبة لوزن الخزان، ثم يتحول للمتوسطة فالبطيئة عندما يتبقّى الوزن المبيّن لكل خزان. «الطاير المطبّق» هو تعويض المادة المتطايرة المستخدم عند قطع الجرعة، و«المتعلّم» آخر قيمة محسوبة وداخلها PLC لكل خزان.</p>}
   </section>;
 }
 

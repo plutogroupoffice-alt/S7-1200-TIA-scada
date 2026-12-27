@@ -31,6 +31,31 @@ ORDER_TARGETS = ORDER_DONE + 2
 ORDER_TANKS = 10
 ORDER_WIRE = struct.Struct('>4s hh10i')
 
+# DOS1: live dosing readback appended after ORD1 (DBB156..403); DBB0..155 unchanged.
+DOSE_MAGIC = b'DOS1'
+DOSE_START = ORDER_TARGETS + 40          # 156
+DOSE_NET = DOSE_START + 4                # 160
+DOSE_ACTUAL = DOSE_NET + 4               # 164
+DOSE_ERROR = DOSE_ACTUAL + 40            # 204
+DOSE_FLIGHT = DOSE_ERROR + 40            # 244
+DOSE_LEARNED = DOSE_FLIGHT + 40          # 284
+DOSE_MEDIUM = DOSE_LEARNED + 40          # 324
+DOSE_SLOW = DOSE_MEDIUM + 40             # 364
+DOSE_SIZE = DOSE_SLOW + 40 - DOSE_START  # 248
+DOSE_WIRE = struct.Struct('>4s i 10i 10i 10i 10i 10i 10i')
+
+
+def decode_dose_readback(data):
+    """DOS1 mirror of FB_DoseControl Result/Stimulus for the live F1 display."""
+    if len(data) != DOSE_WIRE.size:
+        raise ValueError('بيانات قراءة التنسيب الحية غير صالحة')
+    values = DOSE_WIRE.unpack(data)
+    if values[0] != DOSE_MAGIC:
+        raise ValueError('بيانات قراءة التنسيب الحية غير صالحة')
+    arrays = [list(values[2 + i * 10:2 + (i + 1) * 10]) for i in range(6)]
+    return dict(net_g=values[1], actual_g=arrays[0], error_g=arrays[1], flight_g=arrays[2],
+                learned_g=arrays[3], medium_g=arrays[4], slow_g=arrays[5])
+
 
 def selection(tank, source, grind):
     if not 1 <= tank <= 6 or source not in (1, 4) or (source == 4 and grind):

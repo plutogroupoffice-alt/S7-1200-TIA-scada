@@ -184,13 +184,51 @@ test('S7 order assigns planned kilograms only to blue target meters',()=>{
   assert.equal(doc.querySelectorAll('[data-meter] circle').length,2);
 });
 
-import {BatchSheet} from '../src/components/OrderDesk';
+test('S7 synoptic dose meters show live actual and applied flight per tank',()=>{
+  const dose={net_g:45000,actual_g:[12500,0,0,0,0,0,0,0,0,0],error_g:[0,0,0,0,0,0,0,0,0,0],
+    flight_g:[1250,0,0,0,0,0,0,0,0,0],learned_g:[1100,0,0,0,0,0,0,0,0,0],
+    medium_g:[30000,0,0,0,0,0,0,0,0,0],slow_g:[5000,0,0,0,0,0,0,0,0,0]};
+  const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic targets={[150]} dose={dose}/>)).window.document;
+  const meters=doc.querySelectorAll('[data-meter]');
+  assert.match(meters[0].textContent!,/150\.00/);  // المطلوب
+  assert.match(meters[1].textContent!,/12\.50/);   // الفعلي من DOS1
+  assert.match(meters[2].textContent!,/1\.25/);    // الطاير المطبّق من DOS1
+});
+
+import {BatchSheet,DosePlanPanel} from '../src/components/OrderDesk';
 test('batch review keeps unused silos blank and additives separate',()=>{
   const html=renderToStaticMarkup(<BatchSheet data={{number:'WO9',targets:[null,150],names:[null,'صويا'],remaining:3,manual:[{name:'ملح',kg:5}]}}/>);
   assert.match(html,/150.00 kg/);
   assert.match(html,/المتبقي 3/);
   assert.match(html,/ملح /);
   assert.doesNotMatch(html,/تفريغ الشحنة/);
+});
+
+test('dose plan panel lists recipe targets, live dosing values and inverter speeds per tank',()=>{
+  const dose={net_g:45000,actual_g:[45000,0,0,0,0,0,0,0,0,0],error_g:[-50,0,0,0,0,0,0,0,0,0],
+    flight_g:[1250,0,0,0,0,0,0,0,0,0],learned_g:[1100,0,0,0,0,0,0,0,0,0],
+    medium_g:[30000,0,0,0,0,0,0,0,0,0],slow_g:[5000,0,0,0,0,0,0,0,0,0]};
+  const doc=new JSDOM(renderToStaticMarkup(<DosePlanPanel
+    order={{number:'WO-7',recipe:'علف تسمين',batch:500,targets:[150,null],names:['كسب فول صويا 46%','ذرة صفراء']}}
+    dose={dose} tk={1} speed={2}/>)).window.document;
+  const text=doc.body.textContent!;
+  assert.match(text,/تنسيب أمر التشغيل على الخزانات العشرة/);
+  assert.match(text,/WO-7/);
+  assert.match(text,/كسب فول صويا 46%/);
+  assert.match(text,/ذرة صفراء · ليست في التركيبة/);
+  assert.match(text,/150\.00/);       // مطلوب الخزان الأول من التركيبة
+  assert.match(text,/45\.00/);        // فعلي DOS1
+  assert.match(text,/1\.25/);         // طاير مطبّق
+  assert.match(text,/1\.10/);         // طاير متعلّم
+  assert.match(text,/30\.00/);        // عتبة المتوسطة
+  assert.match(text,/5\.00/);         // عتبة البطيئة
+  assert.match(text,/السرعة متوسطة \(٢\)/);  // سرعة الخزان النشط الحالي
+  assert.match(text,/صافي الباتشة الحالية من PLC: 45\.00 كجم/);
+  // من غير DOS1: المطلوب والخامات من السيستم يظهروا مع تنبيه القراءة الحية
+  const stale=new JSDOM(renderToStaticMarkup(<DosePlanPanel
+    order={{number:'WO-7',targets:[150],names:['كسب فول صويا 46%']}}/>)).window.document;
+  assert.match(stale.body.textContent!,/قراءة التنسيب الحية من PLC \(DOS1\) غير متاحة/);
+  assert.match(stale.body.textContent!,/150\.00/);
 });
 
 test('F1 distinguishes overload, Q and missing quality without motor feedback',()=>{

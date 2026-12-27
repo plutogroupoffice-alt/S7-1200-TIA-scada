@@ -7,7 +7,9 @@ export type LineTarget={ip:string;port:number;rack?:number|null;slot?:number|nul
 export type LineEndpoint=LineTarget&{siemens:boolean};
 export type LineQuality='LIVE'|'STALE'|'PARTIAL'|'DISCONNECTED';
 export type ChargeRoute={tank:number; source:1|4; grind:boolean};
-export type Snapshot=LineTarget&{epoch:number;sampledAt:number;ageMs?:number;quality?:'LIVE'|'PARTIAL';monitor?:{marker?:boolean;dualHorn?:boolean;lamps?:boolean;bench?:boolean;watchdog?:boolean;lineControl?:boolean;armed?:boolean;charge?:ChargeRoute|null;step?:number;hornMuted?:boolean;mode:number;alarm:number;tk:number;speed:number}|null;weightKg?:number|null;image:ImageBits};
+// DOS1 live dosing readback from PLC (grams per dosing tank 1..10).
+export interface DoseReadback{net_g:number;actual_g:number[];error_g:number[];flight_g:number[];learned_g:number[];medium_g:number[];slow_g:number[]}
+export type Snapshot=LineTarget&{epoch:number;sampledAt:number;ageMs?:number;quality?:'LIVE'|'PARTIAL';monitor?:{marker?:boolean;dualHorn?:boolean;lamps?:boolean;bench?:boolean;watchdog?:boolean;lineControl?:boolean;armed?:boolean;charge?:ChargeRoute|null;step?:number;hornMuted?:boolean;mode:number;alarm:number;tk:number;speed:number;dose?:DoseReadback|null}|null;weightKg?:number|null;image:ImageBits};
 type Update={frame?:Snapshot;expires?:number;targetChanged?:boolean};
 export const lineKey=({ip,port,rack,slot}:LineTarget)=>`${ip}:${port}/${rack??0}/${slot??1}`;
 

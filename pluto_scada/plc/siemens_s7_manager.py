@@ -396,6 +396,12 @@ class Session:
             kg = self._weight(data[:8])
             if time.monotonic() < deadline:
                 monitor = self._complete_monitor(data, allow_ext_fallback=atomic_ok)
+            if monitor is not None and time.monotonic() < deadline:
+                try:
+                    monitor = {**monitor, 'dose': chg.decode_dose_readback(
+                        self.client.db_read(SCADA_DB, chg.DOSE_START, chg.DOSE_SIZE))}
+                except Exception:
+                    pass  # Older PLC without DOS1: order targets/names still display from SCADA.
         except Exception:
             pass  # Keep valid physical I/O and weight separate from unavailable CHG1 status.
         return image, kg, monitor

@@ -1,4 +1,4 @@
-import {OrderDesk,type LineOrder} from './OrderDesk';
+import {OrderDesk,DosePlanPanel,type LineOrder} from './OrderDesk';
 import {doseBin,trips} from './LineReview';
 import {LineKeypad} from './LineKeypad';
 import {createPortal} from 'react-dom';
@@ -264,6 +264,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       quality={quality}
       targets={active?order?.targets:undefined}
       names={active?order?.names:undefined}
+      dose={active?monitor?.dose:null}
       image={image}
       charge={monitor?.charge}
       chargeStep={monitor?.step}
@@ -277,6 +278,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       canToggleTags={canToggleTags}
     />
     </LineKeypad>
+    {active && <DosePlanPanel order={order} dose={monitor?.dose} tk={monitor?.tk} speed={monitor?.speed}/>}
   </div>;
   return full?createPortal(view,document.body):view;
 }

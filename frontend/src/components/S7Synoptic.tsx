@@ -3,7 +3,7 @@ import {AlertTriangle, CheckCircle2, Info, Radio, Tag} from 'lucide-react';
 import {LineDefs,MachineArt,DoseBin,WeightMeter,meters} from './LineEquipment';
 import {a11yProps,SiloArt} from './SynopticPIDCanvas';
 import {addresses,chargeGate,chargeSourceName} from './LineReview';
-import type {ChargeRoute,LineQuality} from './LineStream';
+import type {ChargeRoute,DoseReadback,LineQuality} from './LineStream';
 
 export type ImageBits = Record<string,boolean>;
 
@@ -57,6 +57,7 @@ export function S7Synoptic({
   toggle,
   targets,
   names,
+  dose,
   charge,
   chargeStep,
   onTankSettings,
@@ -69,6 +70,7 @@ export function S7Synoptic({
   quality?:LineQuality;
   targets?:(number|null)[];
   names?:(string|null)[];
+  dose?:DoseReadback|null;
   weightKg?:number|null;
   image?:ImageBits;
   toggle?:(output:string,on:boolean)=>void;
@@ -230,8 +232,8 @@ export function S7Synoptic({
               onContextMenu={e=>openTankMenu(k+1,e)} onClick={e=>openTankMenu(k+1,e)}
               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '||e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))openTankMenu(k+1,e)}}>
               <title>كليك يمين · إعدادات الخزان</title>
-              <DoseBin target={targets?.[k]} material={names?.[k]} n={k+1} x={x}/>
-            </g> : <DoseBin target={targets?.[k]} material={names?.[k]} n={k+1} x={x}/>}
+              <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={names?.[k]} n={k+1} x={x}/>
+            </g> : <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={names?.[k]} n={k+1} x={x}/>}
             {pipe(`M${x} 378V444`)}
             {machine(`tk_${k+1}`,x,395,`TK ${k+1}`,'screw',62)}
           </g>;

@@ -120,12 +120,17 @@ class Scan:
         self.cycle_name = cycle_name
         self.now = self.polls = self.decodes = self.seq = 0
         self.cw = Fields(TankMaterialView=[0]*7, DefaultFlightView_g=[0]*7,
-                         OrderProtocol=0, OrderPlannedBatches=0, OrderDoneBatches=0, OrderTarget_g=[0]*11)
+                         OrderProtocol=0, OrderPlannedBatches=0, OrderDoneBatches=0, OrderTarget_g=[0]*11,
+                         DoseProtocol=0, DoseNetBatch_g=0, DoseActual_g=[0]*11, DoseError_g=[0]*11,
+                         DoseFlight_g=[0]*11, DoseLearnedFlight_g=[0]*11, DoseMedium_g=[0]*11, DoseSlow_g=[0]*11)
         self.status = Fields(ManualRun=[False]*54, Trip=[False]*54, Silenced=[False]*54)
         self.material = Fields(TankMaterial=[0]*7, DefaultFlight_g=[0]*7)
         self.dose_runtime = Fields(
-            Stimulus=Fields(Trip=[False]*11, Gross_g=0, StartReq=False, StopReq=False, ResetReq=False),
-            Result=Fields(SelectK=[False]*11, RunReq=False, Done=False, StepNo=0, FaultCode=0),
+            Stimulus=Fields(Trip=[False]*11, Gross_g=0, StartReq=False, StopReq=False, ResetReq=False,
+                            MediumRemain_g=[0]*11, SlowRemain_g=[0]*11),
+            Result=Fields(SelectK=[False]*11, RunReq=False, Done=False, StepNo=0, FaultCode=0,
+                          Actual_g=[0]*11, Error_g=[0]*11, AppliedFlight_g=[0]*11,
+                          LearnedFlight_g=[0]*11, NetBatch_g=0),
         )
         self.process_cfg = Fields(
             AutoProcessEnable=False,

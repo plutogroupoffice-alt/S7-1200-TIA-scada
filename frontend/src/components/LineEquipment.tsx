@@ -1,6 +1,6 @@
 import {PneumaticGate,FinnedMotor,SegDigit,MachineDefs,ScrewConveyor,BucketElevator,RibbonMixer,SiloArt} from './SynopticPIDCanvas';
 
-export const meters = [['المطلوب','#38bdf8'],['الفعلي','#34d399'],['الخطأ','#fb7185']] as const;
+export const meters = [['المطلوب','#38bdf8'],['الفعلي','#34d399'],['الطاير','#fb7185']] as const;
 const metal='url(#lineSteel)', edge='#94adc2';
 const repeat=(n:number)=>Array.from({length:n},(_,i)=>i);
 
@@ -99,7 +99,7 @@ export function WeightMeter({title,color,x,y,scale=1,value,cached=false}:{title:
   </g>;
 }
 
-export function DoseBin({x,n,target,material}:{target?:number|null;material?:string|null;x:number;n:number}){
+export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null;actual?:number|null;flight?:number|null;material?:string|null;x:number;n:number}){
   const floor=n>6;
   const accent=floor?'url(#binHeaderFloor)':'url(#binHeaderUpper)';
   const ring=floor?'#f59e0b':'#38bdf8';
@@ -120,7 +120,7 @@ export function DoseBin({x,n,target,material}:{target?:number|null;material?:str
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
     <path d="M-32 138V175H-26M32 138V175H26" stroke="#648199" strokeWidth="2.8" fill="none" strokeLinecap="round"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.map(([title,color],i)=><WeightMeter value={i===0?target:null} key={title} x={0} y={60+i*29} title={`${title} · ${n}`} color={color}/>)}
+    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={60+i*29} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }

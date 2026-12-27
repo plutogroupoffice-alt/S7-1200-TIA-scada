@@ -305,7 +305,15 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['OrderPlannedBatches'] == chg.ORDER_PLANNED
     assert positions['OrderDoneBatches'] == chg.ORDER_DONE
     assert positions['OrderTarget_g'] == chg.ORDER_TARGETS
-    assert offset//8 == chg.ORDER_START + chg.ORDER_WIRE.size
+    assert positions['DoseProtocol'] == chg.DOSE_START
+    assert positions['DoseNetBatch_g'] == chg.DOSE_NET
+    assert positions['DoseActual_g'] == chg.DOSE_ACTUAL
+    assert positions['DoseError_g'] == chg.DOSE_ERROR
+    assert positions['DoseFlight_g'] == chg.DOSE_FLIGHT
+    assert positions['DoseLearnedFlight_g'] == chg.DOSE_LEARNED
+    assert positions['DoseMedium_g'] == chg.DOSE_MEDIUM
+    assert positions['DoseSlow_g'] == chg.DOSE_SLOW
+    assert offset//8 == chg.DOSE_START + chg.DOSE_WIRE.size
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95
