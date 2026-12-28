@@ -74,10 +74,10 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
         <KeypadGroup title="التحكم الرئيسي">
         <div className="grid grid-cols-2 gap-2">
           <button
-            disabled={!start || !startAllowed || sysRun}
+            disabled={!start || !startAllowed}
             onClick={start}
             className="hmi-btn hmi-btn-lg hmi-btn-start"
-            title={sysRun ? "التشغيل ممكّن بالفعل في النمط المختار" : "تمكين التشغيل في النمط المختار"}
+            title={sysRun ? "التشغيل ممكّن بالفعل — اضغط لاستعادة التحكم إن انقطع" : "تمكين التشغيل في النمط المختار"}
           >
             {sysRun ? <><CheckCircle2 className="w-4 h-4" /> التشغيل ممكّن</> : <><Play className="w-4 h-4" /> بدء التشغيل</>}
           </button>

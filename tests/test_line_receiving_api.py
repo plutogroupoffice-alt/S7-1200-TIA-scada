@@ -242,6 +242,20 @@ async def test_dose_mix_start_transfers_active_work_order(monkeypatch, s7_databa
         assert line.line_operator is None
         await command('start')
         assert line.line_operator == 'operator'
+
+        # Lease lost while the PLC stayed armed (SCADA restart): Start re-attaches
+        # the lease without writing a second Start request to the PLC.
+        before = len(controller.writes)
+        line.revoke_line('simulated SCADA restart')
+        assert line.line_operator is None
+        await command('start')
+        assert line.line_operator == 'operator'
+        assert all(address != chg.LINE_REQUEST for address, _ in controller.writes[before:])
+        # Another operator still cannot take Start while the lease is live.
+        other_frame = await line.shared_line(fresh=True)
+        denied = api.LineCommand(action='start', epoch=other_frame['epoch'], sampledAt=other_frame['sampledAt'], **target)
+        with pytest.raises(api.HTTPException, match='مشغّل آخر'):
+            await api.line_command(denied, SimpleNamespace(username='other-operator'))
         await command('grindStart')
         assert controller.plc.process_cfg.GrindReq is True
         await command('grindStop')

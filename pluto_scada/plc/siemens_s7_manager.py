@@ -559,6 +559,21 @@ class Session:
                 return LineDecision(sequence, sent_at, state['mode'], state['stop'])
         raise TimeoutError('لم يتأكد تنفيذ الأمر من PLC؛ راجع حالة الخط دون إعادة تلقائية')
 
+    def attach_armed_line(self, deadline):
+        """Re-bind a lease when the PLC is already armed (e.g. SCADA restarted).
+
+        The PLC latches Armed across a SCADA restart, but the lease is runtime-only:
+        without this, manual/charge stay rejected («ابدأ التشغيل» أولاً) while the PLC
+        itself rejects a second Start. Renewal only rechecks mode/Stop token, so a
+        decision built from the live block renews normally. Writes nothing to the PLC.
+        """
+        state = self._line_block(deadline)
+        if state['alarm'] or not state['armed'] or not state['mode'] \
+                or state['stop'] != state['stopped'] \
+                or state['request'] >> 16 != state['decision'] >> 16:
+            return None
+        return LineDecision(state['decision'] >> 16, time.monotonic(), state['mode'], state['stop'])
+
     def _tank_settings_frame(self, deadline):
         self._check_deadline(deadline)
         frame = tks.decode(self.client.db_read(SCADA_DB, tks.START, tks.WIRE.size))

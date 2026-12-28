@@ -2190,6 +2190,8 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                 if req.action == 'start' and runtime_instance.active_work_order_id \
                         and s7.line_operator not in (None, ctx.username):
                     raise HTTPException(409, 'يوجد أمر تشغيل نشط بتشغيل مشغّل آخر؛ لا يمكن بدء التشغيل من حسابك')
+                if req.action == 'start' and s7.line_operator not in (None, ctx.username):
+                    raise HTTPException(409, 'يوجد مشغّل آخر يتحكم في الخط حالياً؛ انتظر انتهاء عقد تحكمه')
                 if req.action == 'charge':
                     if s7.line_operator != ctx.username:
                         raise HTTPException(409, 'طلب الشحن من نفس مشغّل زر بدء التشغيل')
@@ -2204,8 +2206,12 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                                             'فعّل أمر تشغيل من «اختيار أمر التشغيل» قبل بدء التنسيب والخلط')
                     targets_g = [int(round(float(kg or 0) * 1000)) for kg in data['targets']]
                     await s7.run(s7.write_order, int(data['remaining']), targets_g, deadline)
+                # Already armed (SCADA restarted, lease lost): re-bind the lease to this
+                # operator without writing Start again — the PLC rejects a second Start.
+                attached = await s7.run(s7.attach_armed_line, deadline) if req.action == 'start' else None
                 try:
-                    decision = await s7.run(s7.line_command, req.action, argument, deadline)
+                    decision = attached if attached is not None else \
+                        await s7.run(s7.line_command, req.action, argument, deadline)
                 finally:
                     s7.invalidate_line()
                 sequence = decision.sequence

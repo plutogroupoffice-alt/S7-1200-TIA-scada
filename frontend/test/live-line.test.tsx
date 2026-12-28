@@ -457,7 +457,7 @@ test('F1 stage buttons pause and resume charge and start dose-mix and grinding',
     // An active order does not dead-end the operator: Start stays available to re-arm.
     assert.equal(f.button('بدء التشغيل').disabled,false);
     await f.reply(Response.json(f.frame()));
-    assert.ok(f.button('التشغيل ممكّن').disabled);
+    assert.equal(f.button('التشغيل ممكّن').disabled,false); // Pressable to re-attach the lease after a restart.
     await f.click(f.button('ايقاف شحن'));
     assert.equal(action(0),'chargePause');
     await f.reply(Response.json(f.frame({step:95})));

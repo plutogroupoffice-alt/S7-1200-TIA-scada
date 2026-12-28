@@ -140,6 +140,12 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const chargePaused=monitor?.step===95 && !!monitor?.charge;
   const canDoseMix=modeOk && !!monitor?.armed && monitor?.mode===2 && !!order?.number && !!order?.targets && !order.error && !pending && !stopping;
   const canGrind=modeOk && !!monitor?.armed && monitor?.mode===2 && !pending && !stopping;
+  const chargeHint=chargePaused?'استكمال الشحن من نفس المكان'
+    :order?.number?'يوجد أمر تشغيل نشط؛ أنهِ الأمر من «اختيار أمر التشغيل» قبل الشحن اليدوي'
+    :monitor?.charge?'الشحن جارٍ بالفعل'
+    :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولاً'
+    :monitor?.mode!==2?'الشحن متاح في الوضع الأوتوماتيك فقط'
+    :'بدء شحن خزان من هوبر استقبال';
   const canStageStop=live && chg && !pending && !stopping;
   function freshFrame(){
     const reading=latest.current;
@@ -204,7 +210,9 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   }
   // ---------- طلب يدوي عبر واجهة CHG1، وليس كتابة مباشرة إلى %Q ----------
   async function submit(output:string,desired:boolean){
-    if(!manualReady || !monitor || !image || !frame || !freshFrame() || busy.current || stopBusy.current || output==='%Q5.7')return;
+    if(!monitor || !image || !frame || !freshFrame() || busy.current || stopBusy.current || output==='%Q5.7')return;
+    if(monitor.mode!==1){notify('التحكم اليدوي في «الوضع اليدوي» فقط؛ اختر «يدوي» من لوحة المفاتيح أولاً','error');return}
+    if(!monitor.armed){notify('يلزم الضغط على «بدء التشغيل» أولاً لتمكين التحكم','error');return}
     if(Date.now()-clicked.current<500 || image[output]===desired)return;
     clicked.current=Date.now();
     const dose=doseBin(output)!==undefined;
@@ -264,7 +272,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       armed={monitor?.armed} pending={pending} hornMuted={monitor?.hornMuted} overloads={monitor?.hornMuted?0:overloads}
       result={decision} full={full} expand={()=>setFull(!full)}
       stages={active?<>
-        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}>بدء شحن</button>
+        <button type="button" title={chargeHint} className="w-full hmi-btn hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}>بدء شحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}>ايقاف شحن</button>
         <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}>بدء تنسيب وخلط</button>
         <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}>ايقاف تنسيب وخلط</button>
@@ -291,7 +299,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       chargeStep={monitor?.step}
       onTankSettings={active?setSettingsTank:undefined}
       weightKg={image?frame?.weightKg:null}
-      toggle={manualReady && !pending && !stopping?submit:undefined}
+      toggle={modeOk && monitor?.mode===1 && !pending && !stopping?submit:undefined}
       eventText={decision || undefined}
       sampledAt={frame?.sampledAt}
       emergencyAlarm={monitor?.alarm}
