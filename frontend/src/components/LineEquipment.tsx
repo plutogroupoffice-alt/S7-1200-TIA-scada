@@ -1,4 +1,4 @@
-import {PneumaticGate,FinnedMotor,SegDigit,MachineDefs,ScrewConveyor,BucketElevator,RibbonMixer,SiloArt} from './SynopticPIDCanvas';
+import {PneumaticGate,FinnedMotor,SegDigit,MachineDefs,ScrewConveyor,BucketElevator,RibbonMixer} from './SynopticPIDCanvas';
 
 export const meters = [['المطلوب','#38bdf8'],['الفعلي','#34d399'],['الطاير','#fb7185']] as const;
 const metal='url(#lineSteel)', edge='#94adc2';
@@ -83,7 +83,7 @@ export function LineDefs(){
 }
 
 // Dashes distinguish missing data from measured zero.
-export function WeightMeter({title,color,x,y,scale=1,value,cached=false}:{title:string;color:string;x:number;y:number;scale?:number;value?:number|null;cached?:boolean}){
+export function WeightMeter({title,color,x,y,scale=1,value,cached=false,glow=true}:{title:string;color:string;x:number;y:number;scale?:number;value?:number|null;cached?:boolean;glow?:boolean}){
   const text=typeof value==='number' && Number.isFinite(value)?value.toFixed(2):null;
   const digits=text?.replace('.','').padStart(5,' ') ?? '-----';
   const width=digits.length*19+(text?6:0);
@@ -92,7 +92,7 @@ export function WeightMeter({title,color,x,y,scale=1,value,cached=false}:{title:
     <rect x="-31" y="-12" width="62" height="24" rx="4" fill="#02070e" stroke="#1e3448" strokeWidth="1.1"/>
     <path d="M-28 -11H28" stroke="#334f6a" strokeWidth="0.6" opacity="0.5"/>
     <path d="M-28.5 -6v12" stroke={color} strokeWidth="2.6" strokeLinecap="round" opacity="0.9"/>
-    <g transform={`translate(-25 -9) scale(${53/width} .6)`} filter={text?'url(#segGlow)':undefined}>
+    <g transform={`translate(-25 -9) scale(${53/width} .6)`} filter={text&&glow?'url(#segGlow)':undefined}>
       {[...digits].map((ch,i)=><SegDigit key={i} ch={ch} x={i*19+(text && i>=digits.length-2?6:0)} y={0} on={color}/>)}
       {text && <circle cx={(digits.length-2)*19+1} cy={28} r={2.5} fill={color}/>}
     </g>
@@ -104,16 +104,15 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   const accent=floor?'url(#binHeaderFloor)':'url(#binHeaderUpper)';
   const ring=floor?'#f59e0b':'#38bdf8';
   const labelW=material?Math.min(146,Math.max(46,material.length*6.0+20)):0;
-  const pillY=n%2===0?-66:-36; // Even tanks float one level higher: long names never collide.
+  const pillY=n%2===0?-54:-26; // Even tanks float one level higher: long names never collide.
   return <g className="s7-vessel" transform={`translate(${x},202)`}>
-    {/* Linked-material tag floating above the tank: visible at a glance, always on top of feed pipes. */}
+    {/* Linked-material tag clipped to the tank crown: slim, close, always on top of the riser. */}
     {material && <g data-material-label={n}>
-      <line x1="0" y1={pillY+22} x2="0" y2="-3" stroke={ring} strokeWidth="1.6" opacity="0.85"/>
-      <rect x={-labelW/2} y={pillY} width={labelW} height="22" rx="11" fill="#0a1622" fillOpacity="0.94" stroke={ring} strokeWidth="1.3"/>
-      <text y={pillY+15} textAnchor="middle" fill="#e8f6ff" fontSize="10.5" fontWeight="700"
+      <line x1="0" y1={pillY+20} x2="0" y2="8" stroke={ring} strokeWidth="1.6" opacity="0.85"/>
+      <rect x={-labelW/2} y={pillY} width={labelW} height="20" rx="10" fill="#0a1622" fillOpacity="0.95" stroke={ring} strokeWidth="1.3"/>
+      <text y={pillY+14} textAnchor="middle" fill="#e8f6ff" fontSize="10" fontWeight="700"
         {...(labelW>=146?{textLength:126,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
     </g>}
-    <g transform="translate(-34 0) scale(.576 .575)"><SiloArt legs={false}/></g>
     {/* Discharge cone */}
     <path d="M-33 137H33L10 170H-10Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.2"/>
     {/* Main tank housing with metallic depth */}
@@ -127,9 +126,9 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     {/* Flange collar & structural legs */}
     <path d="M-36 137H36" stroke={edge} strokeWidth="3.2" strokeLinecap="round"/>
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
-    <path d="M-32 138V175H-26M32 138V175H26" stroke="#648199" strokeWidth="2.8" fill="none" strokeLinecap="round"/>
+    <path d="M-32 138V175H-26M32 138V175H26" stroke="#648199" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.55"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={60+i*29} title={`${title} · ${n}`} color={color}/>)}
+    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={58+i*27} scale={0.92} glow={false} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }

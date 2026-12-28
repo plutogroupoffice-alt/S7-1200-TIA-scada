@@ -223,11 +223,12 @@ export function S7Synoptic({
           const x=338+78*k;
           return <g key={k}>
             {k<6 && <>
-              {pipe(`M${x-10} 60V98L${x-29} 112V183L${x} 202`,transferEnabled('srw_2',`gt_${k+2}`),
+              {/* One clean vertical riser per tank; both collectors tap it with their own gate. */}
+              {pipe(`M${x} 64V212`,transferEnabled('srw_2',`gt_${k+2}`),
                 `srw_2-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===1)}
-              {pipe(`M${x} 139V201`,transferEnabled('srw_3',`gt_${k+8}`),
+              {pipe(`M${x} 132V212`,transferEnabled('srw_3',`gt_${k+8}`),
                 `srw_3-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===4)}
-              {gate(k+2,x-10,86)}{gate(k+8,x,159)}
+              {gate(k+2,x,100)}{gate(k+8,x,158)}
             </>}
             {onTankSettings ? <g data-upper-tank={k+1} role="button" tabIndex={0} aria-haspopup="menu"
               aria-label={`إعدادات الخزان ${k+1}`} aria-expanded={tankMenu?.tank===k+1} className="cursor-context-menu"
@@ -241,8 +242,8 @@ export function S7Synoptic({
           </g>;
         })}
 
-        {machine('sarena',882,93,'سرينة 1','horn')}
-        {machine('Q_SIREN_2',986,93,'سرينة 2','horn')}
+        {machine('sarena',882,66,'سرينة 1','horn')}
+        {machine('Q_SIREN_2',986,66,'سرينة 2','horn')}
         {/* Brushed steel weigher hopper */}
         <path d="M302 445H1076V456L743 521H635L302 456Z" fill="url(#hopperSteel)" stroke="#89a5bc" strokeWidth="1.8"/>
         <rect x="299" y="442" width="780" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#8faabf" strokeWidth="1"/>
