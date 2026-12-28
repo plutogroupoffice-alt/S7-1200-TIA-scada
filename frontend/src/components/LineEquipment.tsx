@@ -103,14 +103,15 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   const floor=n>6;
   const accent=floor?'url(#binHeaderFloor)':'url(#binHeaderUpper)';
   const ring=floor?'#f59e0b':'#38bdf8';
-  const labelW=material?Math.min(148,Math.max(46,material.length*6.2+20)):0;
+  const labelW=material?Math.min(146,Math.max(46,material.length*6.0+20)):0;
+  const pillY=n%2===0?-66:-36; // Even tanks float one level higher: long names never collide.
   return <g className="s7-vessel" transform={`translate(${x},202)`}>
     {/* Linked-material tag floating above the tank: visible at a glance, always on top of feed pipes. */}
     {material && <g data-material-label={n}>
-      <line x1="0" y1="-13" x2="0" y2="-3" stroke={ring} strokeWidth="1.6" opacity="0.85"/>
-      <rect x={-labelW/2} y="-35" width={labelW} height="22" rx="11" fill="#0a1622" fillOpacity="0.94" stroke={ring} strokeWidth="1.3"/>
-      <text y="-20.5" textAnchor="middle" fill="#e8f6ff" fontSize="11.5" fontWeight="700"
-        {...(labelW>=148?{textLength:132,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
+      <line x1="0" y1={pillY+22} x2="0" y2="-3" stroke={ring} strokeWidth="1.6" opacity="0.85"/>
+      <rect x={-labelW/2} y={pillY} width={labelW} height="22" rx="11" fill="#0a1622" fillOpacity="0.94" stroke={ring} strokeWidth="1.3"/>
+      <text y={pillY+15} textAnchor="middle" fill="#e8f6ff" fontSize="10.5" fontWeight="700"
+        {...(labelW>=146?{textLength:126,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
     </g>}
     <g transform="translate(-34 0) scale(.576 .575)"><SiloArt legs={false}/></g>
     {/* Discharge cone */}

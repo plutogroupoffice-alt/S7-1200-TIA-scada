@@ -77,9 +77,9 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
             disabled={!start || !startAllowed || sysRun}
             onClick={start}
             className="hmi-btn hmi-btn-lg hmi-btn-start"
-            title={sysRun ? "التشغيل ممكّن بالفعل" : "تمكين التشغيل في النمط المختار"}
+            title={sysRun ? "التشغيل ممكّن بالفعل في النمط المختار" : "تمكين التشغيل في النمط المختار"}
           >
-            <Play className="w-4 h-4" /> بدء التشغيل
+            {sysRun ? <><CheckCircle2 className="w-4 h-4" /> التشغيل ممكّن</> : <><Play className="w-4 h-4" /> بدء التشغيل</>}
           </button>
           <button
             onClick={stop}

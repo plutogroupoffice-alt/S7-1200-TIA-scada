@@ -257,7 +257,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
       onClose={()=>{setSettingsTank(undefined);void loadTankNames()}} onStop={canStop?()=>void command('stop'):undefined}/>}
     <LineKeypad bounds={bounds} mode={monitor?.mode} stale={!!monitor && !live} onMode={modeOk && !stopping?n=>void command(n===1?'manual':'auto'):undefined}
-      onStart={modeOk && !!monitor?.mode && !stopping && !order?.number?()=>void command('start'):undefined}
+      onStart={modeOk && !!monitor?.mode && !stopping?()=>void command('start'):undefined}
       onStop={canStop && !stopping?()=>void command('stop'):undefined}
       onMute={live && control && chg && !pending && !stopping?()=>void command('mute'):undefined}
       onAck={live && control && chg && !pending && !stopping?()=>void command('ack'):undefined}

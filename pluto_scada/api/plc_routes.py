@@ -2182,8 +2182,14 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                 monitor = s7.snapshot_cache[1].get('monitor') or {}
                 if not monitor.get('lineControl'):
                     raise HTTPException(409, 'يلزم تثبيت مصادر PLC بإصدار CHG1')
-                if req.action in ('start', 'charge') and runtime_instance.active_work_order_id:
+                if req.action == 'charge' and runtime_instance.active_work_order_id:
                     raise HTTPException(409, 'يوجد أمر تشغيل نشط')
+                # Re-arming (Start) with an active order is allowed for the lease holder
+                # or when no lease is live (e.g. after a stop/fault); another operator's
+                # live lease still blocks it.
+                if req.action == 'start' and runtime_instance.active_work_order_id \
+                        and s7.line_operator not in (None, ctx.username):
+                    raise HTTPException(409, 'يوجد أمر تشغيل نشط بتشغيل مشغّل آخر؛ لا يمكن بدء التشغيل من حسابك')
                 if req.action == 'charge':
                     if s7.line_operator != ctx.username:
                         raise HTTPException(409, 'طلب الشحن من نفس مشغّل زر بدء التشغيل')

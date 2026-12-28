@@ -229,6 +229,19 @@ async def test_dose_mix_start_transfers_active_work_order(monkeypatch, s7_databa
         assert controller.plc.process_cfg.DoseMixReq is True
         await command('doseMixStop')
         assert controller.plc.process_cfg.DoseMixReq is False
+
+        # With an active order, Charge stays rejected and another operator cannot take
+        # Start while the lease is live; after Stop revoked it, the same operator re-arms.
+        with pytest.raises(api.HTTPException, match='يوجد أمر تشغيل نشط'):
+            await command('charge', tank=1, source=1, grind=False)
+        other_frame = await line.shared_line(fresh=True)
+        denied = api.LineCommand(action='start', epoch=other_frame['epoch'], sampledAt=other_frame['sampledAt'], **target)
+        with pytest.raises(api.HTTPException, match='مشغّل آخر'):
+            await api.line_command(denied, SimpleNamespace(username='other-operator'))
+        await command('stop')
+        assert line.line_operator is None
+        await command('start')
+        assert line.line_operator == 'operator'
         await command('grindStart')
         assert controller.plc.process_cfg.GrindReq is True
         await command('grindStop')
