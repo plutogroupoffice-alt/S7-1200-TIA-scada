@@ -230,32 +230,25 @@ async def test_dose_mix_start_transfers_active_work_order(monkeypatch, s7_databa
         await command('doseMixStop')
         assert controller.plc.process_cfg.DoseMixReq is False
 
-        # With an active order, Charge stays rejected and another operator cannot take
-        # Start while the lease is live; after Stop revoked it, the same operator re-arms.
-        with pytest.raises(api.HTTPException, match='يوجد أمر تشغيل نشط'):
-            await command('charge', tank=1, source=1, grind=False)
-        other_frame = await line.shared_line(fresh=True)
-        denied = api.LineCommand(action='start', epoch=other_frame['epoch'], sampledAt=other_frame['sampledAt'], **target)
-        with pytest.raises(api.HTTPException, match='مشغّل آخر'):
-            await api.line_command(denied, SimpleNamespace(username='other-operator'))
+        # PLC-led authority: SCADA no longer blocks Charge/Start by its own order or
+        # lease state — requests go to the PLC supervisor, which decides (armed,
+        # mode, trips, active charge) in its own program.
+        await command('charge', tank=1, source=1, grind=False)
         await command('stop')
         assert line.line_operator is None
         await command('start')
         assert line.line_operator == 'operator'
 
-        # Lease lost while the PLC stayed armed (SCADA restart): Start re-attaches
-        # the lease without writing a second Start request to the PLC.
+        # Lease lost while the PLC stayed armed (SCADA restart): any operator's
+        # Start re-attaches the HMI heartbeat without a second PLC Start write.
         before = len(controller.writes)
         line.revoke_line('simulated SCADA restart')
         assert line.line_operator is None
-        await command('start')
-        assert line.line_operator == 'operator'
-        assert all(address != chg.LINE_REQUEST for address, _ in controller.writes[before:])
-        # Another operator still cannot take Start while the lease is live.
         other_frame = await line.shared_line(fresh=True)
-        denied = api.LineCommand(action='start', epoch=other_frame['epoch'], sampledAt=other_frame['sampledAt'], **target)
-        with pytest.raises(api.HTTPException, match='مشغّل آخر'):
-            await api.line_command(denied, SimpleNamespace(username='other-operator'))
+        other_start = api.LineCommand(action='start', epoch=other_frame['epoch'], sampledAt=other_frame['sampledAt'], **target)
+        await api.line_command(other_start, SimpleNamespace(username='other-operator'))
+        assert line.line_operator == 'other-operator'
+        assert all(address != chg.LINE_REQUEST for address, _ in controller.writes[before:])
         await command('grindStart')
         assert controller.plc.process_cfg.GrindReq is True
         await command('grindStop')

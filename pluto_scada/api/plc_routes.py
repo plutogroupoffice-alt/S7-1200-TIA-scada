@@ -2024,7 +2024,11 @@ class LineCommand(LineTarget):
 
 
 def _line_operator_authorized(ctx: AuthContext) -> bool:
-    """Revalidate the same operator grant the Start request was authenticated with."""
+    """Revalidate the same operator grant the Start request was authenticated with.
+
+    This only governs heartbeat renewal liveness (the PLC watchdog link); it is not
+    a control permissive — manual/charge acceptance is decided by the PLC program.
+    """
     if not ctx.session_id or int(time.time()) > ctx.expires_at:
         return False
     with db_session() as db:
@@ -2182,20 +2186,10 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                 monitor = s7.snapshot_cache[1].get('monitor') or {}
                 if not monitor.get('lineControl'):
                     raise HTTPException(409, 'يلزم تثبيت مصادر PLC بإصدار CHG1')
-                if req.action == 'charge' and runtime_instance.active_work_order_id:
-                    raise HTTPException(409, 'يوجد أمر تشغيل نشط')
-                # Re-arming (Start) with an active order is allowed for the lease holder
-                # or when no lease is live (e.g. after a stop/fault); another operator's
-                # live lease still blocks it.
-                if req.action == 'start' and runtime_instance.active_work_order_id \
-                        and s7.line_operator not in (None, ctx.username):
-                    raise HTTPException(409, 'يوجد أمر تشغيل نشط بتشغيل مشغّل آخر؛ لا يمكن بدء التشغيل من حسابك')
-                if req.action == 'start' and s7.line_operator not in (None, ctx.username):
-                    raise HTTPException(409, 'يوجد مشغّل آخر يتحكم في الخط حالياً؛ انتظر انتهاء عقد تحكمه')
-                if req.action == 'charge':
-                    if s7.line_operator != ctx.username:
-                        raise HTTPException(409, 'طلب الشحن من نفس مشغّل زر بدء التشغيل')
-                    deadline = min(deadline, s7.line_lease.deadline)
+                # The PLC program is the control authority: mode/armed/sequence/trip
+                # permissives are decided in the PLC supervisor. SCADA is the HMI/data
+                # layer — it validates transport freshness above and, for doseMixStart,
+                # transfers the calculated order targets before forwarding the request.
                 if req.action == 'doseMixStart':
                     from pluto_scada.services import silo_plan
 
@@ -2276,8 +2270,8 @@ async def _dispatch_manual(req: ManualEquipmentRequest, operator: str):
         deadline = s7.command_deadline(req.epoch, req.sampledAt)
         if deadline is None or s7.stop_waiters:
             return finish('STALE', 'انتهت صلاحية القراءة أو يجري الإيقاف')
-        if req.desired and runtime_instance.active_work_order_id:
-            return finish('REJECTED_SEQUENCE', 'يوجد أمر تشغيل نشط')
+        # No SCADA-side order block: the PLC manual handler decides from its own
+        # mode/armed/alarm state when it receives the request packet.
         protection = line_protections()
         if req.output not in protection:
             return finish('REJECTED', 'المعدة خارج نطاق التحكم اليدوي')
@@ -2286,9 +2280,8 @@ async def _dispatch_manual(req: ManualEquipmentRequest, operator: str):
         cached = s7.snapshot_cache[1]
         monitor = cached.get('monitor') or {}
         if monitor.get('lineControl'):
-            if not monitor['armed'] or s7.line_operator != operator or req.output == '%Q5.7':
+            if not monitor['armed'] or req.output == '%Q5.7':
                 return finish('REJECTED_SEQUENCE', 'اختَر اليدوي وابدأ التشغيل أولاً؛ استخدم زر الكتم للسرينة')
-            deadline = min(deadline, s7.line_lease.deadline)
         image = cached['image']
         result.update(previous=image[req.output], overload=image.get(trip))
         if req.desired and result['overload']:

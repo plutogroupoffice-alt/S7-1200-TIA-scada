@@ -134,14 +134,13 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const chg=!!monitor?.lineControl;
   const modeOk=!!(live && control && chg && monitor?.alarm===0);
   const manualReady=modeOk && !!monitor?.armed && monitor.mode===1;
-  const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && !monitor.charge && !order?.number && !stopping;
-  const canSaveTank=live && chg && monitor?.armed===false && !monitor.charge && !order?.number && !pending && !stopping;
+  const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && !monitor.charge && !stopping;
+  const canSaveTank=live && chg && monitor?.armed===false && !monitor.charge && !pending && !stopping;
   const canStop=!!(control && active); // The backend checks CHG1 even when no F1 frame exists.
   const chargePaused=monitor?.step===95 && !!monitor?.charge;
   const canDoseMix=modeOk && !!monitor?.armed && monitor?.mode===2 && !!order?.number && !!order?.targets && !order.error && !pending && !stopping;
   const canGrind=modeOk && !!monitor?.armed && monitor?.mode===2 && !pending && !stopping;
   const chargeHint=chargePaused?'استكمال الشحن من نفس المكان'
-    :order?.number?'يوجد أمر تشغيل نشط؛ أنهِ الأمر من «اختيار أمر التشغيل» قبل الشحن اليدوي'
     :monitor?.charge?'الشحن جارٍ بالفعل'
     :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولاً'
     :monitor?.mode!==2?'الشحن متاح في الوضع الأوتوماتيك فقط'
@@ -216,7 +215,6 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     if(Date.now()-clicked.current<500 || image[output]===desired)return;
     clicked.current=Date.now();
     const dose=doseBin(output)!==undefined;
-    if(desired && order?.number){notify('REJECTED_SEQUENCE · يوجد أمر تشغيل نشط','error');return}
     if(desired && dose && monitor.tk){notify('REJECTED_SEQUENCE · يوجد طلب تنسيب سابق','error');return}
     if(dose && desired && !speed){notify('اختر سرعة الإنفرتر أولاً','error');return}
     const id=epoch.current;
