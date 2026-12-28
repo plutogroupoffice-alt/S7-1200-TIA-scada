@@ -420,6 +420,10 @@ test('F1 explains visual supervision and shows the PLC rejection only after an e
       assert.ok(picker && !picker.disabled);
       picker.click();
     });
+    // Linked material names float above their tanks on the synoptic.
+    assert.match(w.document.querySelector('[data-material-label="1"]')!.textContent!,/كسب فول صويا 46%/);
+    assert.match(w.document.querySelector('[data-material-label="2"]')!.textContent!,/ذرة صفراء/);
+    assert.equal(w.document.querySelector('[data-material-label="3"]'),null);
     assert.match(w.document.querySelector('dialog')!.textContent!,/المتابعة بالنظر.*إيقاف فوري.*لا يوجد قياس أو إيقاف تلقائي حسب المستوى/);
     assert.match(w.document.querySelector('dialog')!.textContent!,/خزان 1 \(كسب فول صويا 46%\)/);
     assert.doesNotMatch(w.document.body.textContent!,/AutoHardwareReady|سماح الموقع غير جاهز/);
@@ -697,8 +701,9 @@ test('right-clicking an upper tank opens PLC settings and stores only the select
     await f.render();
     await f.reply(Response.json(f.frame({armed:false,route:false,running:false})));
     const doc=f.w.document;
-    assert.equal(doc.querySelectorAll('[data-upper-tank]').length,6);
-    assert.equal(doc.querySelector('[data-upper-tank="7"]'),null);
+    assert.equal(doc.querySelectorAll('[data-upper-tank]').length,10);
+    assert.ok(doc.querySelector('[data-upper-tank="7"]'));
+    assert.ok(doc.querySelector('[data-upper-tank="10"]'));
     const tank=doc.querySelector('[data-upper-tank="4"]')!;
     await React.act(async()=>tank.dispatchEvent(new f.w.MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true})));
     assert.deepEqual(requests,[]); // Right-click by itself doesn't read, save, charge or toggle.

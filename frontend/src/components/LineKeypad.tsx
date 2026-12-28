@@ -3,23 +3,30 @@ import {Move,Sliders,PanelRight,CheckCircle2,Maximize,Minimize,Play,Scale,Square
 import {FloatingPanel} from './FloatingPanel';
 
 type Action=()=>void;
+
+/** Professionally grouped keypad section: titled, softly bordered, uncluttered. */
+export function KeypadGroup({title,aside,children}:{title:string;aside?:ReactNode;children:ReactNode}){
+  return <section className="keypad-group">
+    <div className="keypad-group-head">
+      <h4 className="keypad-group-title">{title}</h4>
+      {aside}
+    </div>
+    <div className="keypad-group-body">{children}</div>
+  </section>;
+}
+
 export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,start,stop,ack,mute,hornMuted=false,unackedCount=0,modeSelected=isLive,allowStop=allowWrite,startAllowed=allowWrite,autoLabel="أوتوماتيكي",stages}:{
   isLive:boolean;isAuto:boolean;allowWrite:boolean;sysRun?:boolean;manual?:Action;auto?:Action;
   start?:Action;stop?:Action;ack?:Action;mute?:Action;hornMuted?:boolean;unackedCount?:number;modeSelected?:boolean;allowStop?:boolean;startAllowed?:boolean;autoLabel?:string;stages?:ReactNode;
 }){return <>
         {/* مفتاح نمط التشغيل — شكل مفتاح حقيقي بوضعين */}
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10.5px]" style={{ color: "var(--text-muted)" }}>
-              نمط التشغيل
-            </span>
+        <KeypadGroup title="نمط التشغيل" aside={
             <span
               className="font-mono text-[10.5px] font-bold"
               style={{ color: !isLive ? "var(--text-muted)" : isAuto ? "#34d399" : "#fbbf24" }}
             >
               {!isLive ? "---" : !modeSelected ? "اختر النمط" : isAuto ? `${autoLabel} ●` : "يدوي ●"}
-            </span>
-          </div>
+            </span>}>
           <div
             className="relative grid grid-cols-2 rounded-lg border overflow-hidden"
             style={{ borderColor: "var(--line)", background: "var(--surface-2, rgba(15,23,42,.06))" }}
@@ -61,9 +68,10 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
               {autoLabel}
             </button>
           </div>
-        </div>
+        </KeypadGroup>
 
         {/* بدء / إيقاف */}
+        <KeypadGroup title="التحكم الرئيسي">
         <div className="grid grid-cols-2 gap-2">
           <button
             disabled={!start || !startAllowed || sysRun}
@@ -82,8 +90,6 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
             <Square className="w-4 h-4" /> إيقاف فوري
           </button>
         </div>
-
-        {stages}
 
         {/* إقرار / كتم / تصفير */}
         <div className="grid grid-cols-2 gap-2">
@@ -107,6 +113,9 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
             كتم السارينة
           </button>
         </div>
+        </KeypadGroup>
+
+        {stages && <KeypadGroup title="مراحل الخط">{stages}</KeypadGroup>}
 </>}
 
 export function DockedControls({stateChip,float,children}:{stateChip:ReactNode;float:Action;children:ReactNode}){return (
@@ -144,8 +153,10 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
     <MainControls isLive={mode!==undefined} modeSelected={mode===1||mode===2} isAuto={mode===2} autoLabel="أوتوماتيك" allowWrite={!!onMode && !pending}
       sysRun={armed && !stale} startAllowed={!pending && !stale} start={onStart} stop={onStop} allowStop={!!onStop}
       manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads} stages={stages}/>
-    <button disabled className="w-full hmi-btn hmi-btn-neutral"><Scale size={15}/>تصفير الميزان</button>
-    {tools}
+    <KeypadGroup title="الميزان">
+      <button disabled className="w-full hmi-btn hmi-btn-neutral"><Scale size={15}/>تصفير الميزان</button>
+    </KeypadGroup>
+    {tools && <KeypadGroup title="بيانات وأدوات الأمر">{tools}</KeypadGroup>}
     {result && <div role="status" className="text-amber-300 text-xs"><bdi>{result}</bdi></div>}
   </div>;
   return <div className="relative flex flex-col xl:flex-row gap-2 items-start" dir="ltr" ref={bounds}>

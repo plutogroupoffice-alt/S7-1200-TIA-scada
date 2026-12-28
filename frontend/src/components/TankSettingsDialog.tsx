@@ -66,6 +66,8 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   },[tank,revision]);
 
   useEffect(()=>{
+    // PLC reception-source/flight settings exist only for tanks 1-6; tanks 7-10 link materials only.
+    if(tank>6){setCurrent(undefined);setError('');setSaved(false);return;}
     const controller=new AbortController();
     setCurrent(undefined);setError('');setSaved(false);
     apiRequest<TankReadback>('GET',`${tankSettingsPath(tank)}?${query}`,undefined,controller.signal).then(result=>{
@@ -115,7 +117,7 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   return <dialog ref={dialog} dir="rtl" aria-labelledby="tank-settings-title" onCancel={e=>{e.preventDefault();if(!pending)onClose()}}
     className="w-[min(94vw,420px)] max-h-[90vh] overflow-auto rounded-2xl border border-sky-900 bg-[#091624] p-5 text-slate-100 shadow-2xl backdrop:bg-black/75">
     <header className="mb-4 flex items-start justify-between gap-3">
-      <div><h2 id="tank-settings-title" className="font-bold">إعدادات الخزان العلوي {tank}</h2><p className="mt-1 text-xs text-slate-300">تخصيص الشحن والمرجع اليدوي للوزن الطاير</p></div>
+      <div><h2 id="tank-settings-title" className="font-bold">إعدادات الخزان {tank<=6?'العلوي ':''}{tank}</h2><p className="mt-1 text-xs text-slate-300">تخصيص الشحن والمرجع اليدوي للوزن الطاير</p></div>
       <button type="button" onClick={onClose} disabled={pending} className="hmi-btn hmi-btn-neutral hmi-btn-sm">إغلاق</button>
     </header>
     <form onSubmit={submit} className="space-y-3">
@@ -136,7 +138,8 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
         {!editable && <p className="text-xs text-amber-200">للقراءة فقط · يلزم إذن إعداد PLC أو التحكم بالخط للحفظ.</p>}
         {editable && <button type="button" onClick={saveAssignment} disabled={!assignment||savingAssignment||assignmentSaved} className="hmi-btn hmi-btn-neutral w-full">{savingAssignment?'بانتظار حفظ الخامة…':'حفظ خامة الخزان'}</button>}
       </fieldset>
-      {!current && !error && <p role="status">جاري قراءة الإعداد من PLC…</p>}
+      {tank>6 && <p role="note" className="text-xs text-slate-300">هذا الخزان من الخزانات الأرضية (7–10): ربط الخامة متاح هنا، ولا يوجد له إعداد مصدر استقبال أو وزن طاير في PLC.</p>}
+      {tank<=6 && !current && !error && <p role="status">جاري قراءة الإعداد من PLC…</p>}
       {current && <fieldset disabled={!editable || !allowed || pending} className="space-y-3">
         <label className="block text-sm">مصدر استقبال PLC
           <select aria-label="مصدر استقبال PLC" value={material} onChange={e=>choose(Number(e.target.value) as TankSetting['material'])} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2">
@@ -151,9 +154,9 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
       <p className="text-xs text-slate-300">القيمة المحفوظة هنا مرجع يدوي، وليست القيمة المرصودة أو المحسوبة بالتعلّم أثناء الباتشة. طابق الخامة الموجودة قبل تغيير التخصيص.</p>
       {editable && !allowed && <p className="text-xs text-amber-200">للحفظ: أوقف الخط وأمر التشغيل النشط، وانتظر قراءة حديثة من PLC.</p>}
       {!editable && <p className="text-xs text-amber-200">للقراءة فقط · يلزم إذن إعداد PLC للحفظ.</p>}
-      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      {tank<=6 && error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {saved && <p role="status" className="text-sm text-emerald-300">تم الحفظ وتأكيد قراءة الإعداد من PLC.</p>}
-      {!current && error && <button type="button" onClick={()=>reload(n=>n+1)} className="hmi-btn hmi-btn-neutral w-full">إعادة قراءة الإعدادات</button>}
+      {tank<=6 && !current && error && <button type="button" onClick={()=>reload(n=>n+1)} className="hmi-btn hmi-btn-neutral w-full">إعادة قراءة الإعدادات</button>}
       {editable && current && <button type="submit" disabled={!canSave} className="hmi-btn hmi-btn-amber w-full">{pending?'بانتظار تأكيد PLC…':'حفظ الإعدادات'}</button>}
       {onStop && <button type="button" onClick={onStop} className="hmi-btn hmi-btn-stop w-full">إيقاف فوري</button>}
     </form>

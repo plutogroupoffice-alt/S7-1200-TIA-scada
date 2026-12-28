@@ -830,7 +830,7 @@ def save_silos(body: SiloMapIn, session: Session = Depends(get_db),
         raise HTTPException(422, str(exc)) from exc
     old = silo_plan.slots(session)
     if old != body.ids:
-        silo_plan.store(session, silo_plan.MAP, body.ids, ctx.username)
+        silo_plan.set_slots(session, body.ids, ctx.username)
         silo_plan.store(session, silo_plan.ACTIVE, None, ctx.username)
         log_audit(session, username=ctx.username, user_role=ctx.role_code, action='S7_SILO_MAP',
                   entity_type='SystemSetting', entity_id=silo_plan.MAP, old_value=old, new_value=body.ids)

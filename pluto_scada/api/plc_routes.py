@@ -2052,6 +2052,7 @@ async def _record_s7_event(event_code, source, severity, details):
 
 
 UpperTankNumber = Annotated[int, RequestPath(ge=1, le=tks.TANKS)]
+TankMaterialNumber = Annotated[int, RequestPath(ge=1, le=10)]
 
 
 class TankSettingIn(BaseModel):
@@ -2133,7 +2134,7 @@ async def upper_tank_materials(session: Session = Depends(get_db)):
 
 
 @router.put('/s7/upper-tank-materials/{tank}', dependencies=[Depends(require_perm('scada.view'))])
-async def save_upper_tank_material(tank: UpperTankNumber, req: UpperTankMaterialIn,
+async def save_upper_tank_material(tank: TankMaterialNumber, req: UpperTankMaterialIn,
                                    session: Session = Depends(get_db),
                                    ctx: AuthContext = Depends(require_any_perm('plc.configure', 'scada.control'))):
     from pluto_scada.services import silo_plan

@@ -8,7 +8,7 @@ from pluto_scada.services.oil_service import dosing_bucket
 MAP = 's7_silo_material_ids'
 ACTIVE = 's7_display_plan'
 UPPER = 's7_upper_tank_materials'
-UPPER_TANKS = 6
+UPPER_TANKS = 10
 
 
 def read(db, key, default=None):
@@ -27,7 +27,17 @@ def store(db, key, value, username):
 
 
 def slots(db):
+    # One assignment store for all 10 dosing tanks: per-tank right-click links
+    # (UPPER) win when written; the legacy F2 silo map remains the fallback.
+    if read(db, UPPER) is not None:
+        return upper_tank_ids(db)
     return read(db, MAP, [None] * 10)
+
+
+def set_slots(db, ids, username):
+    ids = (list(ids) + [None] * UPPER_TANKS)[:UPPER_TANKS]
+    store(db, UPPER, ids, username)
+    store(db, MAP, ids, username)
 
 
 def materials(db):
@@ -101,8 +111,9 @@ def display(db, active_id, *, preview=False):
 
 def upper_tank_ids(db):
     ids = read(db, UPPER, [None] * UPPER_TANKS)
-    if not isinstance(ids, list) or len(ids) != UPPER_TANKS:
+    if not isinstance(ids, list) or len(ids) > UPPER_TANKS:
         return [None] * UPPER_TANKS
+    ids = (ids + [None] * UPPER_TANKS)[:UPPER_TANKS]  # Pad the legacy 6-tank rows.
     return [i if type(i) is int else None for i in ids]
 
 
@@ -118,12 +129,13 @@ def upper_tank_materials(db):
 
 def set_upper_tank_material(db, tank, material_id, username):
     if type(tank) is not int or not 1 <= tank <= UPPER_TANKS:
-        raise ValueError('اختر خزانًا علويًا من 1 إلى 6')
+        raise ValueError('اختر خزانًا من 1 إلى 10')
     if material_id is not None:
         material = db.get(Material, material_id) if type(material_id) is int else None
         if material is None or not material.is_active:
             raise ValueError('الخامة غير موجودة أو غير مفعّلة في السيستم')
-    ids = upper_tank_ids(db)
+    ids = slots(db)  # Seed from the effective map so a legacy F2 linkage survives first use.
     ids[tank - 1] = material_id
-    store(db, UPPER, ids, username)
+    set_slots(db, ids, username)
+    store(db, ACTIVE, None, username)  # Any relink invalidates the activated display plan.
     return upper_tank_materials(db)[tank - 1]

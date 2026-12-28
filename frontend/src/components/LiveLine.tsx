@@ -3,12 +3,12 @@ import {doseBin,trips} from './LineReview';
 import {LineKeypad} from './LineKeypad';
 import {createPortal} from 'react-dom';
 import {useEffect, useRef, useState} from 'react';
-import {apiGet, apiPost, apiPut, type FactoryIdentity} from '../api';
+import {apiGet, apiPost, apiPut, apiRequest, type FactoryIdentity} from '../api';
 import {ConnectionLoss} from './ConnectionLoss';
 import {lineKey,lineStream,type ChargeRoute,type LineEndpoint,type LineQuality,type Snapshot} from './LineStream';
 import {ChargeDialog} from './ChargeDialog';
 import {S7Synoptic} from './S7Synoptic';
-import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback} from './TankSettingsDialog';
+import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback,type UpperTankMaterial} from './TankSettingsDialog';
 
 type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute'|'chargePause'|'chargeResume'|'doseMixStart'|'doseMixStop'|'grindStart'|'grindStop';
 type Props={
@@ -37,6 +37,13 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const [grindExtruder,setGrindExtruder]=useState(false);
   const [chargeError,setChargeError]=useState('');
   const [settingsTank,setSettingsTank]=useState<number>();
+  const [tankMaterialNames,setTankMaterialNames]=useState<(string|null)[]>([]);
+  async function loadTankNames(signal?:AbortSignal){
+    try{
+      const rows=await apiRequest<UpperTankMaterial[]>('GET','/api/plc/s7/upper-tank-materials',undefined,signal);
+      if(!signal?.aborted && Array.isArray(rows)) setTankMaterialNames(rows.slice(0,10).map(row=>row?.name??null));
+    }catch{/* Tags are cosmetic labels; keep the last known names on failure. */}
+  }
   const clicked=useRef(0);
   const [full,setFull]=useState(false);
   const bounds=useRef<HTMLDivElement>(null);
@@ -58,6 +65,12 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   },[full]);
   const busy=useRef(false);
   const active=endpoint?.siemens;
+  useEffect(()=>{
+    if(!active) return;
+    const controller=new AbortController();
+    void loadTankNames(controller.signal);
+    return ()=>controller.abort();
+  },[active]);
   const [revision,reload]=useState(0);
   const [order,setOrder]=useState<LineOrder>();
   useEffect(()=>{
@@ -242,7 +255,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       onClose={()=>showCharge(false)} onConfirm={route=>void command('charge',route)} onStop={canStop?()=>void command('stop'):undefined}/>}
     {settingsTank && endpoint?.siemens && <TankSettingsDialog key={settingsTank} tank={settingsTank} target={endpoint}
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
-      onClose={()=>setSettingsTank(undefined)} onStop={canStop?()=>void command('stop'):undefined}/>}
+      onClose={()=>{setSettingsTank(undefined);void loadTankNames()}} onStop={canStop?()=>void command('stop'):undefined}/>}
     <LineKeypad bounds={bounds} mode={monitor?.mode} stale={!!monitor && !live} onMode={modeOk && !stopping?n=>void command(n===1?'manual':'auto'):undefined}
       onStart={modeOk && !!monitor?.mode && !stopping && !order?.number?()=>void command('start'):undefined}
       onStop={canStop && !stopping?()=>void command('stop'):undefined}
@@ -272,6 +285,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       targets={active?order?.targets:undefined}
       names={active?order?.names:undefined}
       dose={active?monitor?.dose:null}
+      tankMaterials={tankMaterialNames}
       image={image}
       charge={monitor?.charge}
       chargeStep={monitor?.step}

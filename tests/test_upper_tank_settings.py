@@ -274,5 +274,5 @@ def test_upper_tank_material_assignment_rejects_unknown_catalog_id(s7_line, bad_
     assert put_response.status_code in (404, 409, 422, 500)
     assert list_response.status_code == 200
     rows = list_response.json()
-    assert isinstance(rows, list) and len(rows) == 6
+    assert isinstance(rows, list) and len(rows) == 10
     assert all(row.get('material_id') is None for row in rows)

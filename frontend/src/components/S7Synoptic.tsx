@@ -61,6 +61,7 @@ export function S7Synoptic({
   charge,
   chargeStep,
   onTankSettings,
+  tankMaterials,
   eventText,
   sampledAt,
   emergencyAlarm,
@@ -77,6 +78,7 @@ export function S7Synoptic({
   charge?:ChargeRoute|null;
   chargeStep?:number;
   onTankSettings?:(tank:number)=>void;
+  tankMaterials?:(string|null)[];
   eventText?:string;
   sampledAt?:number;
   emergencyAlarm?:number;
@@ -227,13 +229,13 @@ export function S7Synoptic({
                 `srw_3-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===4)}
               {gate(k+2,x-10,86)}{gate(k+8,x,159)}
             </>}
-            {k<6 && onTankSettings ? <g data-upper-tank={k+1} role="button" tabIndex={0} aria-haspopup="menu"
-              aria-label={`إعدادات الخزان العلوي ${k+1}`} aria-expanded={tankMenu?.tank===k+1} className="cursor-context-menu"
+            {onTankSettings ? <g data-upper-tank={k+1} role="button" tabIndex={0} aria-haspopup="menu"
+              aria-label={`إعدادات الخزان ${k+1}`} aria-expanded={tankMenu?.tank===k+1} className="cursor-context-menu"
               onContextMenu={e=>openTankMenu(k+1,e)} onClick={e=>openTankMenu(k+1,e)}
               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '||e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))openTankMenu(k+1,e)}}>
               <title>كليك يمين · إعدادات الخزان</title>
-              <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={names?.[k]} n={k+1} x={x}/>
-            </g> : <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={names?.[k]} n={k+1} x={x}/>}
+              <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={tankMaterials?.[k]??names?.[k]} n={k+1} x={x}/>
+            </g> : <DoseBin target={targets?.[k]} actual={dose?dose.actual_g[k]/1000:null} flight={dose?dose.flight_g[k]/1000:null} material={tankMaterials?.[k]??names?.[k]} n={k+1} x={x}/>}
             {pipe(`M${x} 378V444`)}
             {machine(`tk_${k+1}`,x,395,`TK ${k+1}`,'screw',62)}
           </g>;
@@ -300,7 +302,7 @@ export function S7Synoptic({
       </svg>
     </div>
 
-    {tankMenu && onTankSettings && <div dir="rtl" role="menu" aria-label={`الخزان العلوي ${tankMenu.tank}`}
+    {tankMenu && onTankSettings && <div dir="rtl" role="menu" aria-label={`الخزان ${tankMenu.tank}`}
       className="fixed z-[10000] w-40 rounded-lg border border-sky-700 bg-slate-950 p-1.5 shadow-xl" style={{left:tankMenu.x,top:tankMenu.y}}>
       <button ref={menuButton} type="button" role="menuitem" className="hmi-btn hmi-btn-neutral hmi-btn-sm w-full" onClick={()=>{
         onTankSettings(tankMenu.tank);setTankMenu(undefined);
