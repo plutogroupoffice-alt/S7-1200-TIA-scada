@@ -139,7 +139,7 @@ export function S7Synoptic({
     const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
-    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:42;
+    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?48:42;
     return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
@@ -265,8 +265,8 @@ export function S7Synoptic({
           </g>)}
         </g>
         {pipe('M689 521V672H1250V63H1370V621H1510V61H1590V132')}
-        {gate(14,689,544)}{machine('mix_1',689,596,'خلاط 1','mix',100)}{gate(15,689,662)}
-        {screw(6,1020,672,420)}{lift(4,1250,60,702,.56)}
+        {gate(14,689,550)}{machine('mix_1',689,596,'خلاط 1','mix',100)}{gate(15,689,668)}
+        {screw(6,1073,672,300)}{lift(4,1250,60,702,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -280,8 +280,8 @@ export function S7Synoptic({
           <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#546b7d" strokeWidth="2"/>
           {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#ffffff')}
         </g>
-        {oilPipe('M1387 488V529',false)}
-        <g transform="translate(1360 488)" data-equipment="oil-pump-unmapped">
+        {oilPipe('M1387 482V529',false)}
+        <g transform="translate(1360 482)" data-equipment="oil-pump-unmapped">
           <title>مضخة حقن الزيت إلى الخلاط ٢؛ لا يوجد لها عنوان خرج معتمد في خريطة I/O الحالية، لذلك لا تعرض حالة تشغيل</title>
           <MachineArt kind="pump" w={58} c="#475f75" run={false} fault={false} live={true}/>
           <g transform="translate(0 -34)">
