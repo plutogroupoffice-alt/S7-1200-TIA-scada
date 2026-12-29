@@ -202,18 +202,18 @@ export function S7Synoptic({
           {label(w/2-14,25,title,15,'#ffffff')}
           <path d={`M12 40H${w-12}`} stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2"/>
         </g>)}
-        {pipe('M-35 650H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
+        {pipe('M-38 635H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
         {pipe('M35 61H116V173',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
-        {pipe('M116 61H340',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
+        {pipe('M116 61V50H376',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
         {pipe('M116 289V449',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
-        {pipe('M116 552V575H197V61',running('saq_3'),'fine-bin-to-saq_3')}
-        {pipe('M206 694H262V136H340',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
-        {lift(1,35,60,668,.62)}{screw(1,-35,650,102)}{gate(1,116,111)}
+        {pipe('M116 552V558H197V61',running('saq_3'),'fine-bin-to-saq_3')}
+        {pipe('M185 679H262V129H376',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
+        {lift(1,35,60,668,.62)}{screw(1,-38,635,84)}{gate(1,116,111)}
         {silo(116,171,118,'خام خشن')}
         {machine('f_mill_1',116,307,'فيدر 1','screw')}
         {machine('mill_1',116,384,'مجرشة 1','mill',94)}
         {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55)}
-        {lift(2,262,135,708,.54,true)}{screw(4,206,694,102)}
+        {lift(2,262,135,708,.54,true)}{screw(4,185,679,102)}
         {screw(2,565,50,520)}{screw(3,565,129,520)}
         <rect x="300" y="191" width="540" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
         <rect x="850" y="191" width="350" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
@@ -264,9 +264,9 @@ export function S7Synoptic({
             {label(110,4,title+' (كجم)',14,color)}
           </g>)}
         </g>
-        {pipe('M689 521V688H1250V63H1370V638H1510V61H1590V132')}
+        {pipe('M689 521V672H1250V63H1370V621H1510V61H1590V132')}
         {gate(14,689,544)}{machine('mix_1',689,596,'خلاط 1','mix',100)}{gate(15,689,662)}
-        {screw(6,891,690,420)}{lift(4,1250,60,702,.56)}
+        {screw(6,1020,672,420)}{lift(4,1250,60,702,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -293,7 +293,7 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1370,562,'خلاط 2','mix',100)}{screw(7,1431,639,136)}
+        {machine('mix_2',1370,562,'خلاط 2','mix',100)}{screw(7,1412,621,136)}
         {lift(5,1510,60,653,.60,true)}{screw(8,1562,61,70)}
         {pipe('M1590 132V228',outletRoute===false && out('srw_8'))}
         {pipe('M1590 132H1685V228',outletRoute===true && out('srw_9'))}
