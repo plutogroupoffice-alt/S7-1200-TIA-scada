@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="dark" style="color-scheme: dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#023047" />
+    <meta name="theme-color" content="#052e2b" />
     <title>Pluto Group SCADA System</title>
     <!-- أيقونة التطبيق من شعار PLUTO GROUP الرسمي (مولّدة بـ tools/make_app_icon.py) -->
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -13,18 +13,17 @@
     <meta name="application-name" content="Pluto Group SCADA System" />
     <meta name="apple-mobile-web-app-title" content="بلوتو جروب" />
     <meta name="description" content="Pluto Group SCADA System — production, warehouse, sales, purchasing, accounting and SCADA" />
-    <!--
-      يُطبَّق المظهر المحفوظ قبل رسم الصفحة (حتى لا تومض الشاشة بالأبيض ثم تتحول):
-      لكل مستخدم مفتاحه pluto_theme@username، وهذا المفتاح العام آخر مظهر استُخدم.
-    -->
+    <!-- ثيم واحد دائم لكل التطبيق: ثيم شاشة الخط الحي (الأخضر المزرقّ).
+      يُفرض قبل الرسم حتى لا تومض الشاشة، وتُنظَّف مفاتيح المظهر القديمة (pluto_theme*). -->
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem("pluto_theme") || "system";
-          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          var dark = mode === "dark" || (mode === "system" && prefersDark);
-          document.documentElement.classList.toggle("dark", dark);
-          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+          document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = "dark";
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf("pluto_theme") === 0) localStorage.removeItem(k);
+          }
         } catch (e) {}
       })();
     </script>

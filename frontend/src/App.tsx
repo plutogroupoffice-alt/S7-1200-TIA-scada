@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, AlertOctagon, Phone, Banknote, ChevronsLeft, ClipboardList, DatabaseZap, Gauge, Wrench, ChevronsRight, ClipboardCheck, Cpu, Eye, EyeOff, Factory, FileBarChart2, FlaskConical, Landmark, LogOut, Maximize, Menu, Minimize, Monitor, Moon, Radio, ReceiptText, Shield, ShoppingCart, Sun, Users, Volume2, VolumeX, Warehouse, Search, BookOpen, Sparkles, Settings2, PackageCheck, Boxes, Wrench as WrenchIcon } from "lucide-react";
+import { Activity, AlertOctagon, Phone, Banknote, ChevronsLeft, ClipboardList, DatabaseZap, Gauge, Wrench, ChevronsRight, ClipboardCheck, Cpu, Eye, EyeOff, Factory, FileBarChart2, FlaskConical, Landmark, LogOut, Maximize, Menu, Minimize, Radio, ReceiptText, Shield, ShoppingCart, Users, Volume2, VolumeX, Warehouse, Search, BookOpen, Sparkles, Settings2, PackageCheck, Boxes, Wrench as WrenchIcon } from "lucide-react";
 import {
   FactoryIdentity,
   PLUTO_CREDIT_LINE,
@@ -372,18 +372,7 @@ export const App: React.FC = () => {
   const [receiptPreset, setReceiptPreset] = useState<Record<string,string>>();
   useEffect(() => { if (workstation !== "S14") setReceiptPreset(undefined); }, [workstation]);
   const [plcState, setPlcState] = useState<PlcPublicState>(DEFAULT_PLC_STATE);
-  // لكل مستخدم ذوقه: فاتح / غامق / حسب النظام — محفوظ باسم المستخدم نفسه
-  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">(
-    () => (storageGet("pluto_theme") as "light" | "dark" | "system") || "system",
-  );
-  const [systemDark, setSystemDark] = useState<boolean>(() => {
-    try {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches;
-    } catch {
-      return true;
-    }
-  });
-  const dark = themeMode === "dark" || (themeMode === "system" && systemDark);
+  // ثيم التطبيق واحد دائماً (ثيم شاشة الخط الحي) — لا فاتح/غامق/حسب النظام بعد اليوم
 
   const [clock, setClock] = useState<string>(() =>
     new Date().toLocaleTimeString("en-GB"),
@@ -392,8 +381,6 @@ export const App: React.FC = () => {
   const [navCollapsed, setNavCollapsed] = useState<boolean>(() => storageGet("pluto_nav_collapsed") === "1");
   const [navOpen, setNavOpen] = useState<boolean>(false); // درج الجوال
   const [hornMuted, setHornMuted] = useState<boolean>(false);
-  /** 2.11.0 — لا نبثّ المظهر قبل أن يُقرأ المحفوظ، وإلا استُبدل ذوق النافذة الجديدة */
-  const themeBroadcastReady = useRef(false);
   /** 2.11.0 — متابعة تنقّل النافذة القائدة (اختياري من لوحة الشاشات) */
   const [followNav, setFollowNav] = useState<boolean>(() => storageGet("pluto_follow_nav") === "1");
   /** لوحة تخطيط الشاشات */
@@ -497,51 +484,19 @@ export const App: React.FC = () => {
     storageSet("pluto_nav_collapsed", navCollapsed ? "1" : "0");
   }, [navCollapsed]);
 
-  // تبديل المظهر بضغطة واحدة (فاتح ← غامق ← حسب النظام) — يُحفظ لصاحب الحساب وحده
-  const cycleTheme = useCallback(
-    () => setThemeMode((m) => (m === "light" ? "dark" : m === "dark" ? "system" : "light")),
-    [],
-  );
 
-  // Apply Dark/Light Industrial Control-Room Theme (per-user preference)
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    document.documentElement.style.colorScheme = dark ? "dark" : "light";
-    const key = user?.username ? `pluto_theme@${user.username}` : "pluto_theme";
-    storageSet(key, themeMode);
-    // 2.11.0 — المظهر يتبع في كل النوافذ: شاشة غرفة التحكم لا تُترك بمظهر مختلف
-    if (themeBroadcastReady.current) bus.post("theme", { mode: themeMode });
-    if (user?.username) storageSet("pluto_theme", themeMode); // last used, for the login screen
-  }, [dark, themeMode, user?.username]);
 
-  // بعد أول تطبيق للمظهر نصير مؤهلين لبثّه للنوافذ الأخرى (2.11.0)
+  // فرض ثيم شاشة الخط الحي على التطبيق كله (يُفرض أيضاً في index.html قبل الرسم)
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      themeBroadcastReady.current = true;
-    }, 0);
-    return () => window.clearTimeout(t);
+    document.documentElement.classList.add("dark");
+    document.documentElement.style.colorScheme = "dark";
   }, []);
 
-  // استعادة ذوق المستخدم فور تسجيل الدخول
-  useEffect(() => {
-    if (!user?.username) return;
-    const saved = storageGet(`pluto_theme@${user.username}`) as "light" | "dark" | "system" | null;
-    if (saved && saved !== themeMode) setThemeMode(saved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.username]);
 
-  // متابعة إعداد النظام حين يختار المستخدم «حسب النظام»
-  useEffect(() => {
-    let mq: MediaQueryList | null = null;
-    try {
-      mq = window.matchMedia("(prefers-color-scheme: dark)");
-    } catch {
-      return;
-    }
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener?.("change", handler);
-    return () => mq?.removeEventListener?.("change", handler);
-  }, []);
+
+
+
+
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(!!document.fullscreenElement);
@@ -695,16 +650,12 @@ export const App: React.FC = () => {
         setUser(null);
       }
     });
-    const offTheme = bus.on<{ mode: "light" | "dark" | "system" }>("theme", (data) => {
-      if (data?.mode) setThemeMode(data.mode);
-    });
     const offFilters = bus.on<{ q?: string }>("filters", (data) => {
       setSharedFilter(data?.q || "");
     });
     return () => {
       offNav();
       offAuth();
-      offTheme();
       offFilters();
     };
   }, [user]);
@@ -901,21 +852,7 @@ export const App: React.FC = () => {
                   استخدم حسابك المعتمد لفتح الشاشات المسموح بها فقط
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => cycleTheme()}
-                className="ui-chip shrink-0"
-                title="تبديل مظهر الواجهة (فاتح / غامق / حسب النظام)"
-              >
-                {themeMode === "light" ? (
-                  <Sun className="w-3.5 h-3.5" />
-                ) : themeMode === "dark" ? (
-                  <Moon className="w-3.5 h-3.5" />
-                ) : (
-                  <Monitor className="w-3.5 h-3.5" />
-                )}
-                <span>{themeMode === "light" ? "فاتح" : themeMode === "dark" ? "غامق" : "تلقائي"}</span>
-              </button>
+
             </div>
 
             <div className="space-y-3">
@@ -1422,23 +1359,7 @@ export const App: React.FC = () => {
           </div>
 
           <div className="sidebar-foot">
-            <div className={`side-theme ${navCollapsed ? "flex-col" : ""}`} role="group" aria-label="وضع العرض">
-              {([
-                { m: "light", icon: Sun, label: "فاتح" },
-                { m: "dark", icon: Moon, label: "غامق" },
-                { m: "system", icon: Monitor, label: "حسب النظام" },
-              ] as const).map(({ m, icon: Icon, label }) => (
-                <button
-                  key={m}
-                  onClick={() => setThemeMode(m)}
-                  aria-pressed={themeMode === m}
-                  className={`side-theme-btn ${themeMode === m ? "is-active" : ""}`}
-                  title={label}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                </button>
-              ))}
-            </div>
+
             {!navCollapsed && (
               <>
                 <div className="side-version" title="نسخة النظام المثبَّتة حالياً">

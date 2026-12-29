@@ -340,112 +340,63 @@
 }
 
 /* ==========================================================================
-   PLUTO UI v3 — «عصري ومبهج»
-   لوحة ألوان واحدة (Design Tokens) تُغذّي الوضعين الفاتح والغامق:
-   بنفسجي/إنديجو للهوية، تركواز للمعلومات، كهرماني للتمييز، أخضر/أحمر للحالات.
-   لا لون مثبّت داخل الشاشات — كل شيء يقرأ من هذه المتغيرات.
-   ========================================================================== */
-/* ==========================================================================
-   PLUTO UI v4 — هوية «PLUTO GROUP»: الكحلي #023047 · البرتقالي #FFB703 · الأبيض
-   الألوان مأخوذة حرفياً من شعار المجموعة، ومعها ألوانها المكمّلة
-   (#219EBC أزرق بحري، #8ECAE6 سماوي فاتح، #FB8500 برتقالي غامق).
+   PLUTO UI — ثيم واحد دائم: نفس ثيم شاشة الخط الحي (الأخضر المزرقّ)
+   خلفية المخطط #15a39a ← #0b716d، أشرطة #063f3c / #052e2b، حدود #0a5c57،
+   وتمييز كهرماني #fbbf24. لا فاتح/غامق بعد اليوم — كل الشاشات تقرأ من
+   هذه المتغيرات على :root مباشرة، وكلمة .dark باقية فقط لقواعد التوافق.
    ========================================================================== */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --bg: #f4f7f9;
-  --bg-grad-1: #e7eff4;
-  --bg-grad-2: #eaf6fb;
-  --bg-grad-3: #fff6e2;
+  --bg: #052e2b;
+  --bg-grad-1: #0b716d;
+  --bg-grad-2: #0f8a84;
+  --bg-grad-3: #063f3c;
 
-  --surface: #ffffff;
-  --surface-2: #f6f9fb;
-  --surface-3: #e9f1f6;
-  --line: #dbe5ec;
-  --line-strong: #c2d3de;
+  --surface: #06423e;
+  --surface-2: #0a4a44;
+  --surface-3: #0e5c55;
+  --line: #12736c;
+  --line-strong: #1f968a;
 
-  --text: #062738;
-  --text-2: #274a60;
-  --text-muted: #5d7d92;
+  --text: #eafffb;
+  --text-2: #c2ece5;
+  --text-muted: #7fb8ad;
 
-  --brand: #023047;
-  --brand-2: #0b5f7d;
-  --brand-3: #219ebc;
-  --brand-ink: #ffffff;
+  --brand: #15a39a;
+  --brand-2: #5eead4;
+  --brand-3: #99f6e4;
+  --brand-ink: #04211e;
 
-  --accent: #ffb703;
-  --accent-text: #9a5c00;
-  --accent-2: #fb8500;
-  --ok: #0f8b5f;
-  --warn: #b45309;
-  --err: #c02a1b;
-  --info: #1478a0;
-  --violet: #8ecae6;
-  --cyan: #219ebc;
-  --pink: #d1495b;
+  --accent: #fbbf24;
+  --accent-text: #fcd34d;
+  --accent-2: #f59e0b;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --err: #fb7185;
+  --info: #7fd1c8;
+  --violet: #7fd1c8;
+  --cyan: #2dd4bf;
+  --pink: #fb7185;
 
-  --ring: #219ebc;
+  --ring: #2dd4bf;
 
-  --grad-brand: linear-gradient(135deg, #023047 0%, #0b5f7d 58%, #219ebc 100%);
-  --grad-brand-soft: linear-gradient(135deg, rgba(2, 48, 71, 0.1), rgba(33, 158, 188, 0.1) 60%, rgba(255, 183, 3, 0.14));
-  --grad-sun: linear-gradient(135deg, #ffd166 0%, #ffb703 48%, #fb8500 100%);
-  --grad-mint: linear-gradient(135deg, #34d399, #0f8b5f);
-  --grad-sky: linear-gradient(135deg, #8ecae6, #219ebc);
-  --grad-rose: linear-gradient(135deg, #fb7185, #c02a1b);
+  --grad-brand: linear-gradient(135deg, #052e2b 0%, #0b716d 55%, #15a39a 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgba(21, 163, 154, 0.22), rgba(127, 209, 200, 0.14) 60%, rgba(251, 191, 36, 0.16));
+  --grad-sun: linear-gradient(135deg, #ffd166 0%, #fbbf24 48%, #f59e0b 100%);
+  --grad-mint: linear-gradient(135deg, #4ade80, #0d9488);
+  --grad-sky: linear-gradient(135deg, #7fd1c8, #15a39a);
+  --grad-rose: linear-gradient(135deg, #fda4af, #e11d48);
 
-  --shadow-sm: 0 1px 2px rgba(2, 48, 71, 0.06), 0 1px 3px rgba(2, 48, 71, 0.05);
-  --shadow-md: 0 10px 28px -12px rgba(2, 48, 71, 0.3), 0 3px 10px -4px rgba(2, 48, 71, 0.12);
-  --shadow-lg: 0 24px 60px -22px rgba(2, 48, 71, 0.42);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 14px 34px -18px rgba(0, 0, 0, 0.85), 0 4px 12px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 30px 70px -28px rgba(0, 0, 0, 0.9);
   --radius: 18px;
   --radius-sm: 12px;
 }
 
 .dark {
   color-scheme: dark;
-
-  --bg: #04121c;
-  --bg-grad-1: #062b3d;
-  --bg-grad-2: #07303f;
-  --bg-grad-3: #2a1f05;
-
-  --surface: #0a2230;
-  --surface-2: #0f2d3f;
-  --surface-3: #143a4f;
-  --line: #1c4a61;
-  --line-strong: #2c6480;
-
-  --text: #eef7fb;
-  --text-2: #c4dce7;
-  --text-muted: #90b0c2;
-
-  --brand: #219ebc;
-  --brand-2: #8ecae6;
-  --brand-3: #8ecae6;
-  --brand-ink: #04121c;
-
-  --accent: #ffb703;
-  --accent-text: #ffc93c;
-  --accent-2: #fb8500;
-  --ok: #3ddc97;
-  --warn: #ffc93c;
-  --err: #ff8b80;
-  --info: #8ecae6;
-  --violet: #8ecae6;
-  --cyan: #22d3ee;
-  --pink: #ff9db1;
-
-  --ring: #8ecae6;
-
-  --grad-brand: linear-gradient(135deg, #052435 0%, #0b5f7d 55%, #219ebc 100%);
-  --grad-brand-soft: linear-gradient(135deg, rgba(33, 158, 188, 0.22), rgba(142, 202, 230, 0.14) 60%, rgba(255, 183, 3, 0.16));
-  --grad-sun: linear-gradient(135deg, #ffd166 0%, #ffb703 48%, #fb8500 100%);
-  --grad-mint: linear-gradient(135deg, #4ade80, #0d9488);
-  --grad-sky: linear-gradient(135deg, #8ecae6, #219ebc);
-  --grad-rose: linear-gradient(135deg, #fda4af, #e11d48);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 14px 34px -18px rgba(0, 0, 0, 0.85), 0 4px 12px -6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 30px 70px -28px rgba(0, 0, 0, 0.9);
 }
 
 @layer base {
@@ -1058,31 +1009,6 @@ textarea {
   gap: 0.35rem;
   background: var(--surface-2);
 }
-.side-theme {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.side-theme-btn {
-  flex: 1 1 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 1.75rem;
-  border-radius: 8px;
-  color: var(--text-muted);
-  transition: all 0.15s ease;
-}
-.side-theme-btn:hover { color: var(--text); background: var(--surface-3); }
-.side-theme-btn.is-active {
-  color: var(--brand-ink);
-  background: var(--grad-brand);
-  box-shadow: var(--shadow-sm);
-}
 .side-version {
   text-align: center;
   font-family: "JetBrains Mono", monospace;
@@ -1170,7 +1096,7 @@ textarea {
   border-color: rgba(255, 255, 255, 0.16) !important;
 }
 
-/* الوضع الغامق: كل الأسطح الداكنة القديمة تُعاد إلى سطوح النظام المتناسقة */
+/* الأسطح الداكنة القديمة (dark:bg) تُعاد إلى سطوح الثيم الموحّد */
 .dark [class*="dark:bg-[#"] {
   background-color: var(--surface-2) !important;
 }
@@ -1190,16 +1116,16 @@ textarea {
 }
 
 /* ==========================================================================
-   10) ضمان التباين في الوضعين — لا نص باهت على أي سطح
+   10) ضمان التباين في الثيم الموحّد — لا نص باهت على أي سطح
    ========================================================================== */
 .dark .text-slate-500,
 .dark .dark\:text-slate-500 { color: var(--text-muted) !important; }
 .dark .text-slate-400,
-.dark .dark\:text-slate-400 { color: #aebbd6 !important; }
+.dark .dark\:text-slate-400 { color: #93c9bb !important; }
 .dark .text-slate-600,
 .dark .dark\:text-slate-600 { color: var(--text-2) !important; }
 .dark .text-slate-300,
-.dark .dark\:text-slate-300 { color: #d3dcf0 !important; }
+.dark .dark\:text-slate-300 { color: #c4ece1 !important; }
 .dark .text-slate-200,
 .dark .dark\:text-slate-200 { color: var(--text) !important; }
 .dark .text-slate-700,
@@ -1219,16 +1145,6 @@ textarea {
 .dark input::placeholder,
 .dark textarea::placeholder { color: var(--text-muted) !important; }
 
-:root:not(.dark) .ui-card .text-slate-400,
-:root:not(.dark) .ui-card .text-slate-500,
-:root:not(.dark) .ui-table .text-slate-400,
-:root:not(.dark) .ui-table .text-slate-500,
-:root:not(.dark) .scada-panel .text-slate-400,
-:root:not(.dark) .scada-panel .text-slate-500 {
-  color: var(--text-muted);
-}
-:root:not(.dark) .ui-chip { color: var(--text-2); }
-:root:not(.dark) .ui-field::placeholder { color: #6f7c99; }
 
 /* ==========================================================================
    11) لمسات حيوية: تدرّج متحرك في الترويسة، ودخول ناعم للبطاقات
