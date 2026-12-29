@@ -1,39 +1,39 @@
 import {PneumaticGate,FinnedMotor,SegDigit,MachineDefs,ScrewConveyor,BucketElevator,RibbonMixer} from './SynopticPIDCanvas';
 
 export const meters = [['المطلوب','#38bdf8'],['الفعلي','#34d399'],['الطاير','#fb7185']] as const;
-const metal='url(#lineSteel)', edge='#94adc2';
+const metal='url(#lineSteel)', edge='#546b7d';
 const repeat=(n:number)=>Array.from({length:n},(_,i)=>i);
 
 export function LineDefs(){
   return <>
     <MachineDefs/>
-    {/* Deep control-room engineering canvas */}
+    {/* Classic SCADA mimic backdrop: saturated teal like legacy feed-mill screens */}
     <linearGradient id="lineBackdrop" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#07101b"/>
-      <stop offset="50%" stopColor="#0d1b2c"/>
-      <stop offset="100%" stopColor="#07111d"/>
+      <stop offset="0%" stopColor="#15a39a"/>
+      <stop offset="50%" stopColor="#0f8a84"/>
+      <stop offset="100%" stopColor="#0b716d"/>
     </linearGradient>
-    {/* Subtle technical dot grid */}
+    {/* Very subtle technical dot grid over the teal */}
     <pattern id="lineGrid" width="28" height="28" patternUnits="userSpaceOnUse">
-      <circle cx="14" cy="14" r="0.8" fill="#3b5e7c" opacity="0.38"/>
+      <circle cx="14" cy="14" r="0.8" fill="#ffffff" opacity="0.10"/>
     </pattern>
     {/* Multi-stop brushed stainless steel cylindrical gradients */}
     <linearGradient id="lineSteel" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#263849"/>
-      <stop offset="18%" stopColor="#5d758a"/>
-      <stop offset="38%" stopColor="#a7bccd"/>
-      <stop offset="55%" stopColor="#6c8499"/>
-      <stop offset="82%" stopColor="#354b60"/>
-      <stop offset="100%" stopColor="#1e2d3d"/>
+      <stop offset="0%" stopColor="#6d8798"/>
+      <stop offset="18%" stopColor="#a9bfcc"/>
+      <stop offset="38%" stopColor="#dfe8ee"/>
+      <stop offset="55%" stopColor="#9db4c2"/>
+      <stop offset="82%" stopColor="#71889a"/>
+      <stop offset="100%" stopColor="#576f80"/>
     </linearGradient>
     <linearGradient id="lineBeacon" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#cbd8e3"/>
       <stop offset="100%" stopColor="#546b7f"/>
     </linearGradient>
     <linearGradient id="lineGlass" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="#1e364c"/>
-      <stop offset="50%" stopColor="#102233"/>
-      <stop offset="100%" stopColor="#091522"/>
+      <stop offset="0%" stopColor="#527a89"/>
+      <stop offset="50%" stopColor="#33545f"/>
+      <stop offset="100%" stopColor="#223f49"/>
     </linearGradient>
     <linearGradient id="shaftSteel" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#94aabf"/>
@@ -42,26 +42,26 @@ export function LineDefs(){
       <stop offset="100%" stopColor="#263646"/>
     </linearGradient>
     <linearGradient id="binBody" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#0d1927"/>
-      <stop offset="22%" stopColor="#16293e"/>
-      <stop offset="50%" stopColor="#1a3149"/>
-      <stop offset="78%" stopColor="#122234"/>
-      <stop offset="100%" stopColor="#0a1521"/>
+      <stop offset="0%" stopColor="#9fb2bd"/>
+      <stop offset="22%" stopColor="#dbe4ea"/>
+      <stop offset="50%" stopColor="#f2f5f7"/>
+      <stop offset="78%" stopColor="#c2cfd7"/>
+      <stop offset="100%" stopColor="#8fa5b1"/>
     </linearGradient>
     <linearGradient id="binHeaderUpper" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="#38bdf8"/>
-      <stop offset="100%" stopColor="#0284c7"/>
+      <stop offset="0%" stopColor="#22b8cf"/>
+      <stop offset="100%" stopColor="#0e7fa8"/>
     </linearGradient>
     <linearGradient id="binHeaderFloor" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#fbbf24"/>
       <stop offset="100%" stopColor="#d97706"/>
     </linearGradient>
     <linearGradient id="hopperSteel" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#1c2f42"/>
-      <stop offset="32%" stopColor="#4c677f"/>
-      <stop offset="55%" stopColor="#6f899f"/>
-      <stop offset="85%" stopColor="#283d52"/>
-      <stop offset="100%" stopColor="#152333"/>
+      <stop offset="0%" stopColor="#7e97a6"/>
+      <stop offset="32%" stopColor="#c3d2db"/>
+      <stop offset="55%" stopColor="#e8eef2"/>
+      <stop offset="85%" stopColor="#93a9b6"/>
+      <stop offset="100%" stopColor="#677f8f"/>
     </linearGradient>
     <linearGradient id="scaleBezel" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#102133"/>
@@ -77,7 +77,7 @@ export function LineDefs(){
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <pattern id="sieveMesh" width="6" height="6" patternUnits="userSpaceOnUse">
-      <path d="M0 0H6V6" stroke="#7da0bc" strokeWidth="0.7" opacity="0.65" fill="none"/>
+      <path d="M0 0H6V6" stroke="#5b7a8c" strokeWidth="0.7" opacity="0.65" fill="none"/>
     </pattern>
   </>;
 }
@@ -116,9 +116,9 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     {/* Discharge cone */}
     <path d="M-33 137H33L10 170H-10Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.2"/>
     {/* Main tank housing with metallic depth */}
-    <rect x="-35" y="10" width="70" height="127" rx="7" fill="url(#binBody)" stroke="#4c6b87" strokeWidth="1.4"/>
+    <rect x="-35" y="10" width="70" height="127" rx="7" fill="url(#binBody)" stroke="#546b7d" strokeWidth="1.4"/>
     {/* Subtle vertical metallic highlight */}
-    <rect x="-31" y="45" width="4" height="86" rx="2" fill="#9cc4e4" opacity="0.06"/>
+    <rect x="-31" y="45" width="4" height="86" rx="2" fill="#ffffff" opacity="0.35"/>
     {/* Header badge */}
     <rect x="-32" y="13" width="64" height="28" rx="5" fill={accent}/>
     <rect x="-31" y="14" width="62" height="10" rx="4" fill="#ffffff" opacity="0.18"/>
@@ -126,7 +126,7 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     {/* Flange collar & structural legs */}
     <path d="M-36 137H36" stroke={edge} strokeWidth="3.2" strokeLinecap="round"/>
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
-    <path d="M-32 138V175H-26M32 138V175H26" stroke="#648199" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.55"/>
+    <path d="M-32 138V175H-26M32 138V175H26" stroke="#546b7d" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.8"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
     {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={58+i*27} scale={0.92} glow={false} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>

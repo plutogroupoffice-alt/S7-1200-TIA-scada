@@ -27,23 +27,23 @@ function label(x:number,y:number,text:string,size=13,color='#E2E8F0'){
 function oilPipe(d:string,active=false){
   return <g pointerEvents="none" data-flow-route="oil-pump-to-mixer-2">
     <title>خط حقن الزيت إلى الخلاط ٢؛ عرض حركة مرتبط بخرج المضخة فقط</title>
-    <path d={d} fill="none" stroke="#040a11" strokeWidth="8" strokeLinejoin="round" strokeLinecap="round"/>
-    <path d={d} fill="none" stroke={active?'#fbbf24':'#3a4f63'} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" className={active?'pipe-flow-oil':''}/>
+    <path d={d} fill="none" stroke="#083f3b" strokeWidth="8" strokeLinejoin="round" strokeLinecap="round"/>
+    <path d={d} fill="none" stroke={active?'#fbbf24':'#3f6b66'} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" className={active?'pipe-flow-oil':''}/>
   </g>;
 }
 function pipe(d:string,active=false,flowRoute?:string,selected=false){
   return <g pointerEvents="none" data-flow-route={flowRoute} data-selected-route={selected?'true':undefined}>
     {flowRoute && <title>{`${selected?'فرع الخزان المختار · ':''}${flowRoute} · ${active?'حركة حسب صورة PLC':'لا حركة معروضة'}؛ لا يقيس تدفق المادة`}</title>}
-    <path d={d} fill="none" stroke={selected?'#38bdf8':'#040a11'} strokeWidth={selected?9.5:8.5} strokeLinejoin="round" strokeLinecap="round"/>
-    <path d={d} strokeLinecap="round" fill="none" stroke={active?'#10b981':'#334d64'} strokeWidth="4.6" strokeLinejoin="round" className={active?'pipe-flow-grain':''}/>
-    {active && <path d={d} fill="none" stroke="#a7f3d0" strokeOpacity=".55" strokeWidth="1.6" strokeDasharray="6 14"/>}
+    <path d={d} fill="none" stroke={selected?'#facc15':'#083f3b'} strokeWidth={selected?9.5:8.5} strokeLinejoin="round" strokeLinecap="round"/>
+    <path d={d} strokeLinecap="round" fill="none" stroke={active?'#65a30d':'#3f6b66'} strokeWidth="4.6" strokeLinejoin="round" className={active?'pipe-flow-grain':''}/>
+    {active && <path d={d} fill="none" stroke="#ecfccb" strokeOpacity=".55" strokeWidth="1.6" strokeDasharray="6 14"/>}
   </g>;
 }
 function silo(x:number,y:number,h:number,name:string){
   return <g transform={`translate(${x},${y})`}>
     <g className="s7-vessel">
       <g transform={`translate(-31 0) scale(.525 ${h/297})`}><SiloArt legs={false}/></g>
-      <rect x="-41" y={h*.48-14} width="82" height="23" rx="6" fill="#071320" fillOpacity=".94" stroke="#476985" strokeWidth="1.2"/>
+      <rect x="-41" y={h*.48-14} width="82" height="23" rx="6" fill="#083f3b" fillOpacity=".95" stroke="#7fd1c8" strokeWidth="1.2"/>
     </g>
     {label(0,h*.48+1.5,name,12,'#F8FAFC')}
   </g>;
@@ -130,8 +130,8 @@ export function S7Synoptic({
     const info={q,i,title};
     const {known,fault,run,state,command,text}=reading(info);
     const runningColor=kind==='horn'?(name.toLowerCase()==='sarena'?'#ef4444':'#f59e0b'):'#10b981';
-    const c=fault?'#e11d48':!known?'#334155':run?runningColor:'#223244';
-    const strokeC=fault?'#fda4af':run?runningColor:'#405d78';
+    const c=fault?'#e11d48':!known?'#334155':run?runningColor:'#37586b';
+    const strokeC=fault?'#fda4af':run?runningColor:'#8fa9ba';
     const dotC=fault?'#ffe4e6':!known?'#fbbf24':run?runningColor:'#64748b';
     const runningCaption=kind==='horn'?(name.toLowerCase()==='sarena'?'#7f1d1d':'#78350f'):'#064e3b';
     const click=()=>{setPinned(info);command?.()};
@@ -182,7 +182,7 @@ export function S7Synoptic({
       : 'text-rose-300 border-rose-500/40 bg-rose-500/10';
   const qualityLabel = live ? 'LIVE' : connection==='STALE' ? 'STALE' : connection==='PARTIAL' ? 'PARTIAL' : 'OFFLINE';
 
-  return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#1d344b] bg-[#060f19] overflow-hidden text-slate-100 shadow-2xl">
+  return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
       <svg viewBox="-96 -54 1696 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
@@ -195,12 +195,12 @@ export function S7Synoptic({
           {x:1088,w:310,title:'الغربلة والطحن'},
           {x:1404,w:189,title:'التوزيع النهائي'},
         ].map(({x,w,title},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
-          <rect width={w} height="780" rx="14" fill="#0b1a2b" fillOpacity=".48" stroke="#1d3850" strokeWidth="1.2"/>
-          <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#091624"/>
-          <rect x={w-42} y="8" width="32" height="24" rx="6" fill="#04101a" stroke="#1e4967" strokeWidth="1"/>
-          {label(w-26,25,`0${i+1}`,13,'#38bdf8')}
-          {label(w/2-14,25,title,15,'#e2e8f0')}
-          <path d={`M12 40H${w-12}`} stroke="#38bdf8" strokeOpacity=".28" strokeWidth="1.2"/>
+          <rect width={w} height="780" rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
+          <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
+          <rect x={w-42} y="8" width="32" height="24" rx="6" fill="#064e4a" stroke="#5cc9bd" strokeWidth="1"/>
+          {label(w-26,25,`0${i+1}`,13,'#99f6e4')}
+          {label(w/2-14,25,title,15,'#ffffff')}
+          <path d={`M12 40H${w-12}`} stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2"/>
         </g>)}
         {pipe('M-35 650H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
         {pipe('M35 61H116V173',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
@@ -215,10 +215,10 @@ export function S7Synoptic({
         {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55)}
         {lift(2,262,135,708,.54,true)}{screw(4,206,694,102)}
         {screw(2,535,50,470)}{screw(3,535,129,470)}
-        <rect x="295" y="191" width="471" height="241" rx="12" stroke="#38bdf8" strokeOpacity=".32" fill="#0ea5e9" fillOpacity=".035"/>
-        <rect x="769" y="191" width="311" height="241" rx="12" stroke="#f59e0b" strokeOpacity=".32" fill="#f59e0b" fillOpacity=".035"/>
-        {label(535,22,'الخزانات العلوية',15,'#7dd3fc')}
-        {label(925,180,'الخزانات الأرضية',15,'#fcd34d')}
+        <rect x="295" y="191" width="471" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
+        <rect x="769" y="191" width="311" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
+        {label(535,22,'الخزانات العلوية',15,'#e6fffa')}
+        {label(925,180,'الخزانات الأرضية',15,'#fde68a')}
         {Array.from({length:10},(_,k)=>{
           const x=338+78*k;
           return <g key={k}>
@@ -245,9 +245,9 @@ export function S7Synoptic({
         {machine('sarena',882,66,'سرينة 1','horn')}
         {machine('Q_SIREN_2',986,66,'سرينة 2','horn')}
         {/* Brushed steel weigher hopper */}
-        <path d="M302 445H1076V456L743 521H635L302 456Z" fill="url(#hopperSteel)" stroke="#89a5bc" strokeWidth="1.8"/>
-        <rect x="299" y="442" width="780" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#8faabf" strokeWidth="1"/>
-        <path d="M412 451L620 516M966 451L758 516" stroke="#1e3448" strokeWidth="3.5" opacity="0.65"/>
+        <path d="M302 445H1076V456L743 521H635L302 456Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <rect x="299" y="442" width="780" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
+        <path d="M412 451L620 516M966 451L758 516" stroke="#33505c" strokeWidth="3.5" opacity="0.5"/>
         {/* Precision CW Scale Instrument */}
         <rect x="508" y="449" width="362" height="72" rx="12" fill="url(#scaleBezel)" stroke="#f59e0b" strokeWidth="1.8"/>
         <rect x="515" y="456" width="118" height="58" fill="#0d1e30" rx="8" stroke="#22415c" strokeWidth="1.1"/>
@@ -258,7 +258,7 @@ export function S7Synoptic({
         {label(826,491,'كجم',16,'#94a3b8')}
         {/* Compact color legend inside empty canvas space */}
         <g transform="translate(332 540)">
-          <rect width="176" height="98" fill="#081422" fillOpacity=".92" stroke="#1f3a52" rx="10"/>
+          <rect width="176" height="98" fill="#06423e" fillOpacity=".92" stroke="#7fd1c8" rx="10"/>
           {meters.map(([title,color],i)=><g key={title} transform={`translate(0 ${21+i*28})`}>
             <rect x="16" y="-3" width="24" height="4" fill={color} rx="2"/>
             {label(110,4,title+' (كجم)',14,color)}
@@ -274,11 +274,11 @@ export function S7Synoptic({
         {pipe('M1257 359H1312V429M1312 501V527H1230')}
         {machine('BLAWER',1312,359,'بلاور','fan',69)}
         <g transform="translate(1312 420)">
-          <path d="M-25 0H25V30L6 71H-6L-25 30Z" fill="url(#hopperSteel)" stroke="#8faabf" strokeWidth="1.8"/>
-          <path d="M-28 0H28M-26 30H26" stroke="#7690a6" strokeWidth="3.5" strokeLinecap="round"/>
+          <path d="M-25 0H25V30L6 71H-6L-25 30Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+          <path d="M-28 0H28M-26 30H26" stroke="#546b7d" strokeWidth="3.5" strokeLinecap="round"/>
           <circle cy="84" r="13" fill="#08131f" stroke="#89a1b5" strokeWidth="2.8"/>
-          <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#9ab2c6" strokeWidth="2"/>
-          {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#cbd5e1')}
+          <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#546b7d" strokeWidth="2"/>
+          {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#ffffff')}
         </g>
         {oilPipe('M1247 488V529',false)}
         <g transform="translate(1220 488)" data-equipment="oil-pump-unmapped">
@@ -299,19 +299,19 @@ export function S7Synoptic({
         {pipe('M1450 132H1545V228',outletRoute===true && out('srw_9'))}
         {gate(16,1442,132)}{screw(9,1521,132,88)}
         {silo(1450,228,190,'نهائي 1')}{silo(1545,228,190,'نهائي 2')}
-        {label(1450,446,'الإكسترودر',13,'#94a3b8')}{label(1545,446,'المكبس',13,'#94a3b8')}
+        {label(1450,446,'الإكسترودر',13,'#d9fbf5')}{label(1545,446,'المكبس',13,'#d9fbf5')}
       </svg>
     </div>
 
     {tankMenu && onTankSettings && <div dir="rtl" role="menu" aria-label={`الخزان ${tankMenu.tank}`}
-      className="fixed z-[10000] w-40 rounded-lg border border-sky-700 bg-slate-950 p-1.5 shadow-xl" style={{left:tankMenu.x,top:tankMenu.y}}>
+      className="fixed z-[10000] w-40 rounded-lg border border-teal-500 bg-[#063f3c] p-1.5 shadow-xl" style={{left:tankMenu.x,top:tankMenu.y}}>
       <button ref={menuButton} type="button" role="menuitem" className="hmi-btn hmi-btn-neutral hmi-btn-sm w-full" onClick={()=>{
         onTankSettings(tankMenu.tank);setTankMenu(undefined);
       }}>الإعدادات</button>
     </div>}
 
     {/* ================= BAR 1: COMPACT EVENT BAR ================= */}
-    <div dir="rtl" role="status" className="scada-event-bar s7-console flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#0a1726] border-t border-[#1c344d] text-xs min-h-[38px]">
+    <div dir="rtl" role="status" className="scada-event-bar s7-console flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#063f3c] border-t border-[#0a5c57] text-xs min-h-[38px]">
       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
         <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 border font-mono text-[11px] font-bold whitespace-nowrap ${qualityBadgeStyle}`}>
           <Radio className="w-3 h-3"/>
@@ -355,7 +355,7 @@ export function S7Synoptic({
           type="button"
           aria-pressed={tagsShown}
           onClick={()=>setShowTags(v=>!v)}
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${tagsShown?'border-sky-400 bg-sky-500/20 text-sky-200':'border-[#29445e] bg-[#0f2235] text-slate-300 hover:border-sky-500'}`}
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition-colors ${tagsShown?'border-sky-400 bg-sky-500/20 text-sky-200':'border-[#2f7f78] bg-[#0b5a55] text-teal-100 hover:border-teal-300'}`}
           title="إظهار أو إخفاء عناوين PLC"
         >
           <Tag className="w-3 h-3"/>
@@ -371,7 +371,7 @@ export function S7Synoptic({
       className={`scada-alarm-bar flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-t text-xs min-h-[36px] transition-colors duration-300 ${
         hasAlarms
           ? 'bg-rose-950/75 border-rose-700/80 text-rose-100'
-          : 'bg-[#07131e] border-[#15293d] text-emerald-300/90'
+          : 'bg-[#052e2b] border-[#0a5c57] text-emerald-300/90'
       }`}
     >
       <div className="flex flex-wrap items-center gap-2 min-w-0">

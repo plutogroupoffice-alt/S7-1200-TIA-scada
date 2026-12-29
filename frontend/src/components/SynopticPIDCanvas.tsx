@@ -149,17 +149,17 @@ const a11yProps = (label: string, onActivate?: () => void) =>
 /* ---- رسم جسم الصومعة (يُستخدم مفرداً ومتعدداً) ---- */
 const SiloArt: React.FC<{ scale?: number; legs?:boolean }> = ({ scale = 1, legs=true }) => (
   <g transform={`scale(${scale})`}>
-    <rect x="52" y="-8" width="14" height="8" fill="#475569" stroke="#94A3B8" strokeWidth="1" />
-    <polygon points="0,26 59,0 118,26" fill="url(#steelCyl)" stroke="#64748B" strokeWidth="1.8" />
-    <rect x="0" y="26" width="118" height="200" fill="url(#steelCyl)" stroke="#64748B" strokeWidth="1.8" />
+    <rect x="52" y="-8" width="14" height="8" fill="#71879a" stroke="#546b7d" strokeWidth="1" />
+    <polygon points="0,26 59,0 118,26" fill="url(#steelCyl)" stroke="#546b7d" strokeWidth="1.8" />
+    <rect x="0" y="26" width="118" height="200" fill="url(#steelCyl)" stroke="#546b7d" strokeWidth="1.8" />
     {[56, 88, 120, 152, 184, 212].map((ry) => (
-      <line key={ry} x1="3" y1={ry} x2="115" y2={ry} stroke="#475569" strokeWidth="1.2" />
+      <line key={ry} x1="3" y1={ry} x2="115" y2={ry} stroke="#71879a" strokeWidth="1.2" />
     ))}
-    <rect x="98" y="46" width="8" height="162" rx="2" fill="#09131E" stroke="#334155" />
-    <polygon points="0,226 118,226 76,286 42,286" fill="url(#steelCyl)" stroke="#64748B" strokeWidth="1.8" />
-    {legs && <><line x1="12" y1="226" x2="12" y2="410" stroke="#475569" strokeWidth="5" />
-    <line x1="106" y1="226" x2="106" y2="410" stroke="#475569" strokeWidth="5" /></>}
-    <rect x="45" y="286" width="28" height="11" fill="#334155" stroke="#94A3B8" strokeWidth="1" />
+    <rect x="98" y="46" width="8" height="162" rx="2" fill="#33505e" stroke="#546b7d" />
+    <polygon points="0,226 118,226 76,286 42,286" fill="url(#steelCyl)" stroke="#546b7d" strokeWidth="1.8" />
+    {legs && <><line x1="12" y1="226" x2="12" y2="410" stroke="#546b7d" strokeWidth="5" />
+    <line x1="106" y1="226" x2="106" y2="410" stroke="#546b7d" strokeWidth="5" /></>}
+    <rect x="45" y="286" width="28" height="11" fill="#546b7d" stroke="#71879a" strokeWidth="1" />
   </g>
 );
 
@@ -182,20 +182,20 @@ const MiniSilo: React.FC<{
       <g transform={`translate(${x}, ${y})`}>
         <SiloArt scale={scale} />
       </g>
-      <text x={cx} y={bodyTop + 22} textAnchor="middle" fill="#FFB703" fontSize="9" fontWeight="800" fontFamily="JetBrains Mono">
+      <text x={cx} y={bodyTop + 22} textAnchor="middle" fill="#FFB703" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="9" fontWeight="800" fontFamily="JetBrains Mono">
         {tag}
       </text>
-      <text x={cx} y={bodyTop + 37} textAnchor="middle" fill="#E2E8F0" fontSize="9.5" fontWeight="700" fontFamily="Cairo">
+      <text x={cx} y={bodyTop + 37} textAnchor="middle" fill="#E2E8F0" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="9.5" fontWeight="700" fontFamily="Cairo">
         {short}
       </text>
-      <text x={cx - 4} y={bodyTop + 54} textAnchor="middle" fill="#4ADE80" fontSize="10" fontWeight="800" fontFamily="JetBrains Mono">
+      <text x={cx - 4} y={bodyTop + 54} textAnchor="middle" fill="#4ADE80" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="10" fontWeight="800" fontFamily="JetBrains Mono">
         {stock}
       </text>
-      <text x={cx - 4} y={bodyTop + 65} textAnchor="middle" fill="#94A3B8" fontSize="8" fontWeight="700" fontFamily="Cairo">
+      <text x={cx - 4} y={bodyTop + 65} textAnchor="middle" fill="#94A3B8" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="8" fontWeight="700" fontFamily="Cairo">
         كجم
       </text>
       {perBatch && (
-        <text x={cx} y={bodyTop + 80} textAnchor="middle" fill="#7DD3FC" fontSize="8.5" fontWeight="700" fontFamily="Cairo">
+        <text x={cx} y={bodyTop + 80} textAnchor="middle" fill="#7DD3FC" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="8.5" fontWeight="700" fontFamily="Cairo">
           {perBatch}
         </text>
       )}
@@ -766,17 +766,17 @@ export const SynopticPIDCanvas: React.FC<Props> = ({
           <g className="pid-machine" {...a11yProps(`SILO-01 — ${siloBank[0].name}`)}>
             <g transform={`translate(${siloOriginX}, ${siloY})`}>
               <SiloArt />
-              <text x="59" y="106" textAnchor="middle" fill="#FFB703" fontSize="12" fontWeight="800" fontFamily="JetBrains Mono">
+              <text x="59" y="106" textAnchor="middle" fill="#FFB703" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="12" fontWeight="800" fontFamily="JetBrains Mono">
                 SILO-01
               </text>
-              <text x="59" y="128" textAnchor="middle" fill="#E2E8F0" fontSize="13" fontWeight="800" fontFamily="Cairo">
+              <text x="59" y="128" textAnchor="middle" fill="#E2E8F0" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="13" fontWeight="800" fontFamily="Cairo">
                 {siloBank[0].name}
               </text>
-              <text x="59" y="149" textAnchor="middle" fill="#4ADE80" fontSize="12" fontWeight="800" fontFamily="JetBrains Mono">
+              <text x="59" y="149" textAnchor="middle" fill="#4ADE80" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="12" fontWeight="800" fontFamily="JetBrains Mono">
                 {siloBank[0].stock}
               </text>
               {siloPerBatch && (
-                <text x="59" y="167" textAnchor="middle" fill="#7DD3FC" fontSize="10.5" fontWeight="700" fontFamily="Cairo">
+                <text x="59" y="167" textAnchor="middle" fill="#7DD3FC" paintOrder="stroke" stroke="#083f3b" strokeWidth="2.5" strokeLinejoin="round" fontSize="10.5" fontWeight="700" fontFamily="Cairo">
                   {siloPerBatch}
                 </text>
               )}
@@ -1203,10 +1203,10 @@ export const SynopticPIDCanvas: React.FC<Props> = ({
 
 export const SteelGradient = () => (
           <linearGradient id="steelCyl" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#162434" />
-            <stop offset="32%" stopColor="#2A4058" />
-            <stop offset="68%" stopColor="#1E3044" />
-            <stop offset="100%" stopColor="#0F1A26" />
+            <stop offset="0%" stopColor="#8fa5b1" />
+            <stop offset="32%" stopColor="#c9d6de" />
+            <stop offset="68%" stopColor="#eef2f5" />
+            <stop offset="100%" stopColor="#7e97a6" />
           </linearGradient>
 );
 export { statePalette, SiloArt, FinnedMotor, a11yProps };
