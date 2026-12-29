@@ -82,17 +82,20 @@ export function LineDefs(){
   </>;
 }
 
-// Dashes distinguish missing data from measured zero.
-export function WeightMeter({title,color,x,y,scale=1,value,cached=false,glow=true}:{title:string;color:string;x:number;y:number;scale?:number;value?:number|null;cached?:boolean;glow?:boolean}){
+// Dashes distinguish missing data from measured zero (dimmed: a powered-off LED window).
+export function WeightMeter({title,color,x,y,scale=1,value,cached=false,glow=true,label}:{title:string;color:string;x:number;y:number;scale?:number;value?:number|null;cached?:boolean;glow?:boolean;label?:string}){
   const text=typeof value==='number' && Number.isFinite(value)?value.toFixed(2):null;
   const digits=text?.replace('.','').padStart(5,' ') ?? '-----';
   const width=digits.length*19+(text?6:0);
+  // Labeled readout panel (dose rows): the reading name printed inside the window, like the tank-number badge.
+  const px=label?-34:-31, py=label?-14:-12, pw=label?68:62, ph=label?28:24;
   return <g data-meter={title} transform={`translate(${x},${y}) scale(${scale})`}>
     <title>{`${cached?"الوزن CW · آخر قراءة":title} · كجم · ${text??"---"}`}</title>
-    <rect x="-31" y="-12" width="62" height="24" rx="4" fill="#02070e" stroke="#1e3448" strokeWidth="1.1"/>
-    <path d="M-28 -11H28" stroke="#334f6a" strokeWidth="0.6" opacity="0.5"/>
-    <path d="M-28.5 -6v12" stroke={color} strokeWidth="2.6" strokeLinecap="round" opacity="0.9"/>
-    <g transform={`translate(-25 -9) scale(${53/width} .6)`} filter={text&&glow?'url(#segGlow)':undefined}>
+    <rect x={px} y={py} width={pw} height={ph} rx="5" fill="#02070e" stroke={label?color:"#1e3448"} strokeOpacity={label?.55:1} strokeWidth={label?1.2:1.1}/>
+    <path d={`M${px+3} ${py+1.5}H${-px-3}`} stroke="#334f6a" strokeWidth="0.6" opacity="0.5"/>
+    <path d={`M${px+2.5} -6v12`} stroke={color} strokeWidth="2.6" strokeLinecap="round" opacity="0.9"/>
+    {label && <text y="-5" textAnchor="middle" fill={color} fontSize="9" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">{label}</text>}
+    <g transform={label?`translate(-26 -0.5) scale(${52/width} .45)`:`translate(-25 -9) scale(${53/width} .6)`} opacity={text?1:.32} filter={text&&glow?'url(#segGlow)':undefined}>
       {[...digits].map((ch,i)=><SegDigit key={i} ch={ch} x={i*19+(text && i>=digits.length-2?6:0)} y={0} on={color}/>)}
       {text && <circle cx={(digits.length-2)*19+1} cy={28} r={2.5} fill={color}/>}
     </g>
@@ -128,7 +131,7 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
     <path d="M-32 138V175H-26M32 138V175H26" stroke="#546b7d" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.8"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={58+i*27} scale={0.92} glow={false} title={`${title} · ${n}`} color={color}/>)}
+    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={56+i*33} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }
