@@ -87,7 +87,7 @@ export const HelpButton: React.FC<{ text: string; className?: string }> = ({ tex
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-sky-500 hover:text-sky-400 hover:bg-sky-500/10 ${className || ""}`}
+        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-sky-300 hover:text-sky-100 hover:bg-sky-400/20 ${className || ""}`}
         title="ماذا أفعل هنا؟"
       >
         <HelpCircle className="w-3.5 h-3.5" />
@@ -96,7 +96,7 @@ export const HelpButton: React.FC<{ text: string; className?: string }> = ({ tex
       {open && (
         <span
           role="tooltip"
-          className="absolute right-0 top-full mt-1 z-50 w-56 rounded-lg border border-slate-300 dark:border-[#283D54] bg-white dark:bg-[#0B131D] text-slate-800 dark:text-slate-100 text-[11px] leading-5 p-2 shadow-lg"
+          className="absolute right-0 top-full mt-1 z-50 w-56 rounded-lg border border border-[#1f968a] bg-[#0a4a44] text-[#eafffb] text-[11px] leading-5 p-2 shadow-lg"
         >
           {text}
         </span>
@@ -456,7 +456,7 @@ export const TodayView: React.FC<Props> = ({ notify, hasPerm, plcState, userName
               {c.action && (
                 <button
                   onClick={c.action.go}
-                  className="mt-1 self-start inline-flex items-center gap-1 text-[11px] font-bold text-sky-500 hover:text-sky-400"
+                  className="mt-1 self-start inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-300 hover:text-sky-100"
                 >
                   {c.action.label} <ArrowLeft className="w-3 h-3" />
                 </button>
@@ -518,17 +518,17 @@ export const TodayView: React.FC<Props> = ({ notify, hasPerm, plcState, userName
       {!isGuidedRole && <div className="text-[10.5px] text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>شاشتك الأولى دائماً هنا. ومن هنا:</span>
         {hasPerm("sales.manage") && (
-          <button onClick={() => goto("S7")} className="text-sky-400 hover:text-sky-300 font-bold">
+          <button onClick={() => goto("S7")} className="text-sky-300 hover:text-sky-100 font-extrabold">
             العملاء والموردون وكشوفهم
           </button>
         )}
         {(hasPerm("scada.view") || hasPerm("workorder.view")) && (
-          <button onClick={() => goto(hasPerm("scada.view") ? "F1" : "F2")} className="text-sky-400 hover:text-sky-300 font-bold">
+          <button onClick={() => goto(hasPerm("scada.view") ? "F1" : "F2")} className="text-sky-300 hover:text-sky-100 font-extrabold">
             {hasPerm("scada.view") ? "شاشة الخط" : "أوامر التشغيل"}
           </button>
         )}
         {hasPerm("user.manage") && (
-          <button onClick={() => goto("F6")} className="text-sky-400 hover:text-sky-300 font-bold">
+          <button onClick={() => goto("F6")} className="text-sky-300 hover:text-sky-100 font-extrabold">
             الإدارة (المستخدمون وPLC والسجلات)
           </button>
         )}

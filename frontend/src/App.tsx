@@ -1111,10 +1111,10 @@ export const App: React.FC = () => {
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-bold ${
                 dq === "LIVE"
-                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                  ? "bg-emerald-400/30 border-emerald-300 text-emerald-100"
                   : dq === "STALE" || dq === "CACHED"
-                  ? "bg-amber-500/20 border-amber-400 text-amber-300"
-                  : "bg-red-500/25 border-red-400 text-red-200"
+                  ? "bg-amber-400/30 border-amber-300 text-amber-100"
+                  : "bg-red-400/30 border-red-300 text-red-100"
               }`}
             >
               <Radio className="w-3.5 h-3.5" />
@@ -1130,8 +1130,8 @@ export const App: React.FC = () => {
             <span
               className={`px-2.5 py-1 rounded border font-bold ${
                 plcState.operating_mode === "CONTROL_ENABLED"
-                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
-                  : "bg-sky-500/20 border-sky-400 text-sky-200"
+                  ? "bg-emerald-400/30 border-emerald-300 text-emerald-100"
+                  : "bg-amber-400/30 border-amber-300 text-amber-100"
               }`}
               title={
                 plcState.mode_reason_ar ||
@@ -1404,7 +1404,7 @@ export const App: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <span
               className="inline-flex items-center justify-center w-10 h-10 rounded-2xl"
-              style={{ background: "var(--grad-brand-soft)", border: "1px solid color-mix(in srgb, var(--brand) 28%, var(--line))", color: "var(--brand)" }}
+              style={{ background: "var(--grad-brand-soft)", border: "1px solid color-mix(in srgb, var(--brand-2) 40%, var(--line))", color: "var(--brand-2)" }}
             >
               {activeWorkstation ? <activeWorkstation.icon className="w-5 h-5" /> : null}
             </span>

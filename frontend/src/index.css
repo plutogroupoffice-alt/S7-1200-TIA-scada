@@ -361,7 +361,7 @@
 
   --text: #eafffb;
   --text-2: #c2ece5;
-  --text-muted: #7fb8ad;
+  --text-muted: #9fd8c6;
 
   --brand: #15a39a;
   --brand-2: #5eead4;
@@ -1067,7 +1067,8 @@ textarea {
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .page-title {
-    background: var(--grad-brand);
+    /* تدرّج فاتح فقط — التدرّج الغامق كان يبتلع بداية العنوان على الخلفية */
+    background: linear-gradient(90deg, var(--brand-3), var(--brand-2) 60%, var(--brand-3));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -1121,7 +1122,7 @@ textarea {
 .dark .text-slate-500,
 .dark .dark\:text-slate-500 { color: var(--text-muted) !important; }
 .dark .text-slate-400,
-.dark .dark\:text-slate-400 { color: #93c9bb !important; }
+.dark .dark\:text-slate-400 { color: #a5d6c5 !important; }
 .dark .text-slate-600,
 .dark .dark\:text-slate-600 { color: var(--text-2) !important; }
 .dark .text-slate-300,
@@ -1134,6 +1135,12 @@ textarea {
 .dark .dark\:text-slate-800,
 .dark .text-slate-900,
 .dark .dark\:text-slate-900 { color: var(--text) !important; }
+.dark .text-sky-400,
+.dark .dark\:text-sky-400 { color: #7dd3fc !important; }
+.dark .text-sky-500,
+.dark .dark\:text-sky-500 { color: #38bdf8 !important; }
+.dark .text-sky-600,
+.dark .dark\:text-sky-600 { color: #38bdf8 !important; }
 
 .dark input,
 .dark select,

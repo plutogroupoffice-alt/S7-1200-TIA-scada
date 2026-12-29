@@ -1,5 +1,5 @@
 """Pluto Group SCADA System."""
 
-__version__ = "3.0.14"
+__version__ = "3.0.15"
 __product__ = "Pluto Group SCADA System"
 __product_en__ = "Pluto Group SCADA System"
