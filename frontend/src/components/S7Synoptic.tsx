@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type MouseEvent, type KeyboardEvent} from 'react';
 import {AlertTriangle, CheckCircle2, Info, Radio, Tag} from 'lucide-react';
-import {LineDefs,MachineArt,DoseBin,WeightMeter,meters} from './LineEquipment';
+import {LineDefs,MachineArt,DoseBin,WeightMeter} from './LineEquipment';
 import {a11yProps,SiloArt} from './SynopticPIDCanvas';
 import {addresses,chargeGate,chargeSourceName} from './LineReview';
 import type {ChargeRoute,DoseReadback,LineQuality} from './LineStream';
@@ -144,7 +144,7 @@ export function S7Synoptic({
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
       <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
-      <g className="s7-caption" transform={`translate(${longAuger?235:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
+      <g className="s7-caption" transform={`translate(${longAuger?392:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
         {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
         {label(kind==='gate'?0:4,4.5,fault?'أوفرلود':tagsShown?q:title,kind==='gate'?11:11.6,'#F8FAFC')}
@@ -185,15 +185,15 @@ export function S7Synoptic({
   return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
-      <svg viewBox="-96 -54 1881 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
+      <svg viewBox="-96 -54 1913 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
         <defs><LineDefs/></defs>
-        <rect x="-96" y="-54" width="1881" height="794" fill="url(#lineBackdrop)"/>
-        <rect x="-96" y="-54" width="1881" height="794" fill="url(#lineGrid)"/>
+        <rect x="-96" y="-54" width="1913" height="794" fill="url(#lineBackdrop)"/>
+        <rect x="-96" y="-54" width="1913" height="794" fill="url(#lineGrid)"/>
         {[
           {x:-89,w:376,title:'الاستقبال والجرش',h:780},
-          {x:293,w:929,title:'التنسيب والوزن والخلط',h:780},
-          {x:1228,w:310,title:'الغربلة والطحن',h:795},
-          {x:1589,w:189,title:'التوزيع النهائي',h:780},
+          {x:293,w:917,title:'التنسيب والوزن والخلط',h:780},
+          {x:1216,w:369,title:'الغربلة والطحن',h:795},
+          {x:1591,w:222,title:'التوزيع النهائي',h:780},
         ].map(({x,w,title,h},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
           <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
@@ -203,7 +203,8 @@ export function S7Synoptic({
           <path d={`M12 40H${w-12}`} stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2"/>
         </g>)}
         {pipe('M-38 635H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
-        {pipe('M35 61H116V173',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
+        {pipe('M35 61H116V104',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
+        {running('saq_1')&&out('gt_1')===true && pipe('M116 137V173',true,'gt_1-to-raw-bin')}
         {pipe('M116 61V50H376',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
         {pipe('M116 289V449',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
         {pipe('M116 552V558H197V61',running('saq_3'),'fine-bin-to-saq_3')}
@@ -224,10 +225,11 @@ export function S7Synoptic({
           return <g key={k}>
             {k<6 && <>
               {/* One clean vertical riser per tank; both collectors tap it with their own gate. */}
-              {pipe(`M${x} 64V150`,transferEnabled('srw_2',`gt_${k+2}`),
+              {pipe(`M${x} 60V93`,transferEnabled('srw_2',`gt_${k+2}`),
                 `srw_2-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===1)}
-              {pipe(`M${x} 150V212`,transferEnabled('srw_3',`gt_${k+8}`)||transferEnabled('srw_2',`gt_${k+2}`),
+              {pipe(`M${x} 160V178`,transferEnabled('srw_3',`gt_${k+8}`),
                 `srw_3-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===4)}
+              {transferEnabled('srw_2',`gt_${k+2}`) && pipe(`M${x} 126V212`,true,`gt_${k+2}-to-tk_${k+1}`)}
               {gate(k+2,x,100)}{gate(k+8,x,185)}
             </>}
             {onTankSettings ? <g data-upper-tank={k+1} role="button" tabIndex={0} aria-haspopup="menu"
@@ -245,36 +247,29 @@ export function S7Synoptic({
         {machine('sarena',1030,66,'سرينة 1','horn')}
         {machine('Q_SIREN_2',1130,66,'سرينة 2','horn')}
         {/* Paneled pyramidal weigher hopper: deep cone faces converging to the outlet neck */}
-        <path d="M302 445H1216L721 555H657Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
-        <path d="M302 445H689V555H657Z" fill="#0b3b3a" opacity="0.14" pointerEvents="none"/>
-        <path d="M689 445H1216L721 555H689Z" fill="#ffffff" opacity="0.10" pointerEvents="none"/>
-        <path d="M450 449L664 551M600 449L679 551M780 449L699 551M950 449L714 551" stroke="#546b7d" strokeWidth="2" opacity="0.55" fill="none" pointerEvents="none"/>
-        <rect x="299" y="442" width="920" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
-        <rect x="659" y="555" width="60" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+        <path d="M310 445H1208L789 555H729Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <path d="M310 445H650L734 555H729Z" fill="#0b3b3a" opacity="0.10" pointerEvents="none"/>
+        <path d="M868 445H1208L789 555H784Z" fill="#ffffff" opacity="0.08" pointerEvents="none"/>
+        <path d="M452 449L737 551M612 449L753 551M906 449L765 551M1066 449L781 551" stroke="#546b7d" strokeWidth="2" opacity="0.5" fill="none" pointerEvents="none"/>
+        <rect x="307" y="442" width="904" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
+        <rect x="729" y="555" width="60" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
         {/* CW weight printed plainly on the cone body */}
         <g data-meter="الوزن الحي CW">
           <title>{`${!live&&image?"الوزن CW · آخر قراءة":'الوزن الحي CW'} · كجم · ${typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):"---"}`}</title>
-          <text x="689" y="486" textAnchor="middle" fill="#4a6b7a" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">CW</text>
-          <text x="689" y="508" textAnchor="middle" fill="#33505e" fontSize="15" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
-          <text x="689" y="542" textAnchor="middle" fill="#9a3412" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="34" fontWeight="900" fontFamily="JetBrains Mono, monospace">{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</text>
-          <text x="770" y="542" fill="#33505e" fontSize="15" fontWeight="700" fontFamily="Cairo, system-ui, sans-serif">كجم</text>
+          <text x="759" y="480" textAnchor="middle" fill="#4a6b7a" fontSize="14" fontWeight="900" letterSpacing="3" fontFamily="JetBrains Mono, monospace">CW</text>
+          <text x="759" y="504" textAnchor="middle" fill="#1e3a47" fontSize="20" fontWeight="900" stroke="#e8eff3" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
+          <text x="759" y="542" textAnchor="middle" fill="#8f2d0c" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="42" fontWeight="900" stroke="#eef3f6" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace"><tspan>{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</tspan><tspan dx="12" fontSize="18" fontWeight="800" fill="#33505e" fontFamily="Cairo, system-ui, sans-serif">كجم</tspan></text>
         </g>
-        {/* Compact color legend inside empty canvas space */}
-        <g transform="translate(332 540)">
-          <rect width="176" height="98" fill="#06423e" fillOpacity=".92" stroke="#7fd1c8" rx="10"/>
-          {meters.map(([title,color],i)=><g key={title} transform={`translate(0 ${21+i*28})`}>
-            <rect x="16" y="-3" width="24" height="4" fill={color} rx="2"/>
-            {label(110,4,title+' (كجم)',14,color)}
-          </g>)}
-        </g>
-        {pipe('M689 521V708H1250V63H1370V621H1550V61H1635V132')}
+        {pipe('M759 569V708H1234V63H1370V621H1550V61H1635V132')}
                 <g pointerEvents="none">
-          <rect x="632" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="774" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="632" y="692" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
+          <rect x="737" y="562" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <polygon points="737,679 781,679 772,704 746,704" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
+          <rect x="702" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="844" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="702" y="692" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
         </g>
-        {gate(14,689,576)}{machine('mix_1',689,634,'خلاط 1','mix',100)}{gate(15,689,708)}
-        {screw(6,914,708,618)}{lift(4,1250,60,738,.56)}
+        {gate(14,759,584)}{machine('mix_1',759,634,'خلاط 1','mix',100)}{gate(15,759,708)}
+        {screw(6,917,708,582)}{lift(4,1234,60,738,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -301,8 +296,8 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1370,556,'خلاط 2','mix',100)}{screw(7,1429,621,183)}
-        {lift(5,1550,60,653,.60,true)}{screw(8,1600,61,70)}
+        {machine('mix_2',1412,556,'خلاط 2','mix',100)}{screw(7,1429,621,183)}
+        {lift(5,1550,60,653,.60,true)}{screw(8,1616,61,70)}
         {pipe('M1635 132V228',outletRoute===false && out('srw_8'))}
         {pipe('M1635 132H1730V228',outletRoute===true && out('srw_9'))}
         {gate(16,1627,132)}{screw(9,1706,132,88)}
