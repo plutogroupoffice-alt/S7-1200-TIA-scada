@@ -185,15 +185,15 @@ export function S7Synoptic({
   return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
-      <svg viewBox="-96 -54 1696 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
+      <svg viewBox="-96 -54 1836 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
         <defs><LineDefs/></defs>
-        <rect x="-96" y="-54" width="1696" height="794" fill="url(#lineBackdrop)"/>
-        <rect x="-96" y="-54" width="1696" height="794" fill="url(#lineGrid)"/>
+        <rect x="-96" y="-54" width="1836" height="794" fill="url(#lineBackdrop)"/>
+        <rect x="-96" y="-54" width="1836" height="794" fill="url(#lineGrid)"/>
         {[
           {x:-89,w:376,title:'الاستقبال والجرش'},
-          {x:293,w:789,title:'التنسيب والوزن والخلط'},
-          {x:1088,w:310,title:'الغربلة والطحن'},
-          {x:1404,w:189,title:'التوزيع النهائي'},
+          {x:293,w:929,title:'التنسيب والوزن والخلط'},
+          {x:1228,w:310,title:'الغربلة والطحن'},
+          {x:1544,w:189,title:'التوزيع النهائي'},
         ].map(({x,w,title},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
           <rect width={w} height="780" rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
@@ -214,13 +214,13 @@ export function S7Synoptic({
         {machine('mill_1',116,384,'مجرشة 1','mill',94)}
         {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55)}
         {lift(2,262,135,708,.54,true)}{screw(4,206,694,102)}
-        {screw(2,535,50,470)}{screw(3,535,129,470)}
-        <rect x="295" y="191" width="471" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
-        <rect x="769" y="191" width="311" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
-        {label(535,22,'الخزانات العلوية',15,'#e6fffa')}
-        {label(925,180,'الخزانات الأرضية',15,'#fde68a')}
+        {screw(2,565,50,520)}{screw(3,565,129,520)}
+        <rect x="300" y="191" width="540" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
+        <rect x="850" y="191" width="350" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
+        {label(565,22,'الخزانات العلوية',15,'#e6fffa')}
+        {label(1015,180,'الخزانات الأرضية',15,'#fde68a')}
         {Array.from({length:10},(_,k)=>{
-          const x=338+78*k;
+          const x=340+90*k;
           return <g key={k}>
             {k<6 && <>
               {/* One clean vertical riser per tank; both collectors tap it with their own gate. */}
@@ -245,8 +245,8 @@ export function S7Synoptic({
         {machine('sarena',882,66,'سرينة 1','horn')}
         {machine('Q_SIREN_2',986,66,'سرينة 2','horn')}
         {/* Brushed steel weigher hopper */}
-        <path d="M302 445H1076V456L743 521H635L302 456Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
-        <rect x="299" y="442" width="780" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
+        <path d="M302 445H1216V456L743 521H635L302 456Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <rect x="299" y="442" width="920" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
         <path d="M412 451L620 516M966 451L758 516" stroke="#33505c" strokeWidth="3.5" opacity="0.5"/>
         {/* Precision CW Scale Instrument */}
         <rect x="508" y="449" width="362" height="72" rx="12" fill="url(#scaleBezel)" stroke="#f59e0b" strokeWidth="1.8"/>
@@ -264,24 +264,24 @@ export function S7Synoptic({
             {label(110,4,title+' (كجم)',14,color)}
           </g>)}
         </g>
-        {pipe('M689 521V688H1110V63H1230V638H1370V61H1450V132')}
+        {pipe('M689 521V688H1250V63H1370V638H1510V61H1590V132')}
         {gate(14,689,544)}{machine('mix_1',689,596,'خلاط 1','mix',100)}{gate(15,689,662)}
-        {screw(6,891,690,420)}{lift(4,1110,60,702,.56)}
-        {machine('vaib_1',1212,61,'الغربال','screen',95)}
-        {silo(1230,130,126,'خزان الطحن')}
-        {machine('f_mill_2',1230,278,'فيدر 2','screw')}
-        {machine('mill_2',1230,359,'مطحنة 2','mill',76)}
-        {pipe('M1257 359H1312V429M1312 501V527H1230')}
-        {machine('BLAWER',1312,359,'بلاور','fan',69)}
-        <g transform="translate(1312 420)">
+        {screw(6,891,690,420)}{lift(4,1250,60,702,.56)}
+        {machine('vaib_1',1352,61,'الغربال','screen',95)}
+        {silo(1370,130,126,'خزان الطحن')}
+        {machine('f_mill_2',1370,278,'فيدر 2','screw')}
+        {machine('mill_2',1370,359,'مطحنة 2','mill',76)}
+        {pipe('M1397 359H1452V429M1452 501V527H1370')}
+        {machine('BLAWER',1452,359,'بلاور','fan',69)}
+        <g transform="translate(1452 420)">
           <path d="M-25 0H25V30L6 71H-6L-25 30Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
           <path d="M-28 0H28M-26 30H26" stroke="#546b7d" strokeWidth="3.5" strokeLinecap="round"/>
           <circle cy="84" r="13" fill="#08131f" stroke="#89a1b5" strokeWidth="2.8"/>
           <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#546b7d" strokeWidth="2"/>
           {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#ffffff')}
         </g>
-        {oilPipe('M1247 488V529',false)}
-        <g transform="translate(1220 488)" data-equipment="oil-pump-unmapped">
+        {oilPipe('M1387 488V529',false)}
+        <g transform="translate(1360 488)" data-equipment="oil-pump-unmapped">
           <title>مضخة حقن الزيت إلى الخلاط ٢؛ لا يوجد لها عنوان خرج معتمد في خريطة I/O الحالية، لذلك لا تعرض حالة تشغيل</title>
           <MachineArt kind="pump" w={58} c="#475f75" run={false} fault={false} live={true}/>
           <g transform="translate(0 -34)">
@@ -293,13 +293,13 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1230,562,'خلاط 2','mix',100)}{screw(7,1291,639,136)}
-        {lift(5,1370,60,653,.60,true)}{screw(8,1422,61,70)}
-        {pipe('M1450 132V228',outletRoute===false && out('srw_8'))}
-        {pipe('M1450 132H1545V228',outletRoute===true && out('srw_9'))}
-        {gate(16,1442,132)}{screw(9,1521,132,88)}
-        {silo(1450,228,190,'نهائي 1')}{silo(1545,228,190,'نهائي 2')}
-        {label(1450,446,'الإكسترودر',13,'#d9fbf5')}{label(1545,446,'المكبس',13,'#d9fbf5')}
+        {machine('mix_2',1370,562,'خلاط 2','mix',100)}{screw(7,1431,639,136)}
+        {lift(5,1510,60,653,.60,true)}{screw(8,1562,61,70)}
+        {pipe('M1590 132V228',outletRoute===false && out('srw_8'))}
+        {pipe('M1590 132H1685V228',outletRoute===true && out('srw_9'))}
+        {gate(16,1582,132)}{screw(9,1661,132,88)}
+        {silo(1590,228,190,'نهائي 1')}{silo(1685,228,190,'نهائي 2')}
+        {label(1590,446,'الإكسترودر',13,'#d9fbf5')}{label(1685,446,'المكبس',13,'#d9fbf5')}
       </svg>
     </div>
 
