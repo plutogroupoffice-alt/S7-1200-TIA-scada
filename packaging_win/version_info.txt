@@ -20,12 +20,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'Pluto Group'),
             StringStruct('FileDescription', 'Pluto Group SCADA Runtime Control Center'),
-            StringStruct('FileVersion', '3.0.10.0'),
+            StringStruct('FileVersion', '3.0.11.0'),
             StringStruct('InternalName', 'PLUTO SCADA'),
             StringStruct('LegalCopyright', 'Copyright (c) Pluto Group'),
             StringStruct('OriginalFilename', 'PLUTO SCADA.exe'),
             StringStruct('ProductName', 'Pluto Group SCADA System'),
-            StringStruct('ProductVersion', '3.0.10'),
+            StringStruct('ProductVersion', '3.0.11'),
           ]
         )
       ]

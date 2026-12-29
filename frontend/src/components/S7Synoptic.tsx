@@ -139,7 +139,7 @@ export function S7Synoptic({
     const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
-    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?67:42;
+    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?60:42;
     return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
@@ -244,26 +244,22 @@ export function S7Synoptic({
 
         {machine('sarena',882,66,'سرينة 1','horn')}
         {machine('Q_SIREN_2',986,66,'سرينة 2','horn')}
-        {/* Weigher support frame: legs, cross-bracing and floor beam ground the hopper */}
-        <g pointerEvents="none">
-          {[318,566,952,1200].map((lx)=><rect key={lx} x={lx-6} y="456" width="12" height="264" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>)}
-          <path d="M324 714L560 580M560 714L324 580M958 714L1194 580M1194 714L958 580" stroke="#546b7d" strokeWidth="5" opacity="0.65" fill="none"/>
-          <rect x="302" y="720" width="914" height="10" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-        </g>
-        {/* Pyramidal weigher hopper: paneled cone faces converging to the outlet neck */}
-        <path d="M302 445H1216L728 521H650Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
-        <path d="M302 445H689V521H650Z" fill="#0b3b3a" opacity="0.14" pointerEvents="none"/>
-        <path d="M689 445H1216L728 521H689Z" fill="#ffffff" opacity="0.10" pointerEvents="none"/>
-        <path d="M450 449L660 519M600 449L675 519M689 447V521M780 449L703 519M950 449L718 519" stroke="#546b7d" strokeWidth="2" opacity="0.55" fill="none" pointerEvents="none"/>
+        {/* Paneled pyramidal weigher hopper: deep cone faces converging to the outlet neck */}
+        <path d="M302 445H1216L723 530H655Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <path d="M302 445H689V530H655Z" fill="#0b3b3a" opacity="0.14" pointerEvents="none"/>
+        <path d="M689 445H1216L723 530H689Z" fill="#ffffff" opacity="0.10" pointerEvents="none"/>
+        <path d="M450 449L665 526M600 449L680 526M689 447V530M780 449L698 526M950 449L713 526" stroke="#546b7d" strokeWidth="2" opacity="0.55" fill="none" pointerEvents="none"/>
         <rect x="299" y="442" width="920" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
-        <rect x="652" y="521" width="74" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-        {/* Precision CW Scale Instrument */}
+        <rect x="657" y="530" width="64" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+        {/* Precision CW Scale Instrument, mounted on the cone face */}
+        <g transform="translate(0 16)">
         <rect x="508" y="449" width="362" height="72" rx="12" fill="url(#scaleBezel)" stroke="#f59e0b" strokeWidth="1.8"/>
         <rect x="515" y="456" width="118" height="58" fill="#0d1e30" rx="8" stroke="#22415c" strokeWidth="1.1"/>
         {[641,859].map(x=><g key={x}><circle cx={x} cy="461" r="2.2" fill="#7c96ad"/><circle cx={x} cy="509" r="2.2" fill="#7c96ad"/></g>)}
         {label(574,479,'ميزان التنسيب',14,'#cbd5e1')}
         {label(574,503,'CW',18,'#fbbf24')}
         <WeightMeter value={weightKg} cached={!live && !!image} title="الوزن الحي CW" x={725} y={485} scale={2.7} color="#fbbf24"/>
+        </g>
         {label(826,491,'كجم',16,'#94a3b8')}
         {/* Compact color legend inside empty canvas space */}
         <g transform="translate(332 540)">
@@ -275,11 +271,11 @@ export function S7Synoptic({
         </g>
         {pipe('M689 521V694H1250V63H1370V621H1510V61H1590V132')}
                 <g pointerEvents="none">
-          <rect x="632" y="630" width="12" height="90" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="774" y="630" width="12" height="90" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="632" y="688" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
+          <rect x="632" y="662" width="12" height="56" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="774" y="662" width="12" height="56" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="632" y="692" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
         </g>
-        {gate(14,689,542)}{machine('mix_1',689,606,'خلاط 1','mix',100)}{gate(15,689,700)}
+        {gate(14,689,556)}{machine('mix_1',689,618,'خلاط 1','mix',100)}{gate(15,689,704)}
         {screw(6,1118,694,210)}{lift(4,1250,60,724,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
