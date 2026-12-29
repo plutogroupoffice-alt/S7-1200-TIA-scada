@@ -136,16 +136,16 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   </g>;
 }
 
-type Props={liftScale?:number;motorLeft?:boolean;mixerGate?:boolean;compactMix?:boolean;kind:'gate'|'lift'|'screw'|'mill'|'mix'|'fan'|'pump'|'screen'|'horn';w:number;c:string;run:boolean;fault:boolean;live:boolean};
-export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,kind,w,c,run,fault,live}:Props){
+type Props={liftScale?:number;motorLeft?:boolean;mixerGate?:boolean;compactMix?:boolean;motorRight?:boolean;beacon?:boolean;kind:'gate'|'lift'|'screw'|'mill'|'mix'|'fan'|'pump'|'screen'|'horn';w:number;c:string;run:boolean;fault:boolean;live:boolean};
+export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRight,beacon,kind,w,c,run,fault,live}:Props){
   const trim=c;
   const motor=(x:number,y:number,scale:number)=><FinnedMotor x={x} y={y} scale={scale} run={run} fault={fault} isLive={live}/>;
   const spin=run?'anim-gear-cw':'';
   const activeAccent=fault?'#fb7185':run?'#34d399':'#647c92';
   switch(kind){
     case 'lift':return <g transform={`scale(${liftScale}) translate(-260 -62)`} data-lift-height={w}><BucketElevator height={w/liftScale} motorLeft={motorLeft} run={run} fault={fault} isLive={live} stroke={c}/></g>;
-    case 'screw':return <g transform={`scale(${w/470} .58) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact/></g>;
-    case 'mix':return <g transform={`scale(${compactMix?.60:.62} ${compactMix?.68:.70}) translate(-670 -396)`}><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
+    case 'screw':return <g transform={`scale(${w/470} .58) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact motorRight={motorRight}/></g>;
+    case 'mix':return <g transform={`scale(${compactMix?.60:.62} ${compactMix?.68:.64}) translate(-670 -396)`}><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
     case 'mill':return <g data-machine-art="hammer-mill">
       <path d="M-19 -31H19L13 -18H-13Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.8"/>
       <path d="M-23 -18A23 23 0 1 1 -4 23H-15Q-23 23 -23 15Z" fill="url(#binBody)" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.4"/>
@@ -156,7 +156,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,kind,w,c,
         <path d="M0 -13V-4M0 4V13M-13 0H-4M4 0H13M-9 -9L-3 -3M3 3L9 9M9 -9L3 -3M-3 3L-9 9" stroke={activeAccent} strokeWidth="2.4" strokeLinecap="round"/>
       </g>
       <path d="M-13 19V26M13 19V26M-24 26H22" stroke={edge} strokeWidth="2.6" strokeLinecap="round"/>
-      <g transform="translate(27 8) scale(.3)">{motor(0,0,1)}</g>
+      <g transform="translate(-27 8) scale(.3)">{motor(0,0,1)}</g>
       {fault && <path d="M-7 -38L0 -29L7 -38" fill="none" stroke="#fda4af" strokeWidth="2.5" strokeLinecap="round"/>}
     </g>;
     case 'fan':return <g data-machine-art="centrifugal-blower">
@@ -189,11 +189,24 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,kind,w,c,
       <rect x="-52" y="-10" width="104" height="20" rx="2" fill="url(#sieveMesh)"/>
       <path d="M-56 0H56" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.6"/>{motor(-15,-9,.5)}
     </g>;
-    case 'horn':return <>
-      {run && [28,35,42].map(r=><path key={r} d={`M${-r} -21q-13 15 0 30M${r} -21q13 15 0 30`} fill="none" stroke={c} strokeWidth="2.2" strokeLinecap="round" opacity={1-(r-24)/24}/>)}
-      <path d="M-20 5V-5A20 20 0 0 1 20 -5V5Z" fill={run?c:'url(#lineSteel)'} stroke={run?'#fde68a':edge} strokeWidth="2"/>
-      <path d="M-26 8H26M-17 15H17M-11 22H11" stroke={run?c:'#5b768e'} strokeWidth="4.5" strokeLinecap="round"/>
-    </>;
+    case 'horn':return beacon ? <g data-siren="rotating-beacon">
+      {/* Siren 2: ambulance-style rotating beacon — base, dome and a spinning reflector */}
+      {run && <circle cx="0" cy="-4" r="27" fill={c} fillOpacity="0.16" pointerEvents="none"/>}
+      <rect x="-17" y="9" width="34" height="8" rx="2" fill="url(#lineSteel)" stroke={edge} strokeWidth="1.5"/>
+      <path d="M-16 9A16 16 0 0 1 16 9Z" fill={run?c:'url(#lineSteel)'} stroke={run?'#fecaca':edge} strokeWidth="1.8"/>
+      <g className={run?'anim-gear-cw':''} transform="translate(0 4)">
+        <path d="M0 0L8 -4L8 4Z" fill={run?'#fff1f2':'#9db4c2'} opacity="0.95"/>
+        <path d="M0 0L-8 -4L-8 4Z" fill={run?'#fecaca':'#71879a'} opacity="0.95"/>
+        <circle r="3" fill="url(#shaftSteel)" stroke={edge} strokeWidth="0.8"/>
+      </g>
+    </g> : <g data-siren="megaphone">
+      {/* Siren 1: big megaphone horn pointing right */}
+      {run && [24,32,40].map(r=><path key={r} d={`M${14+r*.55} ${-r*.62}q10 ${r*.62} 0 ${r*1.24}`} fill="none" stroke={c} strokeWidth="2.2" strokeLinecap="round" opacity={1-(r-20)/26}/>)}
+      <path d="M-20 -5L13 -13V13L-20 5Z" fill={run?c:'url(#lineSteel)'} stroke={run?'#fde68a':edge} strokeWidth="2" strokeLinejoin="round"/>
+      <ellipse cx="14" cy="0" rx="4.5" ry="13" fill={run?'#7f1d1d':'#54707f'} stroke={run?'#fde68a':edge} strokeWidth="1.4"/>
+      <path d="M-20 -5V5" stroke={edge} strokeWidth="3" strokeLinecap="round"/>
+      <path d="M-13 5L-9 17H3L-3 6Z" fill={run?c:'url(#lineSteel)'} stroke={run?'#fde68a':edge} strokeWidth="1.6" strokeLinejoin="round"/>
+    </g>;
     case 'gate':return <>
       <rect x={-w/2} y="-14" width={w} height="28" fill="transparent"/>
       <g transform={mixerGate ? `scale(${w/241} .8) translate(-735 -476)` : `scale(${w/146} .8) translate(-445 -285)`}>

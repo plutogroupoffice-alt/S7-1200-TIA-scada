@@ -139,11 +139,11 @@ export function S7Synoptic({
     const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
-    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?60:42;
-    return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
+    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:name==='srw_6'?-24:(name.startsWith('gt_')&&Number(name.slice(3))>=8&&Number(name.slice(3))<=13)?17:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?58:42;
+    return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} style={kind==='horn'&&!run&&!fault?{opacity:0,pointerEvents:'none'}:undefined} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
-      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} compactMix={name==='mix_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
+      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
       <g className="s7-caption" transform={`translate(${longAuger?235:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
         {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
@@ -155,7 +155,7 @@ export function S7Synoptic({
       </g>
     </g>;
   }
-  const gate=(n:number,x:number,y:number)=>machine(`gt_${n}`,x,y,`G${n}`,'gate',n===15?152:n===14?104:68);
+  const gate=(n:number,x:number,y:number)=>machine(`gt_${n}`,x,y,`G${n}`,'gate',n===15?152:n===14?104:(n>=2&&n<=13)?86:68);
   const screw=(n:number,x:number,y:number,w:number)=>machine(`srw_${n}`,x,y,`بريمة ${n}`,'screw',w);
   const lift=(n:number,x:number,y:number,end:number,scale:number,left=false)=>machine(`saq_${n}`,x,y,`ساقية ${n}`,'lift',end-y,scale,left);
   const out=(name:string)=>image?.[addresses[name]];
@@ -185,17 +185,17 @@ export function S7Synoptic({
   return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
-      <svg viewBox="-96 -54 1836 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
+      <svg viewBox="-96 -54 1881 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
         <defs><LineDefs/></defs>
-        <rect x="-96" y="-54" width="1836" height="794" fill="url(#lineBackdrop)"/>
-        <rect x="-96" y="-54" width="1836" height="794" fill="url(#lineGrid)"/>
+        <rect x="-96" y="-54" width="1881" height="794" fill="url(#lineBackdrop)"/>
+        <rect x="-96" y="-54" width="1881" height="794" fill="url(#lineGrid)"/>
         {[
-          {x:-89,w:376,title:'الاستقبال والجرش'},
-          {x:293,w:929,title:'التنسيب والوزن والخلط'},
-          {x:1228,w:310,title:'الغربلة والطحن'},
-          {x:1544,w:189,title:'التوزيع النهائي'},
-        ].map(({x,w,title},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
-          <rect width={w} height="780" rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
+          {x:-89,w:376,title:'الاستقبال والجرش',h:780},
+          {x:293,w:929,title:'التنسيب والوزن والخلط',h:780},
+          {x:1228,w:310,title:'الغربلة والطحن',h:795},
+          {x:1589,w:189,title:'التوزيع النهائي',h:780},
+        ].map(({x,w,title,h},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
+          <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
           <rect x={w-42} y="8" width="32" height="24" rx="6" fill="#064e4a" stroke="#5cc9bd" strokeWidth="1"/>
           {label(w-26,25,`0${i+1}`,13,'#99f6e4')}
@@ -207,14 +207,14 @@ export function S7Synoptic({
         {pipe('M116 61V50H376',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
         {pipe('M116 289V449',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
         {pipe('M116 552V558H197V61',running('saq_3'),'fine-bin-to-saq_3')}
-        {pipe('M185 679H262V129H376',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
-        {lift(1,35,60,668,.62)}{screw(1,-38,635,84)}{gate(1,116,111)}
+        {pipe('M185 679H262V150H376',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
+        {lift(1,35,60,668,.62,true)}{screw(1,-38,635,84)}{gate(1,116,111)}
         {silo(116,171,118,'خام خشن')}
         {machine('f_mill_1',116,307,'فيدر 1','screw')}
         {machine('mill_1',116,384,'مجرشة 1','mill',94)}
-        {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55)}
+        {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55,true)}
         {lift(2,262,135,708,.54,true)}{screw(4,185,679,102)}
-        {screw(2,565,50,520)}{screw(3,565,129,520)}
+        {screw(2,565,50,520)}{screw(3,565,150,520)}
         <rect x="300" y="191" width="540" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
         <rect x="850" y="191" width="350" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
         {label(565,22,'الخزانات العلوية',15,'#e6fffa')}
@@ -224,11 +224,11 @@ export function S7Synoptic({
           return <g key={k}>
             {k<6 && <>
               {/* One clean vertical riser per tank; both collectors tap it with their own gate. */}
-              {pipe(`M${x} 64V212`,transferEnabled('srw_2',`gt_${k+2}`),
+              {pipe(`M${x} 64V150`,transferEnabled('srw_2',`gt_${k+2}`),
                 `srw_2-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===1)}
-              {pipe(`M${x} 132V212`,transferEnabled('srw_3',`gt_${k+8}`),
+              {pipe(`M${x} 150V212`,transferEnabled('srw_3',`gt_${k+8}`)||transferEnabled('srw_2',`gt_${k+2}`),
                 `srw_3-to-tk_${k+1}`,selected?.tank===k+1 && selected.source===4)}
-              {gate(k+2,x,100)}{gate(k+8,x,158)}
+              {gate(k+2,x,100)}{gate(k+8,x,185)}
             </>}
             {onTankSettings ? <g data-upper-tank={k+1} role="button" tabIndex={0} aria-haspopup="menu"
               aria-label={`إعدادات الخزان ${k+1}`} aria-expanded={tankMenu?.tank===k+1} className="cursor-context-menu"
@@ -242,25 +242,23 @@ export function S7Synoptic({
           </g>;
         })}
 
-        {machine('sarena',882,66,'سرينة 1','horn')}
-        {machine('Q_SIREN_2',986,66,'سرينة 2','horn')}
+        {machine('sarena',1030,66,'سرينة 1','horn')}
+        {machine('Q_SIREN_2',1130,66,'سرينة 2','horn')}
         {/* Paneled pyramidal weigher hopper: deep cone faces converging to the outlet neck */}
-        <path d="M302 445H1216L723 530H655Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
-        <path d="M302 445H689V530H655Z" fill="#0b3b3a" opacity="0.14" pointerEvents="none"/>
-        <path d="M689 445H1216L723 530H689Z" fill="#ffffff" opacity="0.10" pointerEvents="none"/>
-        <path d="M450 449L665 526M600 449L680 526M689 447V530M780 449L698 526M950 449L713 526" stroke="#546b7d" strokeWidth="2" opacity="0.55" fill="none" pointerEvents="none"/>
+        <path d="M302 445H1216L721 555H657Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <path d="M302 445H689V555H657Z" fill="#0b3b3a" opacity="0.14" pointerEvents="none"/>
+        <path d="M689 445H1216L721 555H689Z" fill="#ffffff" opacity="0.10" pointerEvents="none"/>
+        <path d="M450 449L664 551M600 449L679 551M780 449L699 551M950 449L714 551" stroke="#546b7d" strokeWidth="2" opacity="0.55" fill="none" pointerEvents="none"/>
         <rect x="299" y="442" width="920" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
-        <rect x="657" y="530" width="64" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-        {/* Precision CW Scale Instrument, mounted on the cone face */}
-        <g transform="translate(0 16)">
-        <rect x="508" y="449" width="362" height="72" rx="12" fill="url(#scaleBezel)" stroke="#f59e0b" strokeWidth="1.8"/>
-        <rect x="515" y="456" width="118" height="58" fill="#0d1e30" rx="8" stroke="#22415c" strokeWidth="1.1"/>
-        {[641,859].map(x=><g key={x}><circle cx={x} cy="461" r="2.2" fill="#7c96ad"/><circle cx={x} cy="509" r="2.2" fill="#7c96ad"/></g>)}
-        {label(574,479,'ميزان التنسيب',14,'#cbd5e1')}
-        {label(574,503,'CW',18,'#fbbf24')}
-        <WeightMeter value={weightKg} cached={!live && !!image} title="الوزن الحي CW" x={725} y={485} scale={2.7} color="#fbbf24"/>
+        <rect x="659" y="555" width="60" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+        {/* CW weight printed plainly on the cone body */}
+        <g data-meter="الوزن الحي CW">
+          <title>{`${!live&&image?"الوزن CW · آخر قراءة":'الوزن الحي CW'} · كجم · ${typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):"---"}`}</title>
+          <text x="689" y="486" textAnchor="middle" fill="#4a6b7a" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">CW</text>
+          <text x="689" y="508" textAnchor="middle" fill="#33505e" fontSize="15" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
+          <text x="689" y="542" textAnchor="middle" fill="#9a3412" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="34" fontWeight="900" fontFamily="JetBrains Mono, monospace">{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</text>
+          <text x="770" y="542" fill="#33505e" fontSize="15" fontWeight="700" fontFamily="Cairo, system-ui, sans-serif">كجم</text>
         </g>
-        {label(826,491,'كجم',16,'#94a3b8')}
         {/* Compact color legend inside empty canvas space */}
         <g transform="translate(332 540)">
           <rect width="176" height="98" fill="#06423e" fillOpacity=".92" stroke="#7fd1c8" rx="10"/>
@@ -269,14 +267,14 @@ export function S7Synoptic({
             {label(110,4,title+' (كجم)',14,color)}
           </g>)}
         </g>
-        {pipe('M689 521V694H1250V63H1370V621H1510V61H1590V132')}
+        {pipe('M689 521V708H1250V63H1370V621H1550V61H1635V132')}
                 <g pointerEvents="none">
-          <rect x="632" y="662" width="12" height="56" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="774" y="662" width="12" height="56" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="632" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <rect x="774" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
           <rect x="632" y="692" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
         </g>
-        {gate(14,689,556)}{machine('mix_1',689,618,'خلاط 1','mix',100)}{gate(15,689,704)}
-        {screw(6,1118,694,210)}{lift(4,1250,60,724,.56)}
+        {gate(14,689,576)}{machine('mix_1',689,634,'خلاط 1','mix',100)}{gate(15,689,708)}
+        {screw(6,914,708,618)}{lift(4,1250,60,738,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -303,13 +301,13 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1370,556,'خلاط 2','mix',100)}{screw(7,1412,621,136)}
-        {lift(5,1510,60,653,.60,true)}{screw(8,1562,61,70)}
-        {pipe('M1590 132V228',outletRoute===false && out('srw_8'))}
-        {pipe('M1590 132H1685V228',outletRoute===true && out('srw_9'))}
-        {gate(16,1582,132)}{screw(9,1661,132,88)}
-        {silo(1590,228,190,'نهائي 1')}{silo(1685,228,190,'نهائي 2')}
-        {label(1590,446,'الإكسترودر',13,'#d9fbf5')}{label(1685,446,'المكبس',13,'#d9fbf5')}
+        {machine('mix_2',1370,556,'خلاط 2','mix',100)}{screw(7,1429,621,183)}
+        {lift(5,1550,60,653,.60,true)}{screw(8,1600,61,70)}
+        {pipe('M1635 132V228',outletRoute===false && out('srw_8'))}
+        {pipe('M1635 132H1730V228',outletRoute===true && out('srw_9'))}
+        {gate(16,1627,132)}{screw(9,1706,132,88)}
+        {silo(1635,228,190,'نهائي 1')}{silo(1730,228,190,'نهائي 2')}
+        {label(1635,446,'الإكسترودر',13,'#d9fbf5')}{label(1730,446,'المكبس',13,'#d9fbf5')}
       </svg>
     </div>
 

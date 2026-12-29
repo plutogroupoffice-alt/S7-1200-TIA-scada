@@ -1284,7 +1284,7 @@ export function BucketElevator({run:qSaqMez,fault:fltSaqMez,isLive,stroke,height
           </g>
   </>;
 }
-export function ScrewConveyor({run:qScMix,fault:fltScMix,isLive,stroke,compact=false}:DriveArt & {compact?:boolean}){
+export function ScrewConveyor({run:qScMix,fault:fltScMix,isLive,stroke,compact=false,motorRight=false}:DriveArt & {compact?:boolean;motorRight?:boolean}){
   const palScMix = {stroke:stroke??statePalette(qScMix,fltScMix,isLive).stroke};
   return <>
           {/* Tubular Screw Trough Casing */}
@@ -1312,7 +1312,9 @@ export function ScrewConveyor({run:qScMix,fault:fltScMix,isLive,stroke,compact=f
             </g>
           </g>
           {/* Tail End Bearing + Left Gearmotor Drive + Discharge Boot Chute */}
-          <FinnedMotor x={582} y={502} run={qScMix} fault={fltScMix} isLive={isLive} scale={0.95} />
+          {motorRight
+            ? <g transform="translate(1698 0) scale(-1 1)"><FinnedMotor x={582} y={502} run={qScMix} fault={fltScMix} isLive={isLive} scale={0.95} /></g>
+            : <FinnedMotor x={582} y={502} run={qScMix} fault={fltScMix} isLive={isLive} scale={0.95} />}
   </>;
 }
 export function RibbonMixer({run:qMixer,fault:fltMixer,isLive,stroke,children}:DriveArt){
@@ -1392,5 +1394,7 @@ export function PneumaticGate({mixer=false,active,stroke,available=true}:{mixer?
           {/* Pneumatic Cylinder & Rod */}
           <rect x="372" y="278" width="44" height="14" rx="2" fill="#334155" stroke="#94A3B8" strokeWidth="1.3" />
           <line x1="416" y1="285" x2="436" y2="285" stroke="#CBD5E1" strokeWidth="3" />
+          {/* Discharge chute under the slide gate */}
+          <polygon points="424,294 466,294 458,318 432,318" fill="url(#steelCyl)" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
   </g>;
 }

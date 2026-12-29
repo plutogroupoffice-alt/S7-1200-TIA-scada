@@ -88,7 +88,7 @@ test('F1 covers exactly the physical I/O image; fault takes priority over run',a
     const render=(data?:typeof image)=>new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={data} toggle={()=>{}}/>)).window.document;
     const doc=render(image);
     assert.equal(doc.querySelectorAll("[data-meter]").length,31);
-    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,31*5*7);
+    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,30*5*7);
     assert.doesNotMatch(doc.body.textContent!,/صويا|إندومي|جلوتين/);
     const tags=[...doc.querySelectorAll('[data-q]')].flatMap(el=>[el.getAttribute('data-q'),el.getAttribute('data-i')].filter(Boolean));
     assert.deepEqual(tags.sort(),Object.keys(image).sort());
@@ -165,7 +165,7 @@ test('CW alone displays live hundredths and drops invalid data',()=>{
     const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic weightKg={value}/>)).window.document;
     const meter=doc.querySelector('[data-meter="الوزن الحي CW"]')!;
     assert.equal(meter.querySelector("title")?.textContent,`الوزن الحي CW · كجم · ${value===null?"---":value.toFixed(2)}`);
-    assert.equal(doc.querySelectorAll('[data-meter] circle').length,value===null?0:1);
+    assert.equal(doc.querySelectorAll('[data-meter] circle').length,0);
   }
 });
 
