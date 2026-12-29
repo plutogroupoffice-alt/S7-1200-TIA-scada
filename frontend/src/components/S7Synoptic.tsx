@@ -139,11 +139,11 @@ export function S7Synoptic({
     const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
-    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?48:42;
+    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?67:42;
     return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
-      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
+      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} compactMix={name==='mix_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
       <g className="s7-caption" transform={`translate(${longAuger?235:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
         {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
@@ -264,9 +264,9 @@ export function S7Synoptic({
             {label(110,4,title+' (كجم)',14,color)}
           </g>)}
         </g>
-        {pipe('M689 521V672H1250V63H1370V621H1510V61H1590V132')}
-        {gate(14,689,550)}{machine('mix_1',689,596,'خلاط 1','mix',100)}{gate(15,689,668)}
-        {screw(6,1073,672,300)}{lift(4,1250,60,702,.56)}
+        {pipe('M689 521V694H1250V63H1370V621H1510V61H1590V132')}
+        {gate(14,689,542)}{machine('mix_1',689,606,'خلاط 1','mix',100)}{gate(15,689,700)}
+        {screw(6,1118,694,210)}{lift(4,1250,60,724,.56)}
         {machine('vaib_1',1352,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -280,8 +280,8 @@ export function S7Synoptic({
           <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#546b7d" strokeWidth="2"/>
           {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#ffffff')}
         </g>
-        {oilPipe('M1387 482V529',false)}
-        <g transform="translate(1360 482)" data-equipment="oil-pump-unmapped">
+        {oilPipe('M1387 468V529',false)}
+        <g transform="translate(1360 468)" data-equipment="oil-pump-unmapped">
           <title>مضخة حقن الزيت إلى الخلاط ٢؛ لا يوجد لها عنوان خرج معتمد في خريطة I/O الحالية، لذلك لا تعرض حالة تشغيل</title>
           <MachineArt kind="pump" w={58} c="#475f75" run={false} fault={false} live={true}/>
           <g transform="translate(0 -34)">
@@ -293,7 +293,7 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1370,562,'خلاط 2','mix',100)}{screw(7,1412,621,136)}
+        {machine('mix_2',1370,556,'خلاط 2','mix',100)}{screw(7,1412,621,136)}
         {lift(5,1510,60,653,.60,true)}{screw(8,1562,61,70)}
         {pipe('M1590 132V228',outletRoute===false && out('srw_8'))}
         {pipe('M1590 132H1685V228',outletRoute===true && out('srw_9'))}

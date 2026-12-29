@@ -136,8 +136,8 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   </g>;
 }
 
-type Props={liftScale?:number;motorLeft?:boolean;mixerGate?:boolean;kind:'gate'|'lift'|'screw'|'mill'|'mix'|'fan'|'pump'|'screen'|'horn';w:number;c:string;run:boolean;fault:boolean;live:boolean};
-export function MachineArt({liftScale=1,motorLeft,mixerGate,kind,w,c,run,fault,live}:Props){
+type Props={liftScale?:number;motorLeft?:boolean;mixerGate?:boolean;compactMix?:boolean;kind:'gate'|'lift'|'screw'|'mill'|'mix'|'fan'|'pump'|'screen'|'horn';w:number;c:string;run:boolean;fault:boolean;live:boolean};
+export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,kind,w,c,run,fault,live}:Props){
   const trim=c;
   const motor=(x:number,y:number,scale:number)=><FinnedMotor x={x} y={y} scale={scale} run={run} fault={fault} isLive={live}/>;
   const spin=run?'anim-gear-cw':'';
@@ -145,7 +145,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,kind,w,c,run,fault,l
   switch(kind){
     case 'lift':return <g transform={`scale(${liftScale}) translate(-260 -62)`} data-lift-height={w}><BucketElevator height={w/liftScale} motorLeft={motorLeft} run={run} fault={fault} isLive={live} stroke={c}/></g>;
     case 'screw':return <g transform={`scale(${w/470} .58) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact/></g>;
-    case 'mix':return <g transform="scale(.54 .57) translate(-670 -396)"><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
+    case 'mix':return <g transform={`scale(${compactMix?.60:.66} ${compactMix?.68:.80}) translate(-670 -396)`}><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
     case 'mill':return <g data-machine-art="hammer-mill">
       <path d="M-19 -31H19L13 -18H-13Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.8"/>
       <path d="M-23 -18A23 23 0 1 1 -4 23H-15Q-23 23 -23 15Z" fill="url(#binBody)" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.4"/>
