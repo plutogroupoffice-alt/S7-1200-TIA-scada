@@ -209,7 +209,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRigh
     </g>;
     case 'gate':return <>
       <rect x={-w/2} y="-14" width={w} height="28" fill="transparent"/>
-      <g transform={mixerGate ? `scale(${w/241} .8) translate(-735 -476)` : `scale(${w/146} .8) translate(-445 -285)`}>
+      <g transform={mixerGate ? `scale(${w/241} .8) translate(-705 -476)` : `scale(${w/146} .8) translate(-445 -285)`}>
         <PneumaticGate mixer={mixerGate} active={run} available={live} stroke={live?(run?'#34d399':'#647c92'):'#f59e0b'}/>
       </g>
     </>;

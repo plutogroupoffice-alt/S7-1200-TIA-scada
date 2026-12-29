@@ -143,7 +143,7 @@ export function S7Synoptic({
     return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} style={kind==='horn'&&!run&&!fault?{opacity:0,pointerEvents:'none'}:undefined} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
-      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
+      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'||name==='gt_14'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
       <g className="s7-caption" transform={`translate(${longAuger?392:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
         {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}

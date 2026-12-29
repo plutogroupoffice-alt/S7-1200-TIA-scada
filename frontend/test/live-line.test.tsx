@@ -275,10 +275,10 @@ test('F1 uses one reference gate per Q, without assumed position signals',()=>{
     assert.equal(doc.querySelectorAll('[data-gate]').length,16);
     for(let n=1;n<=16;n++){
       const gate=doc.querySelector(`[data-q="${addresses[`gt_${n}`]}"] [data-gate]`)!;
-      assert.equal(gate.getAttribute('data-gate'),n===15?'flap':'slide');
+      assert.equal(gate.getAttribute('data-gate'),(n===14||n===15)?'flap':'slide');
       const blade=gate.querySelector('rect[visibility]')!;
       assert.equal(blade.getAttribute('visibility'),hasImage?'visible':'hidden');
-      if(hasImage)assert.equal(blade.getAttribute('fill'),n%2?'#22C55E':'#F59E0B');
+      if(hasImage)assert.equal(blade.getAttribute('fill'),n%2?'#22C55E':((n===14||n===15)?'#475569':'#F59E0B'));
     }
   }
 });
