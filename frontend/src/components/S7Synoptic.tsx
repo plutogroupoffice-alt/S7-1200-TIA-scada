@@ -190,15 +190,15 @@ export function S7Synoptic({
   return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
-      <svg viewBox="-96 -54 1913 794" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
+      <svg viewBox="-96 -54 1913 866" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
         <defs><LineDefs/></defs>
-        <rect x="-96" y="-54" width="1913" height="794" fill="url(#lineBackdrop)"/>
-        <rect x="-96" y="-54" width="1913" height="794" fill="url(#lineGrid)"/>
+        <rect x="-96" y="-54" width="1913" height="866" fill="url(#lineBackdrop)"/>
+        <rect x="-96" y="-54" width="1913" height="866" fill="url(#lineGrid)"/>
         {[
-          {x:-89,w:376,title:'الاستقبال والجرش',h:780},
-          {x:293,w:917,title:'التنسيب والوزن والخلط',h:780},
-          {x:1216,w:369,title:'الغربلة والطحن',h:795},
-          {x:1591,w:222,title:'التوزيع النهائي',h:780},
+          {x:-89,w:376,title:'الاستقبال والجرش',h:852},
+          {x:293,w:917,title:'التنسيب والوزن والخلط',h:852},
+          {x:1216,w:369,title:'الغربلة والطحن',h:859},
+          {x:1591,w:222,title:'التوزيع النهائي',h:852},
         ].map(({x,w,title,h},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
           <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
@@ -207,27 +207,27 @@ export function S7Synoptic({
           {label(w/2-14,25,title,15,'#ffffff')}
           <path d={`M12 40H${w-12}`} stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2"/>
         </g>)}
-        {pipe('M-38 635H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
-        {pipe('M35 61H116V104',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
-        {running('saq_1')&&out('gt_1')===true && pipe('M116 137V173',true,'gt_1-to-raw-bin')}
-        {pipe('M116 61V50H340',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
-        {pipe('M116 289V449',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
-        {pipe('M116 552V558H197V61',running('saq_3'),'fine-bin-to-saq_3')}
-        {pipe('M185 679H262V150H340',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
-        {lift(1,35,60,668,.62,true)}{screw(1,-38,635,84)}{gate(1,116,111)}
-        {silo(116,171,118,'خام خشن')}
-        {machine('f_mill_1',116,307,'فيدر 1','screw')}
-        {machine('mill_1',116,384,'مجرشة 1','mill',94)}
-        {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55,true)}
-        {lift(2,262,135,708,.54,true)}{screw(4,185,679,102)}
-        {screw(2,544,50,562)}{screw(3,544,150,562)}
-        <rect x="300" y="191" width="540" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
-        <rect x="850" y="191" width="350" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
-        {label(565,22,'الخزانات العلوية',15,'#e6fffa')}
-        {label(1015,180,'الخزانات الأرضية',15,'#fde68a')}
+        {pipe('M-38 621H35V41',running('srw_1')&&running('saq_1'),'corn-intake')}
+        {pipe('M35 41H116V104',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
+        {running('saq_1')&&out('gt_1')===true && pipe('M116 137V157',true,'gt_1-to-raw-bin')}
+        {pipe('M116 41V62H340',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
+        {pipe('M116 275V435',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
+        {pipe('M116 538V544H197V41',running('saq_3'),'fine-bin-to-saq_3')}
+        {pipe('M185 665H262V162H340',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
+        {lift(1,35,40,654,.62,true)}{screw(1,-38,621,84)}{gate(1,116,111)}
+        {silo(116,157,118,'خام خشن')}
+        {machine('f_mill_1',116,293,'فيدر 1','screw')}
+        {machine('mill_1',116,370,'مجرشة 1','mill',94)}
+        {silo(116,435,103,'ناعم')}{lift(3,197,40,573,.55,true)}
+        {lift(2,262,121,694,.54,true)}{screw(4,185,665,102)}
+        {screw(2,544,62,562)}{screw(3,544,162,562)}
+        <rect x="300" y="203" width="540" height="253" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
+        <rect x="850" y="203" width="350" height="253" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
+        {label(565,34,'الخزانات العلوية',15,'#e6fffa')}
+        {label(1015,192,'الخزانات الأرضية',15,'#fde68a')}
         {Array.from({length:10},(_,k)=>{
           const x=340+90*k;
-          return <g key={k}>
+          return <g key={k} transform="translate(0 12)">
             {k<6 && <>
               {/* One clean vertical riser per tank; both collectors tap it with their own gate. */}
               {pipe(`M${x} 60V93`,transferEnabled('srw_2',`gt_${k+2}`),
@@ -249,29 +249,29 @@ export function S7Synoptic({
           </g>;
         })}
 
-        {machine('sarena',1030,66,'سرينة 1','horn')}
-        {machine('Q_SIREN_2',1130,66,'سرينة 2','horn')}
+        {machine('sarena',1030,78,'سرينة 1','horn')}
+        {machine('Q_SIREN_2',1130,78,'سرينة 2','horn')}
         {/* Paneled pyramidal weigher hopper: deep cone faces converging to the outlet neck */}
-        <path d="M310 445H1208L789 555H729Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
-        <path d="M310 445H650L734 555H729Z" fill="#0b3b3a" opacity="0.10" pointerEvents="none"/>
-        <path d="M868 445H1208L789 555H784Z" fill="#ffffff" opacity="0.08" pointerEvents="none"/>
-        <path d="M452 449L737 551M612 449L753 551M906 449L765 551M1066 449L781 551" stroke="#546b7d" strokeWidth="2" opacity="0.5" fill="none" pointerEvents="none"/>
-        <rect x="307" y="442" width="904" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
-        <rect x="729" y="555" width="60" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+        <path d="M310 457H1208L789 567H729Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
+        <path d="M310 457H650L734 567H729Z" fill="#0b3b3a" opacity="0.10" pointerEvents="none"/>
+        <path d="M868 457H1208L789 567H784Z" fill="#ffffff" opacity="0.08" pointerEvents="none"/>
+        <path d="M452 461L737 563M612 461L753 563M906 461L765 563M1066 461L781 563" stroke="#546b7d" strokeWidth="2" opacity="0.5" fill="none" pointerEvents="none"/>
+        <rect x="307" y="454" width="904" height="8" rx="2.5" fill="url(#shaftSteel)" stroke="#546b7d" strokeWidth="1"/>
+        <rect x="729" y="567" width="60" height="14" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
         {/* CW weight printed plainly on the cone body */}
         <g data-meter="الوزن الحي CW">
           <title>{`${!live&&image?"الوزن CW · آخر قراءة":'الوزن الحي CW'} · كجم · ${typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):"---"}`}</title>
-          <text x="759" y="480" textAnchor="middle" fill="#4a6b7a" fontSize="14" fontWeight="900" letterSpacing="3" fontFamily="JetBrains Mono, monospace">CW</text>
-          <text x="759" y="504" textAnchor="middle" fill="#1e3a47" fontSize="20" fontWeight="900" stroke="#e8eff3" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
-          <text x="759" y="542" textAnchor="middle" fill="#8f2d0c" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="42" fontWeight="900" stroke="#eef3f6" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace"><tspan>{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</tspan><tspan dx="12" fontSize="18" fontWeight="800" fill="#33505e" fontFamily="Cairo, system-ui, sans-serif">كجم</tspan></text>
+          <text x="759" y="492" textAnchor="middle" fill="#4a6b7a" fontSize="14" fontWeight="900" letterSpacing="3" fontFamily="JetBrains Mono, monospace">CW</text>
+          <text x="759" y="516" textAnchor="middle" fill="#1e3a47" fontSize="20" fontWeight="900" stroke="#e8eff3" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
+          <text x="759" y="554" textAnchor="middle" fill="#8f2d0c" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="42" fontWeight="900" stroke="#eef3f6" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace"><tspan>{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</tspan><tspan dx="12" fontSize="18" fontWeight="800" fill="#33505e" fontFamily="Cairo, system-ui, sans-serif">كجم</tspan></text>
         </g>
-        {pipe('M759 569V708H1234V63H1370V621H1550V61H1635V132')}
+        {pipe('M759 581V720H1234V43H1370V621H1550V41H1635V132')}
                 <g pointerEvents="none">
-          <rect x="737" y="562" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <polygon points="737,679 781,679 772,698 746,698" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
+          <rect x="737" y="574" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
+          <polygon points="737,691 781,691 772,710 746,710" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
         </g>
-        {gate(14,759,574)}{machine('mix_1',759,634,'خلاط 1','mix',100)}{gate(15,759,689)}
-        {screw(6,917,708,582)}{lift(4,1234,60,738,.56)}
+        {gate(14,759,586)}{machine('mix_1',759,646,'خلاط 1','mix',100)}{gate(15,759,701)}
+        {screw(6,917,720,582)}{lift(4,1234,40,750,.56)}
         {machine('vaib_1',1370,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
@@ -299,7 +299,7 @@ export function S7Synoptic({
           </g>
         </g>
         {machine('mix_2',1412,556,'خلاط 2','mix',100)}{screw(7,1429,621,183)}
-        {lift(5,1550,60,653,.60,true)}{screw(8,1616,61,70)}
+        {lift(5,1550,40,653,.60,true)}{screw(8,1616,41,70)}
         {pipe('M1635 132V228',outletRoute===false && out('srw_8'))}
         {pipe('M1635 132H1730V228',outletRoute===true && out('srw_9'))}
         {gate(16,1627,132)}{screw(9,1706,132,88)}
