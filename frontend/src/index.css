@@ -530,6 +530,8 @@
 }
 .hmi-btn:hover { transform: translateY(-1px); }
 .hmi-btn:active { transform: translateY(0); box-shadow: none; }
+/* لوحة مفاتيح الخط الأرفع: حشو وخط أخف حتى لا يفيض النص (nowrap) */
+.keypad-compact .hmi-btn { padding-left: .5rem; padding-right: .5rem; font-size: 11px; }
 
 .hmi-btn-start {
   background: var(--grad-mint);

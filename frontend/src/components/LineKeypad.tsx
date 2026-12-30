@@ -146,7 +146,7 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
 }){
   const [floating,setFloating]=useState(false);
   const screen=<button onClick={expand} className="hmi-btn hmi-btn-amber hmi-btn-sm">{full?<Minimize size={14}/>:<Maximize size={14}/>}{full?'خروج من ملء الشاشة':'ملء الشاشة'}</button>;
-  const keys=<div dir="rtl" className="p-2.5 space-y-2">
+  const keys=<div dir="rtl" className="p-2 space-y-2 keypad-compact">
     <span aria-hidden={!stale} className={`block min-h-[16px] text-xs transition-opacity duration-300 ${stale?'text-amber-300 opacity-100':'opacity-0 select-none pointer-events-none'}`}>
       {stale?'نمط وإذن آخر قراءة · لا يؤكدان حالة التشغيل':'\u00a0'}
     </span>
@@ -160,10 +160,10 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
     {result && <div role="status" className="text-amber-300 text-xs"><bdi>{result}</bdi></div>}
   </div>;
   return <div className="relative flex flex-col xl:flex-row gap-2 items-start" dir="ltr" ref={bounds}>
-    {!floating && <aside className="w-full xl:w-[336px] shrink-0"><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls></aside>}
+    {!floating && <aside className="w-full xl:w-[280px] shrink-0"><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls></aside>}
     <div className="w-full min-w-0 flex-1">{children}</div>
     {floating && <FloatingPanel storageKey={full?'s7-keypad-fs':'s7-keypad'} boundsRef={bounds}
-      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={330} defaultHeight={370} minWidth={300} minHeight={280}
+      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={280} defaultHeight={370} minWidth={248} minHeight={280}
       actions={<>{screen}<button className="hmi-btn hmi-btn-neutral hmi-btn-sm" title="تثبيت اللوحة" onClick={()=>setFloating(false)}><PanelRight size={14}/></button></>}>
       {keys}
     </FloatingPanel>}
