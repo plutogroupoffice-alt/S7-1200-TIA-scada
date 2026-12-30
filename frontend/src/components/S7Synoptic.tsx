@@ -139,16 +139,21 @@ export function S7Synoptic({
     const size=kind==='gate'?(tagsShown?49:40):kind==='lift'?76:Math.max(68,Math.min(w,106));
     const inspect=()=>setHover(info);
     const longAuger=name==='srw_2'||name==='srw_3';
-    const yTag=name==='srw_2'?-22:name==='srw_3'?-20:name==='srw_6'?-24:(name.startsWith('gt_')&&Number(name.slice(3))>=8&&Number(name.slice(3))<=13)?17:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?58:42;
+    const floatGate=kind==='gate'&&name.startsWith('gt_')&&Number(name.slice(3))>=2&&Number(name.slice(3))<=13;
+    const yTag=floatGate?-16:name==='gt_15'?-24:name==='srw_2'?-22:name==='srw_3'?-20:name==='srw_6'?-24:kind==='gate'?(w>70?0:17):kind==='lift'?-30:kind==='screw'?23:kind==='pump'?-34:name==='mix_1'?0:42;
     return <g onPointerEnter={inspect} onPointerLeave={()=>setHover(undefined)} onFocus={inspect} onBlur={()=>setHover(undefined)} data-q={q} data-i={i} transform={`translate(${x},${y})`} data-state={state} style={kind==='horn'&&!run&&!fault?{opacity:0,pointerEvents:'none'}:undefined} className="pid-machine s7-machine cursor-pointer" onClick={click} {...a11yProps(hint,click)}>
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
-      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'||name==='gt_14'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
-      <g className="s7-caption" transform={`translate(${longAuger?392:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
-        <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
-        {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
-        {label(kind==='gate'?0:4,4.5,fault?'أوفرلود':tagsShown?q:title,kind==='gate'?11:11.6,'#F8FAFC')}
-        {tagsShown && i && <g transform="translate(0 17)" pointerEvents="none">
+      <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'||name==='gt_14'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} tallScrew={name==='srw_6'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
+      <g className="s7-caption" transform={`translate(${floatGate?-30:longAuger?392:name==='mix_1'?-189:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
+        {floatGate
+          ? <text x="0" y="4" textAnchor="middle" fontSize="15" fontWeight="900" stroke="#04211e" strokeWidth="3.5" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace" fill={fault?'#fda4af':'#a5f3fc'}>{fault?'أوفرلود':tagsShown?q:title}</text>
+          : <>
+            <rect x={-size/2} y="-11" width={size} height="22" rx="6" fill={fault?'#881337':run?runningCaption:'#081523'} fillOpacity="0.96" stroke={strokeC} strokeWidth="1.2"/>
+            {kind!=='gate' && <circle cx={-size/2+8} cy={0} r="3.2" fill={dotC}/>}
+            {label(kind==='gate'?0:4,4.5,fault?'أوفرلود':tagsShown?q:title,kind==='gate'?11:11.6,'#F8FAFC')}
+          </>}
+        {!floatGate && tagsShown && i && <g transform="translate(0 17)" pointerEvents="none">
           <rect x="-31" y="-6" width="62" height="13" rx="3" fill="#06121e" stroke="#334d64" strokeWidth="0.7"/>
           {label(0,4,i,10.5,'#fcd34d')}
         </g>}
@@ -263,28 +268,25 @@ export function S7Synoptic({
         {pipe('M759 569V708H1234V63H1370V621H1550V61H1635V132')}
                 <g pointerEvents="none">
           <rect x="737" y="562" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <polygon points="737,679 781,679 772,704 746,704" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
-          <rect x="702" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="844" y="672" width="12" height="46" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
-          <rect x="702" y="692" width="154" height="8" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.2"/>
+          <polygon points="737,679 781,679 772,698 746,698" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
         </g>
-        {gate(14,759,584)}{machine('mix_1',759,634,'خلاط 1','mix',100)}{gate(15,759,708)}
+        {gate(14,759,574)}{machine('mix_1',759,634,'خلاط 1','mix',100)}{gate(15,759,689)}
         {screw(6,917,708,582)}{lift(4,1234,60,738,.56)}
-        {machine('vaib_1',1352,61,'الغربال','screen',95)}
+        {machine('vaib_1',1370,61,'الغربال','screen',95)}
         {silo(1370,130,126,'خزان الطحن')}
         {machine('f_mill_2',1370,278,'فيدر 2','screw')}
         {machine('mill_2',1370,359,'مطحنة 2','mill',76)}
-        {pipe('M1397 359H1452V429M1452 501V527H1370')}
-        {machine('BLAWER',1452,359,'بلاور','fan',69)}
-        <g transform="translate(1452 420)">
+        {pipe('M1397 359H1470V429M1470 501V527H1370')}
+        {machine('BLAWER',1470,359,'بلاور','fan',69)}
+        <g transform="translate(1470 420)">
           <path d="M-25 0H25V30L6 71H-6L-25 30Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
           <path d="M-28 0H28M-26 30H26" stroke="#546b7d" strokeWidth="3.5" strokeLinecap="round"/>
           <circle cy="84" r="13" fill="#08131f" stroke="#89a1b5" strokeWidth="2.8"/>
           <path d="M-10 84H10M0 74V94M-7 77L7 91M-7 91L7 77" stroke="#546b7d" strokeWidth="2"/>
           {label(0,20,'سيكلون',11,'#04111d')}{label(-26,120,'إيرلوك',12,'#ffffff')}
         </g>
-        {oilPipe('M1387 468V529',false)}
-        <g transform="translate(1360 468)" data-equipment="oil-pump-unmapped">
+        {oilPipe('M1373 466V529',false)}
+        <g transform="translate(1345 466)" data-equipment="oil-pump-unmapped">
           <title>مضخة حقن الزيت إلى الخلاط ٢؛ لا يوجد لها عنوان خرج معتمد في خريطة I/O الحالية، لذلك لا تعرض حالة تشغيل</title>
           <MachineArt kind="pump" w={58} c="#475f75" run={false} fault={false} live={true}/>
           <g transform="translate(0 -34)">

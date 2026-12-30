@@ -262,7 +262,9 @@ test('F1 mapped overloads stay red after Q drops and clear to idle',()=>{
       const input=addresses[tag+'_ov'];
       assert.equal(machine.getAttribute('data-i'),input??null);
       const color=input && trip?'#881337':on?(tag==='sarena'?'#7f1d1d':tag==='q_siren_2'?'#78350f':'#064e3b'):'#081523';
-      assert.equal(machine.querySelector('.s7-caption rect')?.getAttribute('fill'),color,tag);
+      const floatGate=/^gt_(\d+)$/.test(tag)&&Number(tag.slice(3))>=2&&Number(tag.slice(3))<=13;
+      if(floatGate)assert.equal(machine.querySelector('.s7-caption rect'),null,tag);
+      else assert.equal(machine.querySelector('.s7-caption rect')?.getAttribute('fill'),color,tag);
     }
   }
 });
