@@ -131,7 +131,7 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
     <path d="M-32 138V175H-26M32 138V175H26" stroke="#546b7d" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.8"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={56+i*31} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
+    {meters.slice(0,2).map(([title,color],i)=><WeightMeter value={[target,actual][i]??null} key={title} x={0} y={72+i*34} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }

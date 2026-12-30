@@ -87,8 +87,8 @@ test('F1 covers exactly the physical I/O image; fault takes priority over run',a
     image['%Q4.1']=image['%I4.3']=image['%Q8.0']=true;
     const render=(data?:typeof image)=>new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={data} toggle={()=>{}}/>)).window.document;
     const doc=render(image);
-    assert.equal(doc.querySelectorAll("[data-meter]").length,31);
-    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,30*5*7);
+    assert.equal(doc.querySelectorAll("[data-meter]").length,21);
+    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,20*5*7);
     assert.doesNotMatch(doc.body.textContent!,/صويا|إندومي|جلوتين/);
     const tags=[...doc.querySelectorAll('[data-q]')].flatMap(el=>[el.getAttribute('data-q'),el.getAttribute('data-i')].filter(Boolean));
     assert.deepEqual(tags.sort(),Object.keys(image).sort());
@@ -179,12 +179,12 @@ test('fixed path diagnostic requires both actual Q states',async()=>{
 test('S7 order assigns planned kilograms only to blue target meters',()=>{
   const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic targets={[null,150,300]}/>)).window.document;
   const meters=doc.querySelectorAll('[data-meter]');
-  assert.match(meters[3].textContent!,/150\.00/);
-  assert.match(meters[6].textContent!,/300\.00/);
+  assert.match(meters[2].textContent!,/150\.00/);
+  assert.match(meters[4].textContent!,/300\.00/);
   assert.equal(doc.querySelectorAll('[data-meter] circle').length,2);
 });
 
-test('S7 synoptic dose meters show live actual and applied flight per tank',()=>{
+test('S7 synoptic dose meters show live target and actual per tank',()=>{
   const dose={net_g:45000,actual_g:[12500,0,0,0,0,0,0,0,0,0],error_g:[0,0,0,0,0,0,0,0,0,0],
     flight_g:[1250,0,0,0,0,0,0,0,0,0],learned_g:[1100,0,0,0,0,0,0,0,0,0],
     medium_g:[30000,0,0,0,0,0,0,0,0,0],slow_g:[5000,0,0,0,0,0,0,0,0,0]};
@@ -192,7 +192,7 @@ test('S7 synoptic dose meters show live actual and applied flight per tank',()=>
   const meters=doc.querySelectorAll('[data-meter]');
   assert.match(meters[0].textContent!,/150\.00/);  // المطلوب
   assert.match(meters[1].textContent!,/12\.50/);   // الفعلي من DOS1
-  assert.match(meters[2].textContent!,/1\.25/);    // الطاير المطبّق من DOS1
+  assert.doesNotMatch(doc.body.textContent!,/الطاير/);
 });
 
 import {BatchSheet,DosePlanPanel} from '../src/components/OrderDesk';
