@@ -1249,6 +1249,15 @@ textarea {
 }
 .anim-fault-blink { animation: faultBeacon 0.8s ease-in-out infinite; }
 
+@keyframes screenVibrate {
+  0% { transform: translate(0px, 0px); }
+  25% { transform: translate(2.4px, -1.3px); }
+  50% { transform: translate(0px, 0px); }
+  75% { transform: translate(-2.4px, 1.3px); }
+  100% { transform: translate(0px, 0px); }
+}
+.anim-screen-vibe { animation: screenVibrate 0.16s linear infinite; }
+
 .pid-machine:focus-visible {
   outline: 3px solid #fbbf24;
   outline-offset: 3px;

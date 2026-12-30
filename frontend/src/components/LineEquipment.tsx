@@ -185,9 +185,11 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRigh
     </g>;
     case 'screen':return <g transform="rotate(8)">
       <path d="M-48 12l4 6 -4 4 4 6M44 12l4 6 -4 4 4 6" fill="none" stroke="#9ab2c6" strokeWidth="3" strokeLinecap="round"/>
-      <rect x="-56" y="-14" width="112" height="28" rx="4" fill="url(#binBody)" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.8"/>
-      <rect x="-52" y="-10" width="104" height="20" rx="2" fill="url(#sieveMesh)"/>
-      <path d="M-56 0H56" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.6"/>{motor(-15,-9,.5)}
+      <g className={run?'anim-screen-vibe':undefined}>
+        <rect x="-56" y="-14" width="112" height="28" rx="4" fill="url(#binBody)" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.8"/>
+        <rect x="-52" y="-10" width="104" height="20" rx="2" fill="url(#sieveMesh)"/>
+        <path d="M-56 0H56" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.6"/>{motor(-15,-9,.5)}
+      </g>
     </g>;
     case 'horn':return beacon ? <g data-siren="rotating-beacon">
       {/* Siren 2: ambulance-style rotating beacon — base, dome and a spinning reflector */}

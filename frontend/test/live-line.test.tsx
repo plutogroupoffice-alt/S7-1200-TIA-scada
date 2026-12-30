@@ -11,13 +11,16 @@ import {JSDOM} from 'jsdom';
 
 test('F1 machinery animation follows healthy live Q and leaves unmapped oil pump uncommanded',()=>{
   const image:Record<string,boolean>=Object.fromEntries(Object.values(addresses).map(address=>[address,false]));
-  for(const name of ['mix_2','srw_7','saq_5','mill_2','BLAWER'])image[addresses[name.toLowerCase()]]=true;
+  for(const name of ['mix_2','srw_7','saq_5','mill_2','BLAWER','vaib_1'])image[addresses[name.toLowerCase()]]=true;
   const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={image}/>)).window.document;
   assert.ok(doc.querySelector('[data-q="%Q5.2"] .anim-ribbon-mix'));
   assert.ok(doc.querySelector('[data-q="%Q5.3"] .anim-auger-compact'));
   assert.ok(doc.querySelector('[data-q="%Q5.4"] .anim-buckets-up'));
   assert.ok(doc.querySelector('[data-q="%Q5.0"] [data-machine-art="hammer-mill"] .anim-gear-cw'));
   assert.ok(doc.querySelector('[data-q="%Q8.0"] [data-machine-art="centrifugal-blower"] .anim-gear-cw'));
+  assert.ok(doc.querySelector('[data-q="%Q4.7"] .anim-screen-vibe'));   // الغربال يهتز أثناء التشغيل
+  const stopped=new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={Object.fromEntries(Object.values(addresses).map(address=>[address,false]))}/>)).window.document;
+  assert.equal(stopped.querySelector('[data-q="%Q4.7"] .anim-screen-vibe'),null);
   const oil=doc.querySelector('[data-equipment="oil-pump-unmapped"]')!;
   assert.match(oil.textContent!,/غير مربوطة/);
   assert.equal(oil.querySelector('.anim-gear-cw, .anim-gear-ccw'),null);
