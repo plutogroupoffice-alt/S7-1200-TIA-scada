@@ -96,3 +96,22 @@ def test_tank_assignment_range_and_unknown_material(db):
         silo_plan.set_upper_tank_material(db, 11, materials[0].id, 'operator')
     with pytest.raises(ValueError, match='غير موجودة'):
         silo_plan.set_upper_tank_material(db, 1, 999999, 'operator')
+
+def test_manual_micro_linked_to_ground_tank_gets_dosing_target(db):
+    # خامة دقيقة موسومة «إضافة يدوية» لكنها مربوطة بخزان أرضي (TK7): ضمن منظومة
+    # التنسيب العشرة، فيجب أن يصلها وزنها المطلوب ولا تُنتظر كإضافة يدوية.
+    order, materials = seed_recipe(db)
+    salt = models.Material(code='SALT', name='ملح طعام', is_manual_micro=True)
+    db.add(salt)
+    db.flush()
+    db.add(models.RecipeItem(recipe_version_id=order.recipe_version_id, material_id=salt.id,
+                             percentage=1.5, qty_per_ton_kg=15.0,
+                             target_qty_per_batch_kg=7.5, dosing_type='MANUAL_ADD'))
+    db.flush()
+    for tank, material in enumerate(materials, 1):
+        silo_plan.set_upper_tank_material(db, tank, material.id, 'operator')
+    silo_plan.set_upper_tank_material(db, 7, salt.id, 'operator')
+    display = silo_plan.display(db, order.id, preview=True)
+    assert 'error' not in display
+    assert display['targets'][6] == 7.5
+    assert all(row['name'] != 'ملح طعام' for row in display['manual'])

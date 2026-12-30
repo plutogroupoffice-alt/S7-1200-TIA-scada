@@ -63,13 +63,16 @@ def plan(db, wo):
     amounts = {}
     missing = []
     for item in version.items:
-        if dosing_bucket(item) != 'silo':
-            continue
         mid = item.material_id
-        if mid not in ids:
-            missing.append(item.material.name)
+        bucket = dosing_bucket(item)
+        if mid in ids and bucket != 'oil':
+            # خامة مربوطة بخزان تنسيب ضمن المنظومة العشرة (TK1..TK10): تُوزن عبر
+            # خزانها مهما كان وسم بطاقتها (إضافة دقيقة يدوية) — الربط بالخزان هو الإعلان.
+            amounts[mid] = amounts.get(mid, 0) + Decimal(str(item.percentage)) * Decimal(str(wo.batch_size_kg)) / 100
             continue
-        amounts[mid] = amounts.get(mid, 0) + Decimal(str(item.percentage)) * Decimal(str(wo.batch_size_kg)) / 100
+        if bucket != 'silo':
+            continue
+        missing.append(item.material.name)
     if missing:
         raise ValueError('اربط الخامات التالية بالصوامع في F2: ' + '، '.join(missing))
     if not amounts or any(q < Decimal('0.005') for q in amounts.values()):
@@ -100,7 +103,8 @@ def display(db, active_id, *, preview=False):
                       raw=round(sum(x or 0 for x in current['targets']), 2),
                       manual=[dict(name=item.material.name,
                                    kg=round(wo.batch_size_kg * item.percentage / 100, 3))
-                              for item in wo.recipe_version.items if dosing_bucket(item) == 'manual'])
+                              for item in wo.recipe_version.items
+                              if dosing_bucket(item) == 'manual' and item.material_id not in set(current['ids'])])
         result['targets'] = current['targets']
         names = {m.id: m.name for m in materials(db)}
         result['names'] = [names.get(i) for i in current['ids']]

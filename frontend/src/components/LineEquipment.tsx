@@ -144,7 +144,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRigh
   const activeAccent=fault?'#fb7185':run?'#34d399':'#647c92';
   switch(kind){
     case 'lift':return <g transform={`scale(${liftScale}) translate(-260 -62)`} data-lift-height={w}><BucketElevator height={w/liftScale} motorLeft={motorLeft} run={run} fault={fault} isLive={live} stroke={c}/></g>;
-    case 'screw':return <g transform={`scale(${w/470} ${tallScrew?.85:.58}) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact motorRight={motorRight}/></g>;
+    case 'screw':return <g transform={`scale(${w/470} ${tallScrew?.70:.58}) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact motorRight={motorRight}/></g>;
     case 'mix':return <g transform={`scale(${compactMix?.60:.62} ${compactMix?.68:.64}) translate(-670 -396)`}><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
     case 'mill':return <g data-machine-art="hammer-mill">
       <path d="M-19 -31H19L13 -18H-13Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.8"/>

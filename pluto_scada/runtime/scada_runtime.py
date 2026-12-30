@@ -568,7 +568,15 @@ class ScadaRuntime:
                 split = recipe_batch_split(
                     s, recipe_version_id=wo.recipe_version_id, batch_size_kg=float(wo.batch_size_kg or 0.0)
                 )
-                return round(float(split["manual_kg"]), 3)
+                # خامة مربوطة بخزان تنسيب (TK1..TK10) تُوزن عبر خزانها آليًا ولا تُنتظر يدويًا،
+                # حتى لو كانت بطاقتها موسومة «إضافة دقيقة» — فلا تُحسب ضمن توقّع الإضافة اليدوية.
+                from pluto_scada.services import silo_plan
+                from pluto_scada.services.oil_service import dosing_bucket
+                assigned = {i for i in silo_plan.slots(s) if i is not None}
+                extra = sum(float(wo.batch_size_kg or 0.0) * float(it.percentage or 0.0) / 100.0
+                            for it in wo.recipe_version.items
+                            if it.material_id in assigned and dosing_bucket(it) == 'manual')
+                return round(max(0.0, float(split["manual_kg"]) - extra), 3)
         except Exception:
             _logger.exception("expected manual kg lookup failed")
             return 0.0

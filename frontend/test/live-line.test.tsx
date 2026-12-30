@@ -128,6 +128,15 @@ test('F1 keypad is docked left and contains the line-order tools under the contr
   assert.equal(layout.getAttribute('dir'),'ltr');
 });
 
+test('F1 keypad auto-hides at the side in fullscreen with a hover strip at the edge',()=>{
+  const html=renderToStaticMarkup(<LineKeypad bounds={{current:null}} full expand={()=>{}} result=""><div data-synoptic="true">المخطط</div></LineKeypad>);
+  const doc=new JSDOM(html).window.document;
+  const aside=doc.querySelector('aside')!;
+  assert.ok(aside.className.includes('fixed'));
+  assert.ok(aside.className.includes('-translate-x-full'));   // مختفية في الجنب افتراضيًا
+  assert.ok(doc.querySelector('[data-keypad-strip="true"]')); // شريط الحافة لإظهارها بالماوس
+});
+
 test('F1 names the auto mode أوتوماتيك on its switch and active indicator',()=>{
   const html=renderToStaticMarkup(<LineKeypad bounds={{current:null}} full={false} expand={()=>{}} mode={2} result=""><div/></LineKeypad>);
   const doc=new JSDOM(html).window.document;
@@ -492,6 +501,9 @@ test('F1 renders both selected transfers, no screw 5, and named overload below t
   const doc=new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={image} weightKg={39.62}/>)).window.document;
   assert.ok(doc.querySelector('[data-flow-route="saq_1-to-raw-bin"] .pipe-flow-grain'));
   assert.ok(doc.querySelector('[data-flow-route="fine-bin-to-saq_3"] .pipe-flow-grain'));
+  assert.ok(doc.querySelector('[data-flow-route="saq_3-to-srw_2"] .pipe-flow-grain'));   // خرج ساقية 3 إلى بريمة 2 أثناء تشغيلها
+  assert.ok(doc.querySelector('[data-flow-route="elevator-to-srw_2"] .pipe-flow-grain')); // الجذع المشترك يتدفق من ساقية 3
+  assert.equal(doc.querySelector('[data-flow-route="corn-fine-bypass"] .pipe-flow-grain'),null); // مقطع ساقية 1 مطفأ لأن G1 موجّه للخام الخشن
   assert.ok(doc.querySelector('[data-flow-route="srw_3-to-tk_1"] .pipe-flow-grain'));
   assert.equal(doc.querySelector('[data-q="%Q4.2"]'),null);
   assert.match(doc.querySelector('[data-overload="%Q2.2"]')!.textContent!,/أوفرلود في بريمة 2/);

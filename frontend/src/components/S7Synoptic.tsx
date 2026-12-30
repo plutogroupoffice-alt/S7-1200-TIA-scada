@@ -197,8 +197,8 @@ export function S7Synoptic({
         {[
           {x:-89,w:376,title:'الاستقبال والجرش',h:852},
           {x:319,w:917,title:'التنسيب والوزن والخلط',h:852},
-          {x:1268,w:369,title:'الغربلة والطحن',h:859},
-          {x:1669,w:242,title:'التوزيع النهائي',h:852},
+          {x:1268,w:325,title:'الغربلة والطحن',h:859},
+          {x:1625,w:286,title:'التوزيع النهائي',h:852},
         ].map(({x,w,title,h},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
           <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".24" stroke="#158a7d" strokeWidth="1.5"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
@@ -210,9 +210,11 @@ export function S7Synoptic({
         {pipe('M-38 621H35V41',running('srw_1')&&running('saq_1'),'corn-intake')}
         {pipe('M35 41H116V104',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
         {running('saq_1')&&out('gt_1')===true && pipe('M116 137V157',true,'gt_1-to-raw-bin')}
-        {pipe('M116 41V62H366',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
+        {pipe('M116 41V62H197',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
         {pipe('M116 275V435',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
         {pipe('M116 538V544H197V41',running('saq_3'),'fine-bin-to-saq_3')}
+        {pipe('M197 41V62',running('saq_3'),'saq_3-to-srw_2')}
+        {pipe('M197 62H366',(running('saq_1')&&out('gt_1')===false&&running('srw_2'))||running('saq_3'),'elevator-to-srw_2')}
         {pipe('M185 665H262V162H366',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
         {lift(1,35,40,654,.62,true)}{screw(1,-38,621,84)}{gate(1,116,111)}
         {silo(116,157,118,'خام خشن')}
@@ -265,20 +267,20 @@ export function S7Synoptic({
           <text x="759" y="516" textAnchor="middle" fill="#1e3a47" fontSize="20" fontWeight="900" stroke="#e8eff3" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="Cairo, system-ui, sans-serif">ميزان التنسيب</text>
           <text x="759" y="554" textAnchor="middle" fill="#8f2d0c" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="42" fontWeight="900" stroke="#eef3f6" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace"><tspan>{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</tspan><tspan dx="12" fontSize="18" fontWeight="800" fill="#33505e" fontFamily="Cairo, system-ui, sans-serif">كجم</tspan></text>
         </g></g>
-        {pipe('M785 581V720H1286V43H1422V621H1628V41H1713V132')}
+        {pipe('M785 581V734H1286V43H1422V621H1662V41H1737V132')}
                 <g pointerEvents="none" transform="translate(26 0)">
           <rect x="737" y="574" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
           <polygon points="737,691 781,691 772,710 746,710" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
         </g>
         <g transform="translate(26 0)">{gate(14,759,586)}{machine('mix_1',759,646,'خلاط 1','mix',100)}{gate(15,759,701)}</g>
-        {screw(6,956,720,608)}{lift(4,1286,40,750,.56)}
+        {screw(6,956,734,608)}{lift(4,1286,40,750,.56)}
         {machine('vaib_1',1422,61,'الغربال','screen',95)}
         {silo(1422,130,126,'خزان الطحن')}
-        {machine('f_mill_2',1422,278,'فيدر 2','screw')}
-        {machine('mill_2',1422,359,'مطحنة 2','mill',76)}
-        {pipe('M1449 359H1522V429M1522 501V527H1422')}
-        {machine('BLAWER',1522,359,'بلاور','fan',69)}
-        <g transform="translate(1522 420)">
+        {machine('f_mill_2',1422,278,'فيدر 2','screw',100)}
+        {machine('mill_2',1422,359,'مطحنة 2','mill',94)}
+        {pipe('M1455 359H1532V429M1532 501V527H1422')}
+        {machine('BLAWER',1532,359,'بلاور','fan',84)}
+        <g transform="translate(1532 420)">
           <path d="M-25 0H25V30L6 71H-6L-25 30Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.8"/>
           <path d="M-28 0H28M-26 30H26" stroke="#546b7d" strokeWidth="3.5" strokeLinecap="round"/>
           <circle cy="84" r="13" fill="#08131f" stroke="#89a1b5" strokeWidth="2.8"/>
@@ -298,13 +300,13 @@ export function S7Synoptic({
             {label(0,3,'غير مربوطة',9,'#fbbf24')}
           </g>
         </g>
-        {machine('mix_2',1464,556,'خلاط 2','mix',100)}{screw(7,1487,621,226)}
-        {lift(5,1628,40,653,.60,true)}{screw(8,1694,41,70)}
-        {pipe('M1713 132V228',outletRoute===false && out('srw_8'))}
-        {pipe('M1713 132H1808V228',outletRoute===true && out('srw_9'))}
+        {machine('mix_2',1464,556,'خلاط 2','mix',100)}{screw(7,1504,621,260)}
+        {lift(5,1662,40,653,.60,true)}{screw(8,1694,41,70)}
+        {pipe('M1737 132V228',outletRoute===false && out('srw_8'))}
+        {pipe('M1737 132H1832V228',outletRoute===true && out('srw_9'))}
         {gate(16,1705,132)}{screw(9,1784,132,88)}
-        {silo(1713,228,190,'نهائي 1')}{silo(1808,228,190,'نهائي 2')}
-        {label(1713,446,'الإكسترودر',13,'#d9fbf5')}{label(1808,446,'المكبس',13,'#d9fbf5')}
+        {silo(1737,228,190,'نهائي 1')}{silo(1832,228,190,'نهائي 2')}
+        {label(1737,446,'الإكسترودر',13,'#d9fbf5')}{label(1832,446,'المكبس',13,'#d9fbf5')}
       </svg>
     </div>
 

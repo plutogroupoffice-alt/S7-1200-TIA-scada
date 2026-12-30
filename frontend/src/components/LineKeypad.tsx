@@ -1,4 +1,4 @@
-import {useState,type ReactNode,type RefObject} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from 'react';
 import {Move,Sliders,PanelRight,CheckCircle2,Maximize,Minimize,Play,Scale,Square,VolumeX,Volume2} from 'lucide-react';
 import {FloatingPanel} from './FloatingPanel';
 
@@ -145,6 +145,18 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
   armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;stages?:ReactNode;children:ReactNode;
 }){
   const [floating,setFloating]=useState(false);
+  const [dockW,setDockW]=useState<number>(()=>{try{const v=Number(localStorage.getItem('s7-keypad-dock-width'));return v>=190&&v<=400?v:248}catch{return 248}});
+  const startDockResize=(e:{clientX:number;preventDefault:()=>void})=>{e.preventDefault();const x0=e.clientX,w0=dockW;let last=w0;
+    const move=(ev:PointerEvent)=>{last=Math.min(400,Math.max(190,Math.round(w0+ev.clientX-x0)));setDockW(last)};
+    const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);try{localStorage.setItem('s7-keypad-dock-width',String(last))}catch{}};
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',up)};
+  /* ملء الشاشة: اللوحة الثابتة تختفي في الجنب، وتظهر فوق الخط عند الاقتراب من الحافة */
+  const autoHide=full&&!floating;
+  const [peek,setPeek]=useState(false);
+  const peekTimer=useRef<number|undefined>(undefined);
+  useEffect(()=>()=>window.clearTimeout(peekTimer.current),[]);
+  const showPeek=()=>{window.clearTimeout(peekTimer.current);setPeek(true)};
+  const scheduleHide=()=>{window.clearTimeout(peekTimer.current);peekTimer.current=window.setTimeout(()=>setPeek(false),350)};
   const screen=<button onClick={expand} className="hmi-btn hmi-btn-amber hmi-btn-sm">{full?<Minimize size={14}/>:<Maximize size={14}/>}{full?'خروج من ملء الشاشة':'ملء الشاشة'}</button>;
   const keys=<div dir="rtl" className="p-2 space-y-2 keypad-compact">
     <span aria-hidden={!stale} className={`block min-h-[16px] text-xs transition-opacity duration-300 ${stale?'text-amber-300 opacity-100':'opacity-0 select-none pointer-events-none'}`}>
@@ -160,10 +172,11 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
     {result && <div role="status" className="text-amber-300 text-xs"><bdi>{result}</bdi></div>}
   </div>;
   return <div className="relative flex flex-col xl:flex-row gap-2 items-start" dir="ltr" ref={bounds}>
-    {!floating && <aside className="w-full xl:w-[280px] shrink-0"><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls></aside>}
+    {autoHide && <div data-keypad-strip="true" aria-hidden="true" className="fixed inset-y-0 left-0 w-[10px] z-[65]" onMouseEnter={showPeek}/>}
+    {!floating && <aside className={autoHide?`fixed inset-y-0 left-0 z-[70] overflow-y-auto shadow-2xl transition-transform duration-300 ease-out ${peek?'translate-x-0':'-translate-x-full'}`:'w-full shrink-0 relative xl:w-[var(--s7-dockw)]'} style={(autoHide?{width:dockW}:{'--s7-dockw':`${dockW}px`}) as CSSProperties} onMouseEnter={autoHide?showPeek:undefined} onMouseOver={autoHide?showPeek:undefined} onMouseLeave={autoHide?scheduleHide:undefined} onFocusCapture={autoHide?showPeek:undefined}><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls>{!autoHide && <div role="separator" aria-label="تغيير عرض لوحة التحكم" title="اسحب لتغيير عرض اللوحة" onPointerDown={startDockResize} className="hidden xl:block absolute top-0 bottom-0 -right-[5px] w-[10px] cursor-col-resize z-20 touch-none"/>}</aside>}
     <div className="w-full min-w-0 flex-1">{children}</div>
-    {floating && <FloatingPanel storageKey={full?'s7-keypad-fs':'s7-keypad'} boundsRef={bounds}
-      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={280} defaultHeight={370} minWidth={248} minHeight={280}
+    {floating && <FloatingPanel storageKey={full?'s7-keypad-fs2':'s7-keypad2'} boundsRef={bounds}
+      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={248} defaultHeight={370} minWidth={190} minHeight={280}
       actions={<>{screen}<button className="hmi-btn hmi-btn-neutral hmi-btn-sm" title="تثبيت اللوحة" onClick={()=>setFloating(false)}><PanelRight size={14}/></button></>}>
       {keys}
     </FloatingPanel>}
