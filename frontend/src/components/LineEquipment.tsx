@@ -106,15 +106,15 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   const floor=n>6;
   const accent=floor?'url(#binHeaderFloor)':'url(#binHeaderUpper)';
   const ring=floor?'#f59e0b':'#38bdf8';
-  const labelW=material?Math.min(146,Math.max(46,material.length*6.0+20)):0;
-  const pillY=n%2===0?-54:-26; // Even tanks float one level higher: long names never collide.
+  const labelW=material?Math.min(84,Math.max(46,material.length*6.0+20)):0;
+  const pillY=-24; // One slim crown row for every tank; width clamped to the 90u pitch so neighbours never collide.
   return <g className="s7-vessel" transform={`translate(${x},202)`}>
     {/* Linked-material tag clipped to the tank crown: slim, close, always on top of the riser. */}
     {material && <g data-material-label={n}>
-      <line x1="0" y1={pillY+20} x2="0" y2="8" stroke={ring} strokeWidth="1.6" opacity="0.85"/>
-      <rect x={-labelW/2} y={pillY} width={labelW} height="20" rx="10" fill="#0a1622" fillOpacity="0.95" stroke={ring} strokeWidth="1.3"/>
-      <text y={pillY+14} textAnchor="middle" fill="#e8f6ff" fontSize="10" fontWeight="700"
-        {...(labelW>=146?{textLength:126,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
+      <line x1="0" y1={pillY+17} x2="0" y2="8" stroke={ring} strokeWidth="1.4" opacity="0.8"/>
+      <rect x={-labelW/2} y={pillY} width={labelW} height="17" rx="8.5" fill="#063f3c" fillOpacity="0.96" stroke={ring} strokeWidth="1.1"/>
+      <text y={pillY+12} textAnchor="middle" fill="#e8f6ff" fontSize="9.5" fontWeight="700"
+        {...(labelW>=84?{textLength:70,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
     </g>}
     {/* Discharge cone */}
     <path d="M-33 137H33L10 170H-10Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.2"/>
@@ -131,7 +131,7 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
     <path d="M-32 138V175H-26M32 138V175H26" stroke="#546b7d" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.8"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={56+i*33} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
+    {meters.map(([title,color],i)=><WeightMeter value={[target,actual,flight][i]??null} key={title} x={0} y={56+i*31} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }

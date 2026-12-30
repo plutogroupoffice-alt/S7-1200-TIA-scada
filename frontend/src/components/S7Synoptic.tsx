@@ -28,14 +28,14 @@ function oilPipe(d:string,active=false){
   return <g pointerEvents="none" data-flow-route="oil-pump-to-mixer-2">
     <title>خط حقن الزيت إلى الخلاط ٢؛ عرض حركة مرتبط بخرج المضخة فقط</title>
     <path d={d} fill="none" stroke="#083f3b" strokeWidth="8" strokeLinejoin="round" strokeLinecap="round"/>
-    <path d={d} fill="none" stroke={active?'#fbbf24':'#3f6b66'} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" className={active?'pipe-flow-oil':''}/>
+    <path d={d} fill="none" stroke={active?'#fbbf24':'#3f6b66'} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" markerEnd={active?'url(#flowArrowAmber)':undefined} className={active?'pipe-flow-oil':''}/>
   </g>;
 }
 function pipe(d:string,active=false,flowRoute?:string,selected=false){
   return <g pointerEvents="none" data-flow-route={flowRoute} data-selected-route={selected?'true':undefined}>
     {flowRoute && <title>{`${selected?'فرع الخزان المختار · ':''}${flowRoute} · ${active?'حركة حسب صورة PLC':'لا حركة معروضة'}؛ لا يقيس تدفق المادة`}</title>}
     <path d={d} fill="none" stroke={selected?'#facc15':'#083f3b'} strokeWidth={selected?9.5:8.5} strokeLinejoin="round" strokeLinecap="round"/>
-    <path d={d} strokeLinecap="round" fill="none" stroke={active?'#65a30d':'#3f6b66'} strokeWidth="4.6" strokeLinejoin="round" className={active?'pipe-flow-grain':''}/>
+    <path d={d} strokeLinecap="round" fill="none" stroke={active?'#65a30d':'#3f6b66'} strokeWidth="4.6" strokeLinejoin="round" markerEnd={active?'url(#flowArrow)':undefined} className={active?'pipe-flow-grain':''}/>
     {active && <path d={d} fill="none" stroke="#ecfccb" strokeOpacity=".55" strokeWidth="1.6" strokeDasharray="6 14"/>}
   </g>;
 }
@@ -190,17 +190,17 @@ export function S7Synoptic({
   return <div dir="rtl" data-quality={connection} className="s7-stage w-full max-w-full rounded-xl border border-[#0a5c57] bg-[#0f8a84] overflow-hidden text-slate-100 shadow-2xl">
     {/* Full-viewport Industrial P&ID Synoptic Canvas — zero top clutter */}
     <div dir="ltr" className="w-full overflow-x-auto">
-      <svg viewBox="-96 -54 1913 866" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
-        <defs><LineDefs/></defs>
-        <rect x="-96" y="-54" width="1913" height="866" fill="url(#lineBackdrop)"/>
-        <rect x="-96" y="-54" width="1913" height="866" fill="url(#lineGrid)"/>
+      <svg viewBox="-96 -54 1933 866" role="group" aria-label="مخطط خط التنسيب" className="w-full h-auto block select-none" style={{minWidth:960}}>
+        <defs><LineDefs/><marker id="flowArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a3e635"/></marker><marker id="flowArrowAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker></defs>
+        <rect x="-96" y="-54" width="1933" height="866" fill="url(#lineBackdrop)"/>
+        <rect x="-96" y="-54" width="1933" height="866" fill="url(#lineGrid)"/>
         {[
           {x:-89,w:376,title:'الاستقبال والجرش',h:852},
           {x:293,w:917,title:'التنسيب والوزن والخلط',h:852},
           {x:1216,w:369,title:'الغربلة والطحن',h:859},
-          {x:1591,w:222,title:'التوزيع النهائي',h:852},
+          {x:1591,w:242,title:'التوزيع النهائي',h:852},
         ].map(({x,w,title,h},i)=><g key={title} transform={`translate(${x} -47)`} pointerEvents="none">
-          <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".18" stroke="#0a5c57" strokeWidth="1.2"/>
+          <rect width={w} height={h} rx="14" fill="#063f3c" fillOpacity=".24" stroke="#158a7d" strokeWidth="1.5"/>
           <path d={`M0 40V14Q0 0 14 0H${w-14}Q${w} 0 ${w} 14V40Z`} fill="#075a56"/>
           <rect x={w-42} y="8" width="32" height="24" rx="6" fill="#064e4a" stroke="#5cc9bd" strokeWidth="1"/>
           {label(w-26,25,`0${i+1}`,13,'#99f6e4')}
