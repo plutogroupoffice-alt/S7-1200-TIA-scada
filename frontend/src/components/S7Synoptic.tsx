@@ -145,7 +145,7 @@ export function S7Synoptic({
       <title>{hint}</title>
       {(run||fault) && <circle r={kind==='gate'?18:34} fill={c} fillOpacity={fault?.24:.14} pointerEvents="none" filter="url(#softGlow)"/>}
       <g className="s7-housing"><MachineArt liftScale={liftScale} motorLeft={motorLeft} mixerGate={name==='gt_15'||name==='gt_14'} compactMix={name==='mix_2'} motorRight={name==='srw_2'||name==='srw_3'} tallScrew={name==='srw_6'} beacon={name==='Q_SIREN_2'} kind={kind} w={w} c={c} run={run} fault={fault} live={known}/></g>
-      <g className="s7-caption" transform={`translate(${floatGate?-30:longAuger?392:name==='mix_1'?-189:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
+      <g className="s7-caption" transform={`translate(${floatGate?-30:longAuger?416:name==='mix_1'?-189:kind==='gate' && w>70?-w/2-24:0},${yTag})`}>
         {floatGate
           ? <text x="0" y="4" textAnchor="middle" fontSize="15" fontWeight="900" stroke="#04211e" strokeWidth="3.5" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace" fill={fault?'#fda4af':'#a5f3fc'}>{fault?'أوفرلود':tagsShown?q:title}</text>
           : <>
@@ -210,17 +210,17 @@ export function S7Synoptic({
         {pipe('M-38 635H35V61',running('srw_1')&&running('saq_1'),'corn-intake')}
         {pipe('M35 61H116V104',running('saq_1')&&out('gt_1')===true,'saq_1-to-raw-bin')}
         {running('saq_1')&&out('gt_1')===true && pipe('M116 137V173',true,'gt_1-to-raw-bin')}
-        {pipe('M116 61V50H376',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
+        {pipe('M116 61V50H340',running('saq_1')&&out('gt_1')===false&&running('srw_2'),'corn-fine-bypass')}
         {pipe('M116 289V449',running('f_mill_1')&&running('mill_1'),'raw-bin-to-mill')}
         {pipe('M116 552V558H197V61',running('saq_3'),'fine-bin-to-saq_3')}
-        {pipe('M185 679H262V150H376',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
+        {pipe('M185 679H262V150H340',running('saq_2')&&(running('srw_4')||running('srw_3')),'noodle-intake')}
         {lift(1,35,60,668,.62,true)}{screw(1,-38,635,84)}{gate(1,116,111)}
         {silo(116,171,118,'خام خشن')}
         {machine('f_mill_1',116,307,'فيدر 1','screw')}
         {machine('mill_1',116,384,'مجرشة 1','mill',94)}
         {silo(116,449,103,'ناعم')}{lift(3,197,60,587,.55,true)}
         {lift(2,262,135,708,.54,true)}{screw(4,185,679,102)}
-        {screw(2,565,50,520)}{screw(3,565,150,520)}
+        {screw(2,544,50,562)}{screw(3,544,150,562)}
         <rect x="300" y="191" width="540" height="241" rx="12" stroke="#ffffff" strokeOpacity=".45" fill="#ffffff" fillOpacity=".06"/>
         <rect x="850" y="191" width="350" height="241" rx="12" stroke="#fde68a" strokeOpacity=".5" fill="#fbbf24" fillOpacity=".06"/>
         {label(565,22,'الخزانات العلوية',15,'#e6fffa')}
