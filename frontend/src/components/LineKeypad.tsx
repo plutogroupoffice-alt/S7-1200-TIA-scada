@@ -22,13 +22,13 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
         {/* مفتاح نمط التشغيل — شكل مفتاح حقيقي بوضعين */}
         <KeypadGroup title="نمط التشغيل" aside={
             <span
-              className="font-mono text-[12px] font-extrabold"
+              className="text-[12px] font-extrabold"
               style={{ color: !isLive ? "var(--text-muted)" : isAuto ? "#34d399" : "#fbbf24" }}
             >
               {!isLive ? "---" : !modeSelected ? "اختر النمط" : isAuto ? `${autoLabel} ●` : "يدوي ●"}
             </span>}>
           <div
-            className="relative grid grid-cols-2 rounded-xl border overflow-hidden min-h-[48px]"
+            className="relative grid grid-cols-2 rounded-xl border overflow-hidden min-h-[34px]"
             style={{ borderColor: "var(--line)", background: "var(--surface-2, rgba(15,23,42,.06))" }}
             role="group"
             aria-label="مفتاح نمط التشغيل"
@@ -49,34 +49,34 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
               type="button"
               disabled={!allowWrite} aria-pressed={modeSelected && !isAuto}
               onClick={() => (isAuto || !modeSelected) && manual?.()}
-              className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-extrabold transition-colors disabled:opacity-50 ${
+              className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 text-[11.5px] font-extrabold transition-colors disabled:opacity-50 ${
                 !isAuto && modeSelected ? "text-amber-300" : "text-slate-400"
               }`}
               title="تشغيل يدوي: كل دائرة تُدار بمفتاحها"
             >
-              <Hand className="w-4 h-4" /> يدوي
+              <Hand className="w-3.5 h-3.5" /> يدوي
             </button>
             <button
               type="button"
               disabled={!allowWrite} aria-pressed={isLive && isAuto}
               onClick={() => !isAuto && auto?.()}
-              className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-extrabold transition-colors disabled:opacity-50 ${
+              className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 text-[11.5px] font-extrabold transition-colors disabled:opacity-50 ${
                 isAuto && isLive ? "text-emerald-300" : "text-slate-400"
               }`}
               title="اختيار التشغيل الأوتوماتيكي"
             >
-              <Bot className="w-4 h-4" /> {autoLabel}
+              <Bot className="w-3.5 h-3.5" /> {autoLabel}
             </button>
           </div>
         </KeypadGroup>
 
         {/* بدء / إيقاف */}
         <KeypadGroup title="التحكم الرئيسي">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             disabled={!start || !startAllowed}
             onClick={start}
-            className="hmi-btn hmi-btn-lg hmi-btn-start"
+            className="hmi-btn hmi-btn-lg kkey hmi-btn-start"
             title={sysRun ? "التشغيل ممكّن بالفعل — اضغط لاستعادة التحكم إن انقطع" : "تمكين التشغيل في النمط المختار"}
           >
             {sysRun ? <><CheckCircle2 className="w-5 h-5" /> التشغيل ممكّن</> : <><Play className="w-5 h-5" /> بدء التشغيل</>}
@@ -84,7 +84,7 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
           <button
             onClick={stop}
             disabled={!stop || !allowStop}
-            className="hmi-btn hmi-btn-lg hmi-btn-stop"
+            className="hmi-btn hmi-btn-lg kkey hmi-btn-stop"
             title="إيقاف فوري لكل المخارج"
           >
             <Square className="w-5 h-5" /> إيقاف فوري
@@ -92,24 +92,22 @@ export function MainControls({isLive,isAuto,allowWrite,sysRun=false,manual,auto,
         </div>
 
         {/* إقرار / كتم / تصفير */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={ack}
             disabled={!ack}
-            className="hmi-btn hmi-btn-neutral justify-between"
+            className="hmi-btn hmi-btn-neutral kkey relative"
             title="إقرار الإنذارات وتوثيقها في سجل التشغيل"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-[18px] h-[18px] text-amber-400" /> إقرار الإنذارات
-            </span>
+            <CheckCircle2 className="w-[18px] h-[18px] text-amber-400" /> إقرار الإنذارات
             {unackedCount > 0 && (
-              <span className="font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-red-500/30 text-red-200">
+              <span className="absolute top-1 start-1.5 font-mono text-[10px] font-extrabold px-1.5 py-px rounded-full bg-red-500/30 text-red-200 leading-none">
                 {unackedCount}
               </span>
             )}
           </button>
-          <button onClick={mute} disabled={!mute} className="hmi-btn hmi-btn-neutral" title="كتم السرينة دون إزالة الأوفرلود">
-            {hornMuted ? <VolumeX className="w-3.5 h-3.5 text-amber-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+          <button onClick={mute} disabled={!mute} className="hmi-btn hmi-btn-neutral kkey" title="كتم السرينة دون إزالة الأوفرلود">
+            {hornMuted ? <VolumeX className="w-[18px] h-[18px] text-amber-400" /> : <Volume2 className="w-[18px] h-[18px]" />}
             كتم السارينة
           </button>
         </div>
@@ -145,7 +143,7 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
   armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;stages?:ReactNode;children:ReactNode;
 }){
   const [floating,setFloating]=useState(false);
-  const [dockW,setDockW]=useState<number>(()=>{try{const v=Number(localStorage.getItem('s7-keypad-dock-width'));return v>=190&&v<=400?v:248}catch{return 248}});
+  const [dockW,setDockW]=useState<number>(()=>{try{const v=Number(localStorage.getItem('s7-keypad-dock-width'));return v>=190&&v<=400?v:228}catch{return 228}});
   const startDockResize=(e:{clientX:number;preventDefault:()=>void})=>{e.preventDefault();const x0=e.clientX,w0=dockW;let last=w0;
     const move=(ev:PointerEvent)=>{last=Math.min(400,Math.max(190,Math.round(w0+ev.clientX-x0)));setDockW(last)};
     const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);try{localStorage.setItem('s7-keypad-dock-width',String(last))}catch{}};
@@ -159,25 +157,25 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
   const showPeek=()=>{window.clearTimeout(peekTimer.current);const el=asideRef.current;if(el){el.classList.remove('-translate-x-full');el.classList.add('translate-x-0')}};
   const scheduleHide=()=>{window.clearTimeout(peekTimer.current);peekTimer.current=window.setTimeout(()=>{const el=asideRef.current;if(el){el.classList.add('-translate-x-full');el.classList.remove('translate-x-0')}},250)};
   const screen=<button onClick={expand} className="hmi-btn hmi-btn-amber hmi-btn-sm">{full?<Minimize size={14}/>:<Maximize size={14}/>}{full?'خروج من ملء الشاشة':'ملء الشاشة'}</button>;
-  const keys=<div dir="rtl" className="p-2.5 space-y-2.5 keypad-compact">
-    <span aria-hidden={!stale} className={`block min-h-[18px] text-[12px] font-semibold transition-opacity duration-300 ${stale?'text-amber-300 opacity-100':'opacity-0 select-none pointer-events-none'}`}>
+  const keys=<div dir="rtl" className="p-1 space-y-1 keypad-compact">
+    <span aria-hidden={!stale} className={`block min-h-[12px] text-[10.5px] font-semibold transition-opacity duration-300 ${stale?'text-amber-300 opacity-100':'opacity-0 select-none pointer-events-none'}`}>
       {stale?'نمط وإذن آخر قراءة · لا يؤكدان حالة التشغيل':'\u00a0'}
     </span>
     <MainControls isLive={mode!==undefined} modeSelected={mode===1||mode===2} isAuto={mode===2} autoLabel="أوتوماتيك" allowWrite={!!onMode && !pending}
       sysRun={armed && !stale} startAllowed={!pending && !stale} start={onStart} stop={onStop} allowStop={!!onStop}
       manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads} stages={stages}/>
     <KeypadGroup title="الميزان">
-      <button disabled className="w-full hmi-btn hmi-btn-neutral"><Scale size={15}/>تصفير الميزان</button>
+      <button disabled className="w-full hmi-btn hmi-btn-sm hmi-btn-neutral"><Scale size={14}/>تصفير الميزان</button>
     </KeypadGroup>
     {tools && <KeypadGroup title="بيانات وأدوات الأمر">{tools}</KeypadGroup>}
-    {result && <div role="status" className="text-amber-300 text-[12.5px] font-semibold leading-relaxed"><bdi>{result}</bdi></div>}
+    {result && <div role="status" className="text-amber-300 text-[12px] font-semibold leading-relaxed"><bdi>{result}</bdi></div>}
   </div>;
   return <div className="relative flex flex-col xl:flex-row gap-2 items-start" dir="ltr" ref={bounds}>
     {autoHide && <div data-keypad-strip="true" aria-hidden="true" className="fixed inset-y-0 left-0 w-[26px] z-[65] cursor-ew-resize" onMouseEnter={showPeek}/>}
     {!floating && <aside ref={asideRef} className={autoHide?'fixed inset-y-0 left-0 z-[70] overflow-y-auto shadow-2xl transition-transform duration-300 ease-out -translate-x-full':'w-full shrink-0 relative xl:w-[var(--s7-dockw)]'} style={(autoHide?{width:dockW}:{'--s7-dockw':`${dockW}px`}) as CSSProperties} onMouseEnter={autoHide?showPeek:undefined} onMouseOver={autoHide?showPeek:undefined} onMouseLeave={autoHide?scheduleHide:undefined} onFocusCapture={autoHide?showPeek:undefined}><DockedControls stateChip={screen} float={()=>setFloating(true)}>{keys}</DockedControls>{!autoHide && <div role="separator" aria-label="تغيير عرض لوحة التحكم" title="اسحب لتغيير عرض اللوحة" onPointerDown={startDockResize} className="hidden xl:block absolute top-0 bottom-0 -right-[5px] w-[10px] cursor-col-resize z-20 touch-none"/>}</aside>}
     <div className="w-full min-w-0 flex-1">{children}</div>
     {floating && <FloatingPanel storageKey={full?'s7-keypad-fs2':'s7-keypad2'} boundsRef={bounds}
-      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={248} defaultHeight={440} minWidth={190} minHeight={320}
+      title="لوحة مفاتيح التشغيل الرئيسية" defaultPlacement="bottom-left" defaultWidth={228} defaultHeight={400} minWidth={190} minHeight={320}
       actions={<>{screen}<button className="hmi-btn hmi-btn-neutral hmi-btn-sm" title="تثبيت اللوحة" onClick={()=>setFloating(false)}><PanelRight size={14}/></button></>}>
       {keys}
     </FloatingPanel>}

@@ -9,6 +9,7 @@ import {lineKey,lineStream,type ChargeRoute,type LineEndpoint,type LineQuality,t
 import {ChargeDialog} from './ChargeDialog';
 import {S7Synoptic} from './S7Synoptic';
 import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback,type UpperTankMaterial} from './TankSettingsDialog';
+import {Play,Square} from 'lucide-react';
 
 type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute'|'chargePause'|'chargeResume'|'doseMixStart'|'doseMixStop'|'grindStart'|'grindStop';
 type Props={
@@ -145,6 +146,17 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولاً'
     :monitor?.mode!==2?'الشحن متاح في الوضع الأوتوماتيك فقط'
     :'بدء شحن خزان من هوبر استقبال';
+  const doseMixHint=!live?'لا اتصال بوحدة التحكم (PLC) في هذه النسخة'
+    :!chg?'يلزم برنامج PLC بإصدار CHG1'
+    :!control?'لا توجد صلاحية تحكم لهذا المستخدم'
+    :monitor?.alarm===1?'يوجد إنذار نشط — أزل سبب الإنذار أولًا'
+    :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولًا'
+    :monitor?.mode!==2?'التنسيب والخلط في الوضع الأوتوماتيك فقط'
+    :!order?.number||!order?.targets||order.error?'فعّل أمر تشغيل من «اختيار أمر التشغيل» بهدف لكل خزان قبل البدء'
+    :'';
+  const grindHint=!live?'لا اتصال بوحدة التحكم (PLC) في هذه النسخة'
+    :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولًا'
+    :monitor?.mode!==2?'الطحن في الوضع الأوتوماتيك فقط':'';
   const canStageStop=live && chg && !pending && !stopping;
   function freshFrame(){
     const reading=latest.current;
@@ -270,17 +282,24 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       armed={monitor?.armed} pending={pending} hornMuted={monitor?.hornMuted} overloads={monitor?.hornMuted?0:overloads}
       result={decision} full={full} expand={()=>setFull(!full)}
       stages={active?<>
-        <button type="button" title={chargeHint} className="w-full hmi-btn hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}>بدء شحن</button>
-        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}>ايقاف شحن</button>
-        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}>بدء تنسيب وخلط</button>
-        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}>ايقاف تنسيب وخلط</button>
-        <fieldset className="space-y-1" disabled={pending}>
-          <legend className="text-sm font-bold">وجهة الخام النهائي للطحن</legend>
-          <label className="flex items-center gap-2 text-sm"><input type="radio" name="grind-destination" value="pellet" checked={!grindExtruder} onChange={()=>setGrindExtruder(false)}/> مكبس</label>
-          <label className="flex items-center gap-2 text-sm"><input type="radio" name="grind-destination" value="extruder" checked={grindExtruder} onChange={()=>setGrindExtruder(true)}/> إكسترودر</label>
+        <div className="grid grid-cols-2 gap-1.5">
+        <button type="button" title={chargeHint} className="hmi-btn kkey hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}><Play className="w-5 h-5" />بدء شحن</button>
+        <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}><Square className="w-5 h-5" />ايقاف شحن</button>
+        <button type="button" title={doseMixHint||undefined} className="hmi-btn kkey hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}><Play className="w-5 h-5" />بدء تنسيب وخلط</button>
+        <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}><Square className="w-5 h-5" />ايقاف تنسيب وخلط</button>
+        </div>
+        {doseMixHint && <p dir="rtl" className="text-[11px] leading-snug text-amber-300/90">{doseMixHint}</p>}
+        <fieldset className="space-y-1.5" disabled={pending}>
+          <legend className="text-[11px] font-extrabold mb-0.5">وجهة الخام النهائي للطحن</legend>
+          <div className="grid grid-cols-2 gap-1.5 grind-pair">
+          <label className="grind-opt"><input type="radio" name="grind-destination" value="pellet" checked={!grindExtruder} onChange={()=>setGrindExtruder(false)}/> مكبس</label>
+          <label className="grind-opt"><input type="radio" name="grind-destination" value="extruder" checked={grindExtruder} onChange={()=>setGrindExtruder(true)}/> إكسترودر</label>
+          </div>
         </fieldset>
-        <button type="button" className="w-full hmi-btn hmi-btn-start" disabled={!canGrind} onClick={()=>void command('grindStart')}>بدء طحن</button>
-        <button type="button" className="w-full hmi-btn hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('grindStop')}>ايقاف طحن</button>
+        <div className="grid grid-cols-2 gap-1.5">
+        <button type="button" title={grindHint||undefined} className="hmi-btn kkey hmi-btn-start" disabled={!canGrind} onClick={()=>void command('grindStart')}><Play className="w-5 h-5" />بدء طحن</button>
+        <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('grindStop')}><Square className="w-5 h-5" />ايقاف طحن</button>
+        </div>
         {chg && monitor?.mode===2 && <p dir="rtl" className="text-xs text-amber-300">الشحن بمتابعة المشغّل بالنظر. استخدم «إيقاف فوري» قبل الامتلاء.</p>}
       </>:undefined}
       tools={active?<>

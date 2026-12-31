@@ -531,11 +531,21 @@
 .hmi-btn:hover { transform: translateY(-1px); }
 .hmi-btn:active { transform: translateY(0); box-shadow: none; }
 /* لوحة مفاتيح الخط الأرفع: حشو وخط أخف حتى لا يفيض النص (nowrap) */
-.keypad-compact .hmi-btn { padding-left: .65rem; padding-right: .65rem; font-size: 13px; min-height: 44px; height: auto; }
+.keypad-compact .hmi-btn { padding-left: .45rem; padding-right: .45rem; font-size: 11.5px; min-height: 36px; height: auto; letter-spacing: 0; }
 .keypad-compact .hmi-btn svg { width: 17px; height: 17px; }
-.keypad-compact .hmi-btn-lg { min-height: 56px; height: auto; font-size: 15.5px; padding: 0 1rem; border-radius: 12px; }
+.keypad-compact .hmi-btn-lg { min-height: 42px; height: auto; font-size: 12px; padding: 0 .45rem; border-radius: 11px; letter-spacing: 0; }
 .keypad-compact .hmi-btn-lg svg { width: 21px; height: 21px; }
-.keypad-compact .hmi-btn-sm { min-height: 38px; font-size: 12px; }
+.keypad-compact .hmi-btn-sm { min-height: 34px; font-size: 11.5px; }
+/* خيارات وجهة الطحن: بطاقات اختيار واضحة الممسك داخل الدرج */
+.grind-opt{display:flex;align-items:center;gap:.45rem;border:1px solid var(--line);border-radius:9px;padding:.35rem .45rem;font-size:11.5px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.03);transition:border-color .15s,background .15s}
+.grind-opt input{width:16px;height:16px;accent-color:#34d399;flex:0 0 auto}
+.grind-opt:has(input:checked){border-color:rgba(52,211,153,.65);background:rgba(16,185,129,.12)}
+.grind-opt:has(input:disabled){opacity:.45;cursor:default}
+.grind-pair .grind-opt{justify-content:center;font-size:11.5px;padding:.35rem .45rem}
+/* مفتاح درج مدمج: أيقونة جنب نص يلتف لسطرين عند الحاجة — أزواج بدء/إيقاف جنب بعض */
+.keypad-compact .kkey{gap:.3rem;min-height:36px;padding:.3rem .35rem;white-space:normal;line-height:1.2;text-align:center}
+.keypad-compact .kkey svg{width:14px;height:14px;flex:0 0 auto}
+.keypad-compact .hmi-btn-lg.kkey{min-height:42px}
 
 .hmi-btn-start {
   background: var(--grad-mint);
@@ -2079,20 +2089,20 @@ tr.row-live-new > td {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 5%, var(--surface)) 0%, var(--surface) 100%);
-  padding: 0.7rem 0.8rem 0.85rem;
+  padding: 0.4rem 0.5rem 0.5rem;
 }
 .keypad-group-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.3rem;
 }
 .keypad-group-title {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--text);
   display: flex;
   align-items: center;
