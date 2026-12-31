@@ -140,13 +140,13 @@ BEGIN
 END_DATA_BLOCK
 
 // إعدادات وأوامر تشغيل خط المعالجة اللاحقة الكامل (الخلط ← الغربلة ← الطحن ← التوزيع النهائي)
-// افتراضياً AutoProcessEnable := FALSE حتى استكمال اختبار الموقع SAT.
+// AutoProcessEnable := TRUE بعد اكتمال اختبار الموقع SAT والتشغيل الفعلي للخط (كان FALSE قفلَ مراجعة حتى اكتمال SAT).
 DATA_BLOCK "DB_ProcessLineConfig"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
 NON_RETAIN
    STRUCT
-      AutoProcessEnable : Bool := FALSE;   // إذن تفعيل التشغيل الآلي للخط اللاحق بعد مراجعة الموقع
+      AutoProcessEnable : Bool := TRUE;    // إذن تفعيل التشغيل الآلي للخط اللاحق — يُعطَّل من TIA عند الحاجة
       ProcessStopReq : Bool := FALSE;      // طلب إيقاف فوري للخط اللاحق من TIA
       ProcessResetReq : Bool := FALSE;     // إقرار وإعادة ضبط عطل الخط اللاحق بعد زوال السبب
       DoseMixReq : Bool := FALSE;          // بدء/إيقاف التنسيب والخلط (زر SCADA عبر CHG1)

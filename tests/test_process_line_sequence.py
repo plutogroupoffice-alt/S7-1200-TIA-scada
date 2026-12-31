@@ -35,6 +35,7 @@ def scan_until(plc, predicate, budget_ms=3_600_000, step_ms=100):
 def test_dose_mix_stays_off_until_auto_enable_and_starts_sieve_first():
     plc = Scan()
     plc.arm(2)
+    plc.process_cfg.AutoProcessEnable = False  # SAT interlock state under test
     assert plc.command(9) == 1
     for _ in range(5):
         plc.scan(3000)

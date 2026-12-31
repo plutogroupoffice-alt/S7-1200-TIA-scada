@@ -134,7 +134,7 @@ class Scan:
                           LearnedFlight_g=[0]*11, NetBatch_g=0),
         )
         self.process_cfg = Fields(
-            AutoProcessEnable=False,
+            AutoProcessEnable=True,
             ProcessStopReq=False,
             ProcessResetReq=False,
             DoseMixReq=False,
