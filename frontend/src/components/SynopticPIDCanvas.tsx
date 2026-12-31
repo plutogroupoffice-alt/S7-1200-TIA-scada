@@ -89,7 +89,7 @@ interface Props {
 
 function statePalette(run: boolean, fault: boolean, isLive: boolean) {
   if (!isLive) {
-    return { stroke: "#475569", fill: "#1E293B", badgeBg: "#1E293B", badgeTxt: "#94A3B8", label: "OFFLINE" };
+    return { stroke: "#71879c", fill: "#1E293B", badgeBg: "#1E293B", badgeTxt: "#B6C6D6", label: "OFFLINE" };
   }
   if (fault) {
     return { stroke: "#EF4444", fill: "#7F1D1D", badgeBg: "#DC2626", badgeTxt: "#FFFFFF", label: "FAULT" };
@@ -97,7 +97,7 @@ function statePalette(run: boolean, fault: boolean, isLive: boolean) {
   if (run) {
     return { stroke: "#22C55E", fill: "#14532D", badgeBg: "#16A34A", badgeTxt: "#FFFFFF", label: "RUN" };
   }
-  return { stroke: "#64748B", fill: "#1E293B", badgeBg: "#334155", badgeTxt: "#CBD5E1", label: "STOP" };
+  return { stroke: "#8ea6bb", fill: "#1E293B", badgeBg: "#334155", badgeTxt: "#E2E8F0", label: "STOP" };
 }
 
 /** Reusable 3-Phase Finned Geared Industrial Motor SVG Group */

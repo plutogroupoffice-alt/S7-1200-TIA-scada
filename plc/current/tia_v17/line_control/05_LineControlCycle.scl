@@ -71,7 +71,7 @@ END_FUNCTION
 
 FUNCTION "FC_ManualCommandHandler" : Void
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+VERSION : 0.4
 VAR_TEMP
    Index : Int;
    Owner : Int;
@@ -80,6 +80,9 @@ VAR_TEMP
    Action : Int;
    Result : Int;
    IsTK : Bool;
+   CmdOn : Bool;
+   CmdPrev : Bool;
+   CmdSpeed : Int;
 END_VAR
 BEGIN
    "DB_SCADA_CW".StartEvent := W#16#0;
@@ -104,6 +107,45 @@ BEGIN
       "DB_SCADA_CW".RequestedTK := W#16#0;
       "DB_SCADA_CW".RequestedSpeed := W#16#0;
    END_IF;
+
+   // واجهة MAN1 المشتركة: بت دائم ManCmdOn لكل قناة من أي لوحة (HMI كينكو أو SCADA).
+   // الحافة الصاعدة أمر بدء والحافة الهابطة أمر إيقاف، بنفس تحقق الحزم تمامًا:
+   // ManualReady والأوفرلود ومالك التنسيب الواحد وسرعة 1..3. لون المعدة في الشاشتين يتبع %Q.
+   // تُنفَّذ قبل كتلة الحزم حتى لا يحجبها الـRETURN المبكر؛ والحزمة التالية في نفس المسح
+   // تزامن البت مع نتيجتها فلا تتعارض اللوحتان على نفس القناة.
+   #CmdSpeed := WORD_TO_INT("DB_SCADA_CW".ManCmdSpeed);
+   FOR #Index := 1 TO 53 DO
+      #CmdOn := "DB_SCADA_CW".ManCmdOn[#Index];
+      #CmdPrev := "DB_SCADA_CW".ManCmdPrev[#Index];
+      #IsTK := (#Index >= 7) AND (#Index <= 16);
+      IF #CmdOn AND NOT #CmdPrev THEN
+         IF (((#Index >= 1) AND (#Index <= 49)) AND (#Index <> 19) AND (#Index <> 32)) OR (#Index = 53) THEN
+            IF "DB_SCADA_CW".ManualReady AND NOT "DB_OutputStatus".Trip[#Index] THEN
+               IF NOT #IsTK THEN
+                  "DB_OutputStatus".ManualRun[#Index] := TRUE;
+                  "DB_SCADA_CW".StartEvent := INT_TO_WORD(#Index);
+               ELSIF (#Owner = 0) AND (#CmdSpeed >= 1) AND (#CmdSpeed <= 3) THEN
+                  "DB_SCADA_CW".RequestedTK := INT_TO_WORD(#Index - 6);
+                  "DB_SCADA_CW".RequestedSpeed := INT_TO_WORD(#CmdSpeed);
+                  "DB_OutputStatus".ManualRun[#Index] := TRUE;
+                  "DB_SCADA_CW".StartEvent := INT_TO_WORD(#Index);
+                  #Owner := #Index - 6;
+               END_IF;
+            END_IF;
+         END_IF;
+      ELSIF NOT #CmdOn AND #CmdPrev THEN
+         IF (((#Index >= 1) AND (#Index <= 49)) AND (#Index <> 19) AND (#Index <> 32)) OR (#Index = 53) THEN
+            "DB_OutputStatus".ManualRun[#Index] := FALSE;
+            "DB_SCADA_CW".StopEvent := INT_TO_WORD(#Index);
+            IF #IsTK AND (#Owner = (#Index - 6)) THEN
+               "DB_SCADA_CW".RequestedTK := W#16#0;
+               "DB_SCADA_CW".RequestedSpeed := W#16#0;
+               #Owner := 0;
+            END_IF;
+         END_IF;
+      END_IF;
+      "DB_SCADA_CW".ManCmdPrev[#Index] := #CmdOn;
+   END_FOR;
 
    #Packet := "DB_SCADA_CW".RequestPacket;
    IF ((#Packet AND DW#16#FFFF0000) = DW#16#0) OR
@@ -145,6 +187,11 @@ BEGIN
       END_IF;
    END_IF;
    "DB_SCADA_CW".Decision := (#Packet AND DW#16#FFFFFF00) OR INT_TO_DWORD(#Result);
+   // مزامنة بت MAN1 مع نتيجة الحزمة حتى تعكس أزرار اللوحتين حالة الأمر الفعلية.
+   IF (((#Channel >= 1) AND (#Channel <= 49)) AND (#Channel <> 19) AND (#Channel <> 32)) OR (#Channel = 53) THEN
+      "DB_SCADA_CW".ManCmdOn[#Channel] := "DB_OutputStatus".ManualRun[#Channel];
+      "DB_SCADA_CW".ManCmdPrev[#Channel] := "DB_OutputStatus".ManualRun[#Channel];
+   END_IF;
 END_FUNCTION
 
 FUNCTION "FC_OutputStatusControl" : Void

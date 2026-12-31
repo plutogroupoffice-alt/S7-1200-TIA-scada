@@ -531,7 +531,11 @@
 .hmi-btn:hover { transform: translateY(-1px); }
 .hmi-btn:active { transform: translateY(0); box-shadow: none; }
 /* لوحة مفاتيح الخط الأرفع: حشو وخط أخف حتى لا يفيض النص (nowrap) */
-.keypad-compact .hmi-btn { padding-left: .5rem; padding-right: .5rem; font-size: 11px; }
+.keypad-compact .hmi-btn { padding-left: .65rem; padding-right: .65rem; font-size: 13px; min-height: 44px; height: auto; }
+.keypad-compact .hmi-btn svg { width: 17px; height: 17px; }
+.keypad-compact .hmi-btn-lg { min-height: 56px; height: auto; font-size: 15.5px; padding: 0 1rem; border-radius: 12px; }
+.keypad-compact .hmi-btn-lg svg { width: 21px; height: 21px; }
+.keypad-compact .hmi-btn-sm { min-height: 38px; font-size: 12px; }
 
 .hmi-btn-start {
   background: var(--grad-mint);
@@ -2075,7 +2079,7 @@ tr.row-live-new > td {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 5%, var(--surface)) 0%, var(--surface) 100%);
-  padding: 0.55rem 0.65rem 0.7rem;
+  padding: 0.7rem 0.8rem 0.85rem;
 }
 .keypad-group-head {
   display: flex;
@@ -2086,10 +2090,10 @@ tr.row-live-new > td {
 }
 .keypad-group-title {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 0.5rem;

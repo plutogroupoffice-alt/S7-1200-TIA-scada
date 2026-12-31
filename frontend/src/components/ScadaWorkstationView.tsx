@@ -371,7 +371,7 @@ export const ScadaWorkstationView: React.FC<Props> = ({
     String(b.started_at || "").localeCompare(String(a.started_at || ""))
   );
   const latestAlarm = alarms[0] || null;
-  const unackedCount = alarms.filter((a) => !a.acknowledged).length;
+  const unackedCount = alarms.filter((a) => !a.acknowledged && a.alarm_code !== 'FLT_ESTOP').length;
 
   /** Live figure or an explicit "---" (never a fabricated default). */
   const fmt = (x: any, d = 2): string =>
@@ -607,7 +607,8 @@ export const ScadaWorkstationView: React.FC<Props> = ({
   };
 
   const acknowledgeLatestAlarm = async () => {
-    if (!latestAlarm) return;
+    const ackTarget = alarms.find((a) => !a.acknowledged && a.alarm_code !== 'FLT_ESTOP') || null;
+    if (!ackTarget) { notify('لا إنذارات قابلة للإقرار — زر الطوارئ شرط تشغيل اللوحة لا يُقرّ ولا يُكتم', 'info'); return; }
     if (allowWrite) {
       try {
         await execPlc("ACK_ALM_BTN", true, "إقرار الإنذارات على وحدة التحكم");
@@ -615,9 +616,9 @@ export const ScadaWorkstationView: React.FC<Props> = ({
         notify(e.message, "error");
       }
     }
-    if (canAck && latestAlarm.id) {
+    if (canAck && ackTarget.id) {
       try {
-        await apiPost(`/api/alarms/${latestAlarm.id}/ack`, {
+        await apiPost(`/api/alarms/${ackTarget.id}/ack`, {
           resolution_notes: "تم الإقرار من شاشة الخط الحية",
         });
         notify("تم توثيق إقرار الإنذار في سجل التشغيل", "success");

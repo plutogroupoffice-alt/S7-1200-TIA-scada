@@ -71,7 +71,7 @@ Object.assign(globalThis as any, {
         active_operator_name: "-",
         plc: { ip_address: "1.1.1.1", tcp_port: 502, unit_id: 1, protocol: "X", latency_ms: 0, avg_latency_ms: 0, total_polls: 0, failed_polls: 0, reconnect_count: 0, last_error: null },
         pipeline: { hopper_batch_id: null, mixer_batch_id: null },
-        active_alarms: [{ id: 1, alarm_code: "FLT_ESTOP", category: "SAFETY", description_ar: "طوارئ", severity: "CRITICAL", started_at: "2026-01-01T00:00:00", acknowledged: false }],
+        active_alarms: [{ id: 1, alarm_code: "ALM_L_MIX", category: "EQUIPMENT", description_ar: "أوفرلود خلاط", severity: "CRITICAL", started_at: "2026-01-01T00:00:00", acknowledged: false }],
         live_trend: [],
         values: {},
         unavailable_outputs: [],

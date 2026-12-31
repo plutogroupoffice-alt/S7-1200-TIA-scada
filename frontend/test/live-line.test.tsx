@@ -91,7 +91,7 @@ test('F1 covers exactly the physical I/O image; fault takes priority over run',a
     const render=(data?:typeof image)=>new JSDOM(renderToStaticMarkup(<S7Synoptic quality="LIVE" image={data} toggle={()=>{}}/>)).window.document;
     const doc=render(image);
     assert.equal(doc.querySelectorAll("[data-meter]").length,21);
-    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,20*5*7);
+    assert.equal(doc.querySelectorAll("[data-meter] polygon").length,0); // قيم الخزانات نصية واضحة بلا نوافذ LED سوداء
     assert.doesNotMatch(doc.body.textContent!,/صويا|إندومي|جلوتين/);
     const tags=[...doc.querySelectorAll('[data-q]')].flatMap(el=>[el.getAttribute('data-q'),el.getAttribute('data-i')].filter(Boolean));
     assert.deepEqual(tags.sort(),Object.keys(image).sort());
@@ -134,7 +134,7 @@ test('F1 keypad auto-hides at the side in fullscreen with a hover strip at the e
   const aside=doc.querySelector('aside')!;
   assert.ok(aside.className.includes('fixed'));
   assert.ok(aside.className.includes('-translate-x-full'));   // مختفية في الجنب افتراضيًا
-  assert.ok(doc.querySelector('[data-keypad-strip="true"]')); // شريط الحافة لإظهارها بالماوس
+  assert.ok(doc.querySelector('[data-keypad-strip="true"]')!.className.includes('w-[26px]')); // شريط حافة واسع لإظهارها بالماوس فورًا
 });
 
 test('F1 names the auto mode أوتوماتيك on its switch and active indicator',()=>{
@@ -193,7 +193,7 @@ test('S7 order assigns planned kilograms only to blue target meters',()=>{
   const meters=doc.querySelectorAll('[data-meter]');
   assert.match(meters[2].textContent!,/150\.00/);
   assert.match(meters[4].textContent!,/300\.00/);
-  assert.equal(doc.querySelectorAll('[data-meter] circle').length,2);
+  assert.equal(doc.querySelectorAll('[data-meter] circle').length,0);
 });
 
 test('S7 synoptic dose meters show live target and actual per tank',()=>{

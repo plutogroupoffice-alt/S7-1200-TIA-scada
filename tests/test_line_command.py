@@ -89,6 +89,14 @@ class Bench:
         self.trips = {c["output"]: None if c["overload"] == "NOT_MAPPED" else c["overload"]
                       for c in channels(rows(BASE / "IO.csv"))}
         self.image = dict.fromkeys([v for v in self.trips.values() if v], False)
+        # MAN1 shared HMI/SCADA bits (site handler): maintained command per channel.
+        self.man_bits = {}
+        self.man_prev = {}
+        self.man_speed = 1
+        def _channel(addr):
+            byte, bit = map(int, addr[2:].split('.'))
+            return (byte - 2) * 8 + bit + 1
+        self.by_channel = {_channel(a): a for a in self.trips}
         self.packet = self.decision = bytes(4)
         self.ms = 0
         self.started = None
@@ -103,8 +111,22 @@ class Bench:
         import re
         seq, channel, action = int.from_bytes(self.packet[:2],'big'), *self.packet[2:]
         start = stop = 0
+        # MAN1 edges first (site handler order). Bench approximation: the single
+        # Active latch also stands in for the TK owner interlock; an edge raised
+        # while blocked is consumed (prev := on) and never fires late.
+        for ch in sorted(self.man_bits):
+            on, prev = self.man_bits[ch], self.man_prev.get(ch, False)
+            dose = 7 <= ch <= 16
+            if on and not prev:
+                if ch in self.by_channel and ch != 32 and not self.alarm and not self.active and not (dose and self.man_speed not in (1, 2, 3)):
+                    start = ch
+            elif prev and not on:
+                if ch in self.by_channel and ch != 32:
+                    stop = ch
+            self.man_prev[ch] = on
         if seq and self.packet[:2] != self.decision[:2]:
             code = action
+            start = stop = 0  # packet wins the scan; bits resync below
             if action == 2:
                 stop = channel
             elif self.alarm:
@@ -114,6 +136,9 @@ class Bench:
             else:
                 start = channel
             self.decision = self.packet[:3] + bytes([code])
+            if channel in self.by_channel:  # resync MAN1 bit with packet outcome
+                on = action != 2 and (start == channel or self.active == channel)
+                self.man_bits[channel] = self.man_prev[channel] = on
         # Interpret only this flat subset; fail on unsupported statements.
         values = dict(EmergencyState=int(self.alarm), ReviewMode=1, SessionReady=True,
                       StartEvent=start, StopEvent=stop, Active=self.active, **self.image)
@@ -160,6 +185,12 @@ class Bench:
         assert (db,offset,len(packet))==(3,20,4)
         self.packet = bytes(packet)
         self.scan()
+
+    def man_command(self, channel, on, speed=None):
+        # Kinco/SCADA maintained MAN1 write; caller runs scan() like a PLC cycle.
+        if speed is not None:
+            self.man_speed = speed
+        self.man_bits[channel] = on
 
     def read(self, *, deadline=None):
         if not self.online:
@@ -348,4 +379,59 @@ def test_single_db_sample_for_cw_and_mode():
     line.client.db_read.return_value=struct.pack('>2sHf4sHH',b'CW',1,39.75,b'LMP2',0,1)+bytes(22)
     _,kg,state=line.monitor_snapshot()
     assert kg==39.75 and state['mode']==1 and state['dualHorn']
-    line.client.db_read.assert_called_once_with(3,0,38)
+    # One atomic 60-byte CW+CHG1 sample, then the optional DOS1 readback.
+    from unittest.mock import call
+    assert line.client.db_read.call_args_list == [call(3,0,60), call(3,156,248)]
+
+def test_hmi_man1_bits_share_q_with_scada_packets():
+    bench = Bench()
+    on = lambda: [k for k in bench.trips if bench.image[k]]
+    # HMI bit start srw_1 (channel 1 -> %Q2.0): color follows Q on both panels.
+    bench.man_command(1, True); bench.scan()
+    assert on() == ['%Q2.0']
+    bench.scan()  # held bit: consumed edge, no retrigger
+    assert on() == ['%Q2.0']
+    # SCADA packet stop resyncs the shared bit so the HMI button follows.
+    bench.db_write(3, 20, bytes([0, 9, 1, 2])); bench.scan()
+    assert on() == [] and bench.man_bits[1] is False and bench.man_prev[1] is False
+    # TK bit start with valid speed; second TK blocked by owner and never fires late.
+    bench.man_command(7, True, speed=2); bench.scan()
+    assert on() == ['%Q2.6']
+    bench.man_command(8, True); bench.scan()
+    assert on() == ['%Q2.6']
+    bench.man_command(7, False); bench.scan()
+    assert on() == []
+    # Alarm blocks a bit start and consumes the edge.
+    bench.alarm = True
+    bench.man_command(3, True); bench.scan()
+    assert on() == []
+    bench.alarm = False
+    bench.man_command(3, False); bench.scan()
+    assert on() == []
+    # Invalid speed blocks a TK bit start until re-toggled with 1..3.
+    bench.man_command(9, True, speed=9); bench.scan()
+    assert on() == []
+    bench.man_command(9, False); bench.scan()
+    bench.man_command(9, True, speed=1); bench.scan()
+    assert on() == ['%Q3.0']
+    bench.man_command(9, False); bench.scan()
+    assert on() == []
+    # Siren channel 32 is alarm-driven only: shared bit ignored.
+    bench.man_command(32, True); bench.scan()
+    assert on() == []
+
+
+def test_site_handler_and_db_declare_man1_shared_bits():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    scl = (root / 'plc/current/tia_v17/line_control/05_LineControlCycle.scl').read_text(encoding='utf-8-sig')
+    handler = scl.split('FUNCTION "FC_ManualCommandHandler"')[1].split('END_FUNCTION')[0]
+    assert 'ManCmdOn[#Index]' in handler and 'ManCmdPrev[#Index] := #CmdOn' in handler
+    assert '"DB_SCADA_CW".ManCmdOn[#Channel] := "DB_OutputStatus".ManualRun[#Channel]' in handler
+    # Bits must run before the packet block's early RETURN.
+    assert handler.index('ManCmdOn[#Index]') < handler.index('#Packet := "DB_SCADA_CW".RequestPacket')
+    db = (root / 'plc/current/tia_v17/line_control/02_DB_LineControlRuntime.db').read_text(encoding='utf-8-sig')
+    for frag in ('ManProtocol : DWord', 'ManCmdSpeed : Word',
+                 'ManCmdOn : Array[1..53] of Bool', 'ManCmdPrev : Array[1..53] of Bool'):
+        assert frag in db
+    assert db.index('DoseSlow_g') < db.index('ManProtocol')

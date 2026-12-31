@@ -525,6 +525,19 @@ def test_10_to_13_alarms_18_reports_dashboard_and_rbac(isolated_env):
             tracker.process_poll(s, values={"ALM_L_MIX": False, "Q_MIXER": True}, is_simulated=False, dt_seconds=2.0)
         assert len(client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()) == 0
 
+        # زر الطوارئ: شرط تشغيل اللوحة — لا يُقرّ أبدًا (لا من الواجهة ولا بالـAPI)
+        with db_engine.db_session() as s:
+            tracker.process_poll(s, values={"FLT_ESTOP": True}, is_simulated=False, dt_seconds=1.0)
+        estop_alarms = client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()
+        assert len(estop_alarms) == 1 and estop_alarms[0]["alarm_code"] == "FLT_ESTOP"
+        estop_ack = client.post(f"/api/alarms/{estop_alarms[0]['id']}/ack", headers=oper_h, json={"resolution_notes": "محاولة تجاوز"})
+        assert estop_ack.status_code == 400
+        estop_after = client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()
+        assert estop_after[0]["acknowledged"] is False
+        with db_engine.db_session() as s:
+            tracker.process_poll(s, values={"FLT_ESTOP": False}, is_simulated=False, dt_seconds=2.0)
+        assert len(client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()) == 0
+
         # Category 11: كتالوج التقارير كما هو معرَّف في `report_service` (لقطة مثبَّتة)
         # 19 تشغيلياً + 3 محاسبية — أي إضافة تقرير تتطلب قراراً وتحديث هذه اللقطة.
         assert len(REPORT_CATALOG) == 22

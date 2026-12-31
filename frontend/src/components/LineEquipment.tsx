@@ -9,22 +9,22 @@ export function LineDefs(){
     <MachineDefs/>
     {/* Classic SCADA mimic backdrop: saturated teal like legacy feed-mill screens */}
     <linearGradient id="lineBackdrop" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#15a39a"/>
-      <stop offset="50%" stopColor="#0f8a84"/>
-      <stop offset="100%" stopColor="#0b716d"/>
+      <stop offset="0%" stopColor="#0e7a72"/>
+      <stop offset="50%" stopColor="#095e59"/>
+      <stop offset="100%" stopColor="#05423e"/>
     </linearGradient>
     {/* Very subtle technical dot grid over the teal */}
     <pattern id="lineGrid" width="28" height="28" patternUnits="userSpaceOnUse">
-      <circle cx="14" cy="14" r="0.8" fill="#ffffff" opacity="0.10"/>
+      <circle cx="14" cy="14" r="0.8" fill="#ffffff" opacity="0.16"/>
     </pattern>
     {/* Multi-stop brushed stainless steel cylindrical gradients */}
     <linearGradient id="lineSteel" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#6d8798"/>
-      <stop offset="18%" stopColor="#a9bfcc"/>
-      <stop offset="38%" stopColor="#dfe8ee"/>
-      <stop offset="55%" stopColor="#9db4c2"/>
-      <stop offset="82%" stopColor="#71889a"/>
-      <stop offset="100%" stopColor="#576f80"/>
+      <stop offset="0%" stopColor="#7d9cae"/>
+      <stop offset="18%" stopColor="#bcd2df"/>
+      <stop offset="38%" stopColor="#eef4f8"/>
+      <stop offset="55%" stopColor="#aec6d4"/>
+      <stop offset="82%" stopColor="#829cae"/>
+      <stop offset="100%" stopColor="#67808f"/>
     </linearGradient>
     <linearGradient id="lineBeacon" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#cbd8e3"/>
@@ -36,17 +36,17 @@ export function LineDefs(){
       <stop offset="100%" stopColor="#223f49"/>
     </linearGradient>
     <linearGradient id="shaftSteel" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="#94aabf"/>
-      <stop offset="35%" stopColor="#dce7f0"/>
-      <stop offset="65%" stopColor="#586f84"/>
-      <stop offset="100%" stopColor="#263646"/>
+      <stop offset="0%" stopColor="#a8bfd2"/>
+      <stop offset="35%" stopColor="#eef4f9"/>
+      <stop offset="65%" stopColor="#6d869c"/>
+      <stop offset="100%" stopColor="#33465a"/>
     </linearGradient>
     <linearGradient id="binBody" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#9fb2bd"/>
-      <stop offset="22%" stopColor="#dbe4ea"/>
-      <stop offset="50%" stopColor="#f2f5f7"/>
-      <stop offset="78%" stopColor="#c2cfd7"/>
-      <stop offset="100%" stopColor="#8fa5b1"/>
+      <stop offset="0%" stopColor="#aebfca"/>
+      <stop offset="22%" stopColor="#e6eef3"/>
+      <stop offset="50%" stopColor="#ffffff"/>
+      <stop offset="78%" stopColor="#d3dfe6"/>
+      <stop offset="100%" stopColor="#9fb4c0"/>
     </linearGradient>
     <linearGradient id="binHeaderUpper" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#22b8cf"/>
@@ -57,11 +57,11 @@ export function LineDefs(){
       <stop offset="100%" stopColor="#d97706"/>
     </linearGradient>
     <linearGradient id="hopperSteel" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#7e97a6"/>
-      <stop offset="32%" stopColor="#c3d2db"/>
-      <stop offset="55%" stopColor="#e8eef2"/>
-      <stop offset="85%" stopColor="#93a9b6"/>
-      <stop offset="100%" stopColor="#677f8f"/>
+      <stop offset="0%" stopColor="#8fa9b8"/>
+      <stop offset="32%" stopColor="#d3dfe7"/>
+      <stop offset="55%" stopColor="#f4f8fa"/>
+      <stop offset="85%" stopColor="#a5bcca"/>
+      <stop offset="100%" stopColor="#768fa0"/>
     </linearGradient>
     <linearGradient id="scaleBezel" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="#102133"/>
@@ -88,16 +88,16 @@ export function WeightMeter({title,color,x,y,scale=1,value,cached=false,glow=tru
   const digits=text?.replace('.','').padStart(5,' ') ?? '-----';
   const width=digits.length*19+(text?6:0);
   // Labeled readout panel (dose rows): the reading name printed inside the window, like the tank-number badge.
-  const px=label?-34:-31, py=label?-14:-12, pw=label?68:62, ph=label?28:24;
+  const px=label?-34:-31, py=label?-17:-12, pw=label?68:62, ph=label?34:24;
   return <g data-meter={title} transform={`translate(${x},${y}) scale(${scale})`}>
     <title>{`${cached?"الوزن CW · آخر قراءة":title} · كجم · ${text??"---"}`}</title>
     <rect x={px} y={py} width={pw} height={ph} rx="5" fill="#02070e" stroke={label?color:"#1e3448"} strokeOpacity={label?.55:1} strokeWidth={label?1.2:1.1}/>
     <path d={`M${px+3} ${py+1.5}H${-px-3}`} stroke="#334f6a" strokeWidth="0.6" opacity="0.5"/>
     <path d={`M${px+2.5} -6v12`} stroke={color} strokeWidth="2.6" strokeLinecap="round" opacity="0.9"/>
-    {label && <text y="-5" textAnchor="middle" fill={color} fontSize="9" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">{label}</text>}
-    <g transform={label?`translate(-26 -0.5) scale(${52/width} .45)`:`translate(-25 -9) scale(${53/width} .6)`} opacity={text?1:.32} filter={text&&glow?'url(#segGlow)':undefined}>
+    {label && <text y="-9" textAnchor="middle" fill={color} fontSize="10.5" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">{label}</text>}
+    <g transform={label?`translate(-27 -1) scale(${54/width} .58)`:`translate(-25 -9) scale(${53/width} .6)`} opacity={text?1:.32} filter={text&&glow?'url(#segGlow)':undefined}>
       {[...digits].map((ch,i)=><SegDigit key={i} ch={ch} x={i*19+(text && i>=digits.length-2?6:0)} y={0} on={color}/>)}
-      {text && <circle cx={(digits.length-2)*19+1} cy={28} r={2.5} fill={color}/>}
+      {text && <circle cx={(digits.length-2)*19+1} cy={28} r={3.4} fill={color}/>}
     </g>
   </g>;
 }
@@ -106,32 +106,39 @@ export function DoseBin({x,n,target,actual,flight,material}:{target?:number|null
   const floor=n>6;
   const accent=floor?'url(#binHeaderFloor)':'url(#binHeaderUpper)';
   const ring=floor?'#f59e0b':'#38bdf8';
-  const labelW=material?Math.min(84,Math.max(46,material.length*6.0+20)):0;
-  const pillY=-24; // One slim crown row for every tank; width clamped to the 90u pitch so neighbours never collide.
-  return <g className="s7-vessel" transform={`translate(${x},202)`}>
-    {/* Linked-material tag clipped to the tank crown: slim, close, always on top of the riser. */}
+  // اسم الخامة في شريط مخصص فوق التاج (سطر أو سطران متوازنان) بخط واضح وهالة قراءة، بلا صندوق مزاحم للبوابات.
+  const nameLines=(()=>{if(!material)return [] as string[];const words=material.split(/\s+/).filter(Boolean);const est=(s:string)=>s.length*5.9;
+    if(est(material)<=76||words.length<2)return [material];
+    let best:[string,string]=[words[0],words.slice(1).join(' ')],score=Number.POSITIVE_INFINITY;
+    for(let i=1;i<words.length;i++){const a=words.slice(0,i).join(' '),b=words.slice(i).join(' ');const sc=Math.abs(est(a)-est(b))+Math.max(0,est(a)-76)*3+Math.max(0,est(b)-76)*3;if(sc<score){score=sc;best=[a,b]}}
+    return best;})();
+  return <g className="s7-vessel" transform={`translate(${x},284)`}>
     {material && <g data-material-label={n}>
-      <line x1="0" y1={pillY+17} x2="0" y2="8" stroke={ring} strokeWidth="1.4" opacity="0.8"/>
-      <rect x={-labelW/2} y={pillY} width={labelW} height="17" rx="8.5" fill="#063f3c" fillOpacity="0.96" stroke={ring} strokeWidth="1.1"/>
-      <text y={pillY+12} textAnchor="middle" fill="#e8f6ff" fontSize="9.5" fontWeight="700"
-        {...(labelW>=84?{textLength:70,lengthAdjust:'spacingAndGlyphs'}:{})}>{material}</text>
+      <rect x="-40" y="-32" width="80" height="28" rx="7" fill="#063f3c" fillOpacity="0.97" stroke={ring} strokeWidth="1.2"/>
+      <line x1="0" y1="-4" x2="0" y2="9" stroke={ring} strokeWidth="1.4" opacity="0.8"/>
+      {nameLines.map((line,i)=><text key={i} x="0" y={nameLines.length>1?-21+i*12:-12} textAnchor="middle" fill="#eafffb" fontSize="11" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif" {...(line.length*5.9>74?{textLength:74,lengthAdjust:'spacingAndGlyphs'}:{})}>{line}{i<nameLines.length-1?' ':''}</text>)}
     </g>}
     {/* Discharge cone */}
     <path d="M-33 137H33L10 170H-10Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.2"/>
     {/* Main tank housing with metallic depth */}
-    <rect x="-35" y="10" width="70" height="127" rx="7" fill="url(#binBody)" stroke="#546b7d" strokeWidth="1.4"/>
+    <rect x="-35" y="10" width="70" height="127" rx="7" fill="url(#binBody)" stroke="#3d5a6e" strokeWidth="1.6"/>
     {/* Subtle vertical metallic highlight */}
     <rect x="-31" y="45" width="4" height="86" rx="2" fill="#ffffff" opacity="0.35"/>
     {/* Header badge */}
-    <rect x="-32" y="13" width="64" height="28" rx="5" fill={accent}/>
+    <rect x="-32" y="13" width="64" height="24" rx="5" fill={accent}/>
     <rect x="-31" y="14" width="62" height="10" rx="4" fill="#ffffff" opacity="0.18"/>
-    <text y="34" textAnchor="middle" fill="#04111d" fontSize="20" fontFamily="JetBrains Mono, monospace" fontWeight="900">{String(n).padStart(2,'0')}</text>
+    <text y="31" textAnchor="middle" fill="#04111d" fontSize="17" fontFamily="JetBrains Mono, monospace" fontWeight="900">{String(n).padStart(2,'0')}</text>
     {/* Flange collar & structural legs */}
     <path d="M-36 137H36" stroke={edge} strokeWidth="3.2" strokeLinecap="round"/>
     <path d="M-13 168H13" stroke={ring} strokeWidth="2" opacity="0.8"/>
     <path d="M-32 138V175H-26M32 138V175H26" stroke="#546b7d" strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.8"/>
     {material && <title>{`TK ${n} · ${material}`}</title>}
-    {meters.slice(0,2).map(([title,color],i)=><WeightMeter value={[target,actual][i]??null} key={title} x={0} y={72+i*34} scale={1} glow={false} label={title} title={`${title} · ${n}`} color={color}/>)}
+    {meters.slice(0,2).map(([title],i)=>{const v=[target,actual][i]??null;const shown=typeof v==='number'&&Number.isFinite(v)?v.toFixed(2):null;const deep=i===0?'#1d4ed8':'#c2410c';
+      return <g key={title} data-meter={title}>
+        <title>{`${title} · ${n} · كجم · ${shown??'---'}`}</title>
+        <text x="0" y={56+i*48} textAnchor="middle" fill={deep} fontSize="11" fontWeight="800" fontFamily="Cairo, system-ui, sans-serif">{title}</text>
+        <text x="0" y={80+i*48} textAnchor="middle" fill={shown?(i?'#7c2d12':'#172554'):'#8aa0b4'} fontSize="17" fontWeight="900" fontFamily="'JetBrains Mono', monospace">{shown??'–––'}</text>
+      </g>})}
     <rect x="-8" y="169" width="16" height="13" rx="2" fill={metal} stroke={edge} strokeWidth="1.1"/>
   </g>;
 }
@@ -146,7 +153,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRigh
     case 'lift':return <g transform={`scale(${liftScale}) translate(-260 -62)`} data-lift-height={w}><BucketElevator height={w/liftScale} motorLeft={motorLeft} run={run} fault={fault} isLive={live} stroke={c}/></g>;
     case 'screw':return <g transform={`scale(${w/470} ${tallScrew?.70:.58}) translate(-817 -520)`}><ScrewConveyor run={run} fault={fault} isLive={live} stroke={c} compact motorRight={motorRight}/></g>;
     case 'mix':return <g transform={`scale(${compactMix?.60:.62} ${compactMix?.68:.64}) translate(-670 -396)`}><RibbonMixer run={run} fault={fault} isLive={live} stroke={c}/></g>;
-    case 'mill':return <g data-machine-art="hammer-mill">
+    case 'mill':return <g transform={`scale(${w/94})`} data-machine-art="hammer-mill">
       <path d="M-19 -31H19L13 -18H-13Z" fill="url(#hopperSteel)" stroke={edge} strokeWidth="1.8"/>
       <path d="M-23 -18A23 23 0 1 1 -4 23H-15Q-23 23 -23 15Z" fill="url(#binBody)" stroke={run?'#34d399':fault?'#f43f5e':edge} strokeWidth="2.4"/>
       <circle cx="-2" cy="-1" r="15.5" fill="#07111c" stroke="#9ab2c6" strokeWidth="1.8"/>
@@ -211,7 +218,7 @@ export function MachineArt({liftScale=1,motorLeft,mixerGate,compactMix,motorRigh
     </g>;
     case 'gate':return <>
       <rect x={-w/2} y="-14" width={w} height="28" fill="transparent"/>
-      <g transform={mixerGate ? `scale(${w/241} .8) translate(-705 -476)` : `scale(${w/146} .8) translate(-445 -285)`}>
+      <g transform={mixerGate ? `scale(${w/241} .8) translate(-705 -476)` : `scale(${w/146} ${w<=64?.62:.8}) translate(-445 -285)`}>
         <PneumaticGate mixer={mixerGate} active={run} available={live} stroke={live?(run?'#34d399':'#647c92'):'#f59e0b'}/>
       </g>
     </>;

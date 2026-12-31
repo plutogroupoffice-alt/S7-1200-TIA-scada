@@ -53,6 +53,12 @@ def test_maintenance_catalog_documents_db3_without_importing_db_fields(tmp_path)
     assert 'TKS1' in rows['DB_SCADA_CW.TankSettingsRequest']['Owner / source']
     assert fields['DB_SCADA_CW.TankSettingsRequest'] == 'DB3.DBD64'
     assert fields['DB_SCADA_CW.DefaultFlightView_g'] == 'DB3.DBD84'
+    assert fields['DB_SCADA_CW.ManProtocol'] == 'DB3.DBD404'
+    assert fields['DB_SCADA_CW.ManCmdSpeed'] == 'DB3.DBW408'
+    assert fields['DB_SCADA_CW.ManCmdOn'] == 'DB3.DBX410.0'
+    assert fields['DB_SCADA_CW.ManCmdPrev'] == 'DB3.DBX416.5'
+    assert 'MAN1' in rows['DB_SCADA_CW.ManCmdOn']['Owner / source']
+    assert 'MAN1' in rows['DB_SCADA_CW.ManCmdSpeed']['Owner / source']
     assert '1 محجوز' in rows['DB_SCADA_CW.LineFlags']['Description (Arabic)']
     assert not any(name.startswith('DB_ReceivingSafety.') for name in rows)
     assert CATALOG_XLSX_OUTPUT.with_suffix('.csv').read_bytes() == path.read_bytes()

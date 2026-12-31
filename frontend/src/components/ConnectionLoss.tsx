@@ -2,7 +2,7 @@ import {AlertTriangle} from "lucide-react";
 
 export function ConnectionLoss({address,onNavigatePlcSetup,noReading=false}:{address:string;onNavigatePlcSetup?:()=>void;noReading?:boolean}) {
   return (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold">
+        <div dir="rtl" className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>

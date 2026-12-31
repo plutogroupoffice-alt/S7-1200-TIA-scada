@@ -404,11 +404,11 @@ export const EngineeringAdminView: React.FC<Props> = ({
                           {a.is_active ? <span className="text-red-400 font-bold">قائم حالياً ▲</span> : a.ended_at}
                         </td>
                         <td className="px-3 py-2">
-                          {a.acknowledged ? `✓ ${a.acknowledged_by}` : <span className="text-amber-400">غير مقر</span>}
+                          {a.acknowledged ? `✓ ${a.acknowledged_by}` : <span className="text-amber-400">{a.alarm_code === 'FLT_ESTOP' ? 'شرط تشغيل — لا يُقرّ' : 'غير مقر'}</span>}
                         </td>
                         <td className="px-3 py-2">{a.resolution_notes || "-"}</td>
                         <td className="px-3 py-2">
-                          {hasPerm("alarm.ack") && !a.acknowledged && (
+                          {hasPerm("alarm.ack") && !a.acknowledged && a.alarm_code !== 'FLT_ESTOP' && (
                             <button
                               onClick={async () => {
                                 const notes =

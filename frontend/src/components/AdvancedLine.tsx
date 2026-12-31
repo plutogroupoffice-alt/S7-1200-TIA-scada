@@ -18,7 +18,7 @@ export function AdvancedLine({order,weight,image,alarm,edit}:{order?:LineOrder;w
   const group=data.groups.find(g=>g.key===tab)!;
   const actual:Record<string,string|number|undefined|null>={
     ACT_WEIGHT:weight,CFG_ESTOP_NC:'NC · حسب التوصيل',CFG_OV_NC:'NO · حسب التوصيل',
-    I_ESTOP:alarm===1?'طوارئ':alarm===0?'طبيعي':alarm===2?'مطلوب إقرار':undefined,
+    I_ESTOP:alarm===1?'طوارئ':alarm===0?'طبيعي':alarm===2?'عاد الدخل سليمًا':undefined,
     OV_SAQ_FIN:tripLabel(addresses.saq_5_ov,image),OV_MIXER:`1: ${tripLabel(addresses.mix_1_ov,image)} · 2: ${tripLabel(addresses.mix_2_ov,image)}`,
   };
   const plan:Record<string,string|number|undefined>={REQ_BATCH_SP:order?.planned,DONE_BCH_CNT:order?.completed,

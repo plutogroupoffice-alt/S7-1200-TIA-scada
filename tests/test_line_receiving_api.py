@@ -333,7 +333,10 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['DoseLearnedFlight_g'] == chg.DOSE_LEARNED
     assert positions['DoseMedium_g'] == chg.DOSE_MEDIUM
     assert positions['DoseSlow_g'] == chg.DOSE_SLOW
-    assert offset//8 == chg.DOSE_START + chg.DOSE_WIRE.size
+    assert positions['ManProtocol'] == chg.MAN_START
+    assert positions['ManCmdSpeed'] == chg.MAN_SPEED
+    assert positions['ManCmdOn'] == chg.MAN_BITS
+    assert offset == chg.MAN_PREV_OFF + chg.MAN_CHANNELS
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95
@@ -635,3 +638,24 @@ async def test_grind_start_destination_argument_reaches_plc(s7_line):
     assert f.plc.process_cfg.GrindToExtruder is False
     assert 'SRW_9' in f.plc.energized
     f.plc.stop()
+
+def test_man1_bits_drive_outputs_through_the_site_handler():
+    # Kinco/SCADA shared maintained bit -> real FC_ManualCommandHandler -> %Q.
+    plc = Scan()
+    plc.arm(1)
+    plc.cw.ManCmdOn[1] = True
+    plc.scan()
+    assert plc.tags['%Q2.0'] is True and plc.cw.ManCmdPrev[1] is True
+    # SCADA packet stop resyncs the shared bit so the HMI button follows.
+    plc.cw.RequestPacket = (7 << 16) | (1 << 8) | 2
+    plc.scan()
+    assert plc.tags['%Q2.0'] is False
+    assert plc.cw.ManCmdOn[1] is False and plc.cw.ManCmdPrev[1] is False
+    # Dosing screw bit start carries the shared speed word and the single owner.
+    plc.cw.ManCmdSpeed = 2
+    plc.cw.ManCmdOn[7] = True
+    plc.scan()
+    assert plc.tags['%Q2.6'] is True and plc.cw.RequestedTK == 1 and plc.cw.RequestedSpeed == 2
+    plc.cw.ManCmdOn[7] = False
+    plc.scan()
+    assert plc.tags['%Q2.6'] is False and plc.cw.RequestedTK == 0

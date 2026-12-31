@@ -35,6 +35,8 @@ CW_OFFSETS = {
     'DoseActual_g': f'DBD{chg.DOSE_ACTUAL}', 'DoseError_g': f'DBD{chg.DOSE_ERROR}',
     'DoseFlight_g': f'DBD{chg.DOSE_FLIGHT}', 'DoseLearnedFlight_g': f'DBD{chg.DOSE_LEARNED}',
     'DoseMedium_g': f'DBD{chg.DOSE_MEDIUM}', 'DoseSlow_g': f'DBD{chg.DOSE_SLOW}',
+    'ManProtocol': f'DBD{chg.MAN_START}', 'ManCmdSpeed': f'DBW{chg.MAN_SPEED}',
+    'ManCmdOn': f'DBX{chg.MAN_BITS}.0', 'ManCmdPrev': f'DBX{chg.MAN_PREV_OFF // 8}.{chg.MAN_PREV_OFF % 8}',
 }
 
 EQUIPMENT = {
@@ -135,6 +137,10 @@ def db_symbol_rows():
                     'DoseLearnedFlight_g': 'الوزن الطاير المتعلّم من PLC لكل خزان تنسيب بالجرام.',
                     'DoseMedium_g': 'باقي الوزن بالجرام الذي عنده يتحول الإنفرتر للسرعة المتوسطة لكل خزان.',
                     'DoseSlow_g': 'باقي الوزن بالجرام الذي عنده يتحول الإنفرتر للسرعة البطيئة لكل خزان.',
+                    'ManProtocol': 'معرّف امتداد الأوامر اليدوية المشتركة MAN1 بين HMI وSCADA.',
+                    'ManCmdSpeed': 'DBW408: سرعة الإنفرتر 1..3 لبدء بريمة التنسيب بأمر البت المشترك.',
+                    'ManCmdOn': 'DBX410.0..416.4: بت دائم لكل قناة 1..53 يكتبه HMI أو SCADA؛ الحافة الصاعدة بدء والهابطة إيقاف.',
+                    'ManCmdPrev': 'ذاكرة حافة داخلية في PLC لكشف حواف ManCmdOn — لا يُكتب من أي لوحة.',
                     'Silenced': 'حالة كتم إنذار الأوفرلود للمعدة.',
                     'AlarmMuted': 'حالة كتم إنذار التغذية.',
                     'MuteRequest': 'طلب كتم لحظي من واجهة التحكم.',
@@ -155,6 +161,11 @@ def db_symbol_rows():
                     if symbol.startswith('Dose'):
                         used_by = 'FB_DoseControl وFC_DoseRuntimeBridge وFC_LineControlCycle'
                         effect = 'صورة عرض حية DOS1: فعلي وطاير وخطأ وعتبات سرعات الإنفرتر لكل خزان تنسيب.'
+                    if symbol.startswith('Man'):
+                        used_by = 'FC_ManualCommandHandler'
+                        effect = 'أمر يدوي مشترك HMI/SCADA بنفس تحقق الحزم؛ لون المعدة في الشاشتين من خرج %Q الفعلي.'
+                    if symbol in ('ManCmdOn', 'ManCmdSpeed'):
+                        owner = 'HMI أو SCADA يكتب البت/السرعة؛ PLC يكشف الحافة ويتحقق وينفذ (MAN1)'
                     if symbol in ('OrderPlannedBatches', 'OrderTarget_g'):
                         owner = 'SCADA يكتب أمر التشغيل ORD1 عند بدء التنسيب والخلط؛ PLC يعدّ الباتشات المكتملة'
                 else:

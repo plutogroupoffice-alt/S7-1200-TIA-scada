@@ -977,7 +977,7 @@ export const App: React.FC = () => {
   // ===========================================================================
   const dq = plcState.data_quality;
   const vals = plcState.values || {};
-  const unackedCount = (plcState.active_alarms || []).filter((a) => !a.acknowledged).length;
+  const unackedCount = (plcState.active_alarms || []).filter((a) => !a.acknowledged && a.alarm_code !== 'FLT_ESTOP').length; // إنذار زر الطوارئ شرط تشغيل لا يُقرّ فلا يُحتسب
 
   // كل ما تملكه صلاحياته (الخادم سيفرضها على أي حال). العرض يُوحِّد العنوان
   // حتى لا يظهر نفس البيان مرتين إذا أضيف تعريف مكرر بالخطأ في المستقبل.

@@ -44,6 +44,25 @@ DOSE_SLOW = DOSE_MEDIUM + 40             # 364
 DOSE_SIZE = DOSE_SLOW + 40 - DOSE_START  # 248
 DOSE_WIRE = struct.Struct('>4s i 10i 10i 10i 10i 10i 10i')
 
+# MAN1: shared HMI/SCADA manual commands appended after DOS1 (DBB404..423); DBB0..403 unchanged.
+# One maintained bit per %Q channel (1..53): rising edge = start, falling edge = stop.
+# The Kinco HMI and SCADA write the same bits; PLC FC_ManualCommandHandler applies the
+# packet validations (ManualReady, trip, single TK owner, speed 1..3). Display color on
+# both panels follows the actual %Q image, never the command bit.
+MAN_MAGIC = b'MAN1'
+MAN_START = DOSE_START + DOSE_SIZE   # 404: ManProtocol DWord
+MAN_SPEED = MAN_START + 4            # 408: ManCmdSpeed Word (1..3, dosing screws only)
+MAN_BITS = MAN_SPEED + 2             # 410: ManCmdOn[1..53] -> DBX410.0..416.4
+MAN_PREV_OFF = MAN_BITS * 8 + 53     # bit 3333 -> DBX416.5: ManCmdPrev[1..53] PLC edge memory (never written externally)
+MAN_CHANNELS = 53
+
+
+def man_bit(channel):
+    """(byte offset, bit) of ManCmdOn[channel] in DB3; channel is the 1..53 %Q index."""
+    if not 1 <= channel <= MAN_CHANNELS:
+        raise ValueError('قناة MAN1 خارج النطاق 1..53')
+    return MAN_BITS + (channel - 1) // 8, (channel - 1) % 8
+
 
 def decode_dose_readback(data):
     """DOS1 mirror of FB_DoseControl Result/Stimulus for the live F1 display."""

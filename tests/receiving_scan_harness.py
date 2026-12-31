@@ -122,7 +122,8 @@ class Scan:
         self.cw = Fields(TankMaterialView=[0]*7, DefaultFlightView_g=[0]*7,
                          OrderProtocol=0, OrderPlannedBatches=0, OrderDoneBatches=0, OrderTarget_g=[0]*11,
                          DoseProtocol=0, DoseNetBatch_g=0, DoseActual_g=[0]*11, DoseError_g=[0]*11,
-                         DoseFlight_g=[0]*11, DoseLearnedFlight_g=[0]*11, DoseMedium_g=[0]*11, DoseSlow_g=[0]*11)
+                         DoseFlight_g=[0]*11, DoseLearnedFlight_g=[0]*11, DoseMedium_g=[0]*11, DoseSlow_g=[0]*11,
+                         ManProtocol=0x4D414E31, ManCmdSpeed=0, ManCmdOn=[False]*54, ManCmdPrev=[False]*54)
         self.status = Fields(ManualRun=[False]*54, Trip=[False]*54, Silenced=[False]*54)
         self.material = Fields(TankMaterial=[0]*7, DefaultFlight_g=[0]*7)
         self.dose_runtime = Fields(

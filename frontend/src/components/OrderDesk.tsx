@@ -40,7 +40,7 @@ const kgText=(g?:number|null)=>typeof g==='number'&&Number.isFinite(g)?(g/1000).
 // من PLC (DOS1)، وعتبات السرعات الثلاث للإنفرتر والسرعة الحالية للخزان المختار.
 export function DosePlanPanel({order,dose,tk,speed}:{order?:LineOrder;dose?:DoseReadback|null;tk?:number;speed?:number}){
   if(!order?.number&&!dose)return null;
-  return <section aria-label="خطة التنسيب من أمر التشغيل" className="mt-2 rounded-xl border border-slate-700 bg-[#0a1a2b] p-3 text-slate-100">
+  return <section dir="rtl" aria-label="خطة التنسيب من أمر التشغيل" className="mt-2 rounded-xl border border-slate-700 bg-[#0a1a2b] p-3 text-slate-100">
     <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h3 className="font-bold text-cyan-200">تنسيب أمر التشغيل على الخزانات العشرة</h3>
       {order?.number&&<span className="text-sm">{order.number} · {order.recipe} · الباتشة {order.batch} كجم</span>}

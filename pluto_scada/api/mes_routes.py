@@ -1892,6 +1892,8 @@ def acknowledge_alarm(
     alm = session.get(AlarmHistory, alarm_id)
     if alm is None:
         raise HTTPException(status_code=404, detail="الإنذار غير موجود")
+    if alm.alarm_code == "FLT_ESTOP":
+        raise HTTPException(status_code=400, detail="إنذار زر الطوارئ شرط تشغيل للوحة — لا يُقرّ ولا يُكتم؛ يلزم تحرير الزر لعودة الدخل سليمًا")
     alm.acknowledged = True
     alm.acknowledged_by = ctx.full_name or ctx.username
     alm.acknowledged_at = local_now()

@@ -132,7 +132,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const monitor=frame?.monitor;
   const live=quality==='LIVE';
   const chg=!!monitor?.lineControl;
-  const modeOk=!!(live && control && chg && monitor?.alarm===0);
+  const modeOk=!!(live && control && chg && (monitor?.alarm===0||monitor?.alarm===2)); // 2 = عاد دخل الطوارئ سليمًا ولا يلزم إقرار؛ المنع عند 1 (الزر مضغوط) فقط
   const manualReady=modeOk && !!monitor?.armed && monitor.mode===1;
   const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && !monitor.charge && !stopping;
   const canSaveTank=live && chg && monitor?.armed===false && !monitor.charge && !pending && !stopping;
@@ -242,15 +242,15 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
           ? 'عرض فقط · مطلوب PLC بإصدار CHG1'
           : !control
             ? 'مراقبة فقط: لا توجد صلاحية تحكم'
-            : monitor?.alarm
-              ? 'راجع حالة الطوارئ'
+            : monitor?.alarm===1
+              ? 'زر الطوارئ مضغوط — شرط تشغيل اللوحة'
               : monitor?.armed
                 ? 'إذن تشغيل PLC مفعّل'
                 : 'اختر النمط ثم اضغط بدء التشغيل';
 
   // ---------- عرض المخطط مباشرة مع شريط الأحداث وشريط الإنذارات فقط أسفله ----------
-  const view=<div ref={shell} className={full?'fixed inset-0 z-[9999] bg-[#060f19] p-2 overflow-auto space-y-2':'space-y-2'}>
-    {monitor?.mode===1 && monitor.alarm===0 && <div className="flex gap-3 items-center text-xs px-3 py-1 rounded-lg bg-[#0b1929] border border-[#1f344a]" dir="rtl">
+  const view=<div ref={shell} dir={full?'ltr':undefined} className={full?'fixed inset-0 z-[9999] bg-[#060f19] p-2 overflow-auto space-y-2':'space-y-2'}>
+    {monitor?.mode===1 && (monitor.alarm===0||monitor.alarm===2) && <div className="flex gap-3 items-center text-xs px-3 py-1 rounded-lg bg-[#0b1929] border border-[#1f344a]" dir="rtl">
       <label className="flex items-center gap-2">سرعة إنفرتر التنسيب <select className="bg-[#07121e] border border-[#2a4661] rounded px-2 py-0.5" disabled={!manualReady || !!monitor.tk} value={monitor.speed || speed} onChange={e=>setSpeed(Number(e.target.value))}>
         <option value={0}>اختر السرعة</option><option value={1}>بطيئة</option><option value={2}>متوسطة</option><option value={3}>سريعة</option>
       </select></label>

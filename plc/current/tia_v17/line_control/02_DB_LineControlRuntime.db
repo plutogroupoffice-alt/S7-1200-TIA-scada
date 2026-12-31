@@ -102,6 +102,11 @@ NON_RETAIN
       DoseLearnedFlight_g : Array[1..10] of DInt;// DBD284..323: الوزن الطاير المتعلّم لكل خزان تنسيب
       DoseMedium_g : Array[1..10] of DInt;      // DBD324..363: باقي الوزن لتبديل السرعة للمتوسطة
       DoseSlow_g : Array[1..10] of DInt;        // DBD364..403: باقي الوزن لتبديل السرعة للبطيئة
+      // امتداد MAN1 (DBB404..423) — أوامر يدوية مشتركة HMI/SCADA؛ إزاحات DBB0..403 دون تغيير
+      ManProtocol : DWord;                 // DBD404: MAN1 — معرّف الامتداد
+      ManCmdSpeed : Word;                  // DBW408: سرعة الإنفرتر 1..3 عند بدء بريمة تنسيب بالبت
+      ManCmdOn : Array[1..53] of Bool;     // DBX410.0..416.4: بت دائم لكل قناة — يكتبه HMI أو SCADA
+      ManCmdPrev : Array[1..53] of Bool;   // DBX416.5..423.4: ذاكرة حافة PLC فقط — لا يُكتب من الخارج
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK
