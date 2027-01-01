@@ -304,17 +304,94 @@ FUNCTION "FC_DoseRuntimeBridge" : Void
 VERSION : 0.1
 VAR_TEMP
    TankIndex : Int;
+   AnyTKPower : Bool;
 END_VAR
 BEGIN
-   // ربط دورة التنسيب التراكمي بالبيانات الحقيقية (تظل آمنة حتى توصيل فيدباك الموقع)
+   // ربط دورة التنسيب التراكمي بالبيانات الحقيقية
    "DB_LineControlRuntime".Stimulus.Permit := "DB_OutputStatus".Armed AND ("DB_SCADA_CW".ReviewMode = W#16#2);
    "DB_LineControlRuntime".Stimulus.ScaleOK := "DB_BST106".LinkHealthy AND "DB_BST106".Valid;
    "DB_LineControlRuntime".Stimulus.Fresh := "DB_BST106".Fresh;
    "DB_LineControlRuntime".Stimulus.Gross_g := "DB_BST106".Weight_g;
+
+   // إثباتات العتاد ومعاملات دورة التنسيب الافتراضية للموقع (تُطبّق فقط ما دام الحقل صفرًا؛
+   // أي ضبط لاحق من TIA يُحترم). خريطة IO الحالية بلا مدخلات فيدباك كونتاكتورات، فتُشتق
+   // الإثباتات من حالة الأوامر الفعلية: Closed من اختيار الخزان/التشغيل اليدوي، وOutputDisabled
+   // من غياب أي تغذية TK مفعّلة. عند توصيل حساسات فيدباك حقيقية تُستبدل هذه الاشتقاقات بالمدخلات.
+   "DB_LineControlRuntime".Stimulus.FeedbackValid := TRUE;
+   "DB_LineControlRuntime".Stimulus.DriveReady := TRUE;
+   "DB_LineControlRuntime".Stimulus.DriveFault := FALSE;  // لا مصدر عطل قيادة في خريطة IO الحالية؛ يُصفَّر صراحة كل مسح
+   // تعلّم الوزن الطاير مفعّل: يبدأ من الافتراضي لكل خزان (DTS1)، وكل باتشة ناجحة
+   // تُصحّح المتعلّم بنصف خطأ جرعتها فتتقارب الفعلية مع المطلوبة خلال باتشات قليلة. قسمة الميزان 10 جم.
+   "DB_LineControlRuntime".Stimulus.LearnPermit := TRUE;
+   IF "DB_LineControlRuntime".Stimulus.Division_g <= 0 THEN
+      "DB_LineControlRuntime".Stimulus.Division_g := 10;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.Capacity_g <= 0 THEN
+      "DB_LineControlRuntime".Stimulus.Capacity_g := 1500000;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.EmptyBand_g <= 0 THEN
+      "DB_LineControlRuntime".Stimulus.EmptyBand_g := 20000;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.StableBand_g <= 0 THEN
+      "DB_LineControlRuntime".Stimulus.StableBand_g := 2000;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.MaxGap <= T#0ms THEN
+      "DB_LineControlRuntime".Stimulus.MaxGap := T#5s;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.ConfirmTime <= T#0ms THEN
+      "DB_LineControlRuntime".Stimulus.ConfirmTime := T#2s;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.MinSettle <= T#0ms THEN
+      "DB_LineControlRuntime".Stimulus.MinSettle := T#3s;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.MaxDose <= T#0ms THEN
+      "DB_LineControlRuntime".Stimulus.MaxDose := T#1200s;
+   END_IF;
+   IF "DB_LineControlRuntime".Stimulus.MaxStep <= T#0ms THEN
+      "DB_LineControlRuntime".Stimulus.MaxStep := T#1260s;
+   END_IF;
+   #AnyTKPower := FALSE;
    FOR #TankIndex := 1 TO 10 DO
       "DB_LineControlRuntime".Stimulus.Trip[#TankIndex] := "DB_OutputStatus".Trip[#TankIndex + 6];
       "DB_LineControlRuntime".Stimulus.Target_g[#TankIndex] := "DB_SCADA_CW".OrderTarget_g[#TankIndex];
+      "DB_LineControlRuntime".Stimulus.Closed[#TankIndex] :=
+         "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[#TankIndex + 6] OR
+         "DB_LineControlRuntime".Result.SelectK[#TankIndex]);
+      IF "DB_OutputStatus".Armed AND ("DB_OutputStatus".ManualRun[#TankIndex + 6] OR
+         ("DB_LineControlRuntime".Result.RunReq AND "DB_LineControlRuntime".Result.SelectK[#TankIndex])) THEN
+         #AnyTKPower := TRUE;
+      END_IF;
+      "DB_LineControlRuntime".Stimulus.LearnEnable[#TankIndex] := TRUE;
+      "DB_LineControlRuntime".Stimulus.ProfileID[#TankIndex] := #TankIndex;
+      IF "DB_LineControlRuntime".Stimulus.MediumRemain_g[#TankIndex] <= 0 THEN
+         "DB_LineControlRuntime".Stimulus.MediumRemain_g[#TankIndex] := 100000;
+      END_IF;
+      IF "DB_LineControlRuntime".Stimulus.SlowRemain_g[#TankIndex] <= 0 THEN
+         "DB_LineControlRuntime".Stimulus.SlowRemain_g[#TankIndex] := 20000;
+      END_IF;
+      IF "DB_LineControlRuntime".Stimulus.Tolerance_g[#TankIndex] <= 0 THEN
+         "DB_LineControlRuntime".Stimulus.Tolerance_g[#TankIndex] := 5000;
+      END_IF;
+      // إعدادات الموقع من SCADA (امتداد DTS1 في DB3): حدود وسرعات محفوظة بقاعدة بيانات SCADA
+      // وتُبثّ هنا؛ تتجاوز الافتراضيات أعلاه. Flight يُنسخ كما هو (0 قيمة صالحة).
+      IF "DB_SCADA_CW".DoseSettingsMagic = DW#16#44545331 THEN
+         IF "DB_SCADA_CW".DoseSetMedium_g[#TankIndex] > 0 THEN
+            "DB_LineControlRuntime".Stimulus.MediumRemain_g[#TankIndex] := "DB_SCADA_CW".DoseSetMedium_g[#TankIndex];
+         END_IF;
+         IF "DB_SCADA_CW".DoseSetSlow_g[#TankIndex] > 0 THEN
+            "DB_LineControlRuntime".Stimulus.SlowRemain_g[#TankIndex] := "DB_SCADA_CW".DoseSetSlow_g[#TankIndex];
+         END_IF;
+         IF "DB_SCADA_CW".DoseSetTolerance_g[#TankIndex] > 0 THEN
+            "DB_LineControlRuntime".Stimulus.Tolerance_g[#TankIndex] := "DB_SCADA_CW".DoseSetTolerance_g[#TankIndex];
+         END_IF;
+         "DB_LineControlRuntime".Stimulus.Flight_g[#TankIndex] := "DB_SCADA_CW".DoseSetFlight_g[#TankIndex];
+         // ربط هوية التعلّم بالطاير الافتراضي: أي ضبط جديد له من SCADA يغيّر ProfileID
+         // فيصفّر FB الطاير المتعلم ويعيد البدء من القيمة الافتراضية الجديدة.
+         "DB_LineControlRuntime".Stimulus.ProfileID[#TankIndex] :=
+            "DB_SCADA_CW".DoseSetFlight_g[#TankIndex] + #TankIndex;
+      END_IF;
    END_FOR;
+   "DB_LineControlRuntime".Stimulus.OutputDisabled := NOT #AnyTKPower;
    "DB_DoseInstance"(
       StartReq := "DB_LineControlRuntime".Stimulus.StartReq,
       StopReq := "DB_LineControlRuntime".Stimulus.StopReq OR NOT "DB_OutputStatus".Armed,

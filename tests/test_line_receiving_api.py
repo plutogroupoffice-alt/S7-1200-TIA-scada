@@ -87,7 +87,11 @@ class Controller:
                                  cw.TankSettingsDecision, *cw.TankMaterialView[1:], *cw.DefaultFlightView_g[1:])
         order = struct.pack('>Ihh10i', cw.OrderProtocol, cw.OrderPlannedBatches, cw.OrderDoneBatches,
                             *cw.OrderTarget_g[1:])
-        return (base + extension + settings + order)[address:address+length]
+        dose_settings = chg.DOSE_SETTINGS_WIRE.pack(
+            int(cw.DoseSettingsMagic).to_bytes(4, 'big'), *cw.DoseSetMedium_g[1:], *cw.DoseSetSlow_g[1:],
+            *cw.DoseSetFlight_g[1:], *cw.DoseSetTolerance_g[1:])
+        padded = (base + extension + settings + order).ljust(chg.DOSE_SETTINGS_START, b'\0')
+        return (padded + dose_settings)[address:address+length]
 
     def db_write(self, db, address, data):
         self.check_online()
@@ -96,6 +100,16 @@ class Controller:
             self.fail_pulse = False
             raise OSError('One failed heartbeat')
         self.trace.append(('write', address))
+        if address == chg.DOSE_SETTINGS_START:
+            applied = chg.decode_dose_settings(bytes(data))
+            self.plc.cw.DoseSettingsMagic = int.from_bytes(chg.DOSE_SETTINGS_MAGIC, 'big')
+            self.plc.cw.DoseSetMedium_g[1:] = applied['medium_g']
+            self.plc.cw.DoseSetSlow_g[1:] = applied['slow_g']
+            self.plc.cw.DoseSetFlight_g[1:] = applied['flight_g']
+            self.plc.cw.DoseSetTolerance_g[1:] = applied['tolerance_g']
+            self.writes.append((address, bytes(data)))
+            self.plc.scan(pulse=False)
+            return
         if address == chg.ORDER_START:
             _magic, planned, done, *targets = chg.ORDER_WIRE.unpack(bytes(data))
             self.plc.cw.OrderPlannedBatches, self.plc.cw.OrderDoneBatches = planned, done
@@ -336,7 +350,12 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['ManProtocol'] == chg.MAN_START
     assert positions['ManCmdSpeed'] == chg.MAN_SPEED
     assert positions['ManCmdOn'] == chg.MAN_BITS
-    assert offset == chg.MAN_PREV_OFF + chg.MAN_CHANNELS
+    assert positions['DoseSettingsMagic'] == chg.DOSE_SETTINGS_START
+    assert positions['DoseSetMedium_g'] == chg.DOSE_SETTINGS_MEDIUM
+    assert positions['DoseSetSlow_g'] == chg.DOSE_SETTINGS_SLOW
+    assert positions['DoseSetFlight_g'] == chg.DOSE_SETTINGS_FLIGHT
+    assert positions['DoseSetTolerance_g'] == chg.DOSE_SETTINGS_TOLERANCE
+    assert offset == (chg.DOSE_SETTINGS_START + chg.DOSE_SETTINGS_SIZE) * 8
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95

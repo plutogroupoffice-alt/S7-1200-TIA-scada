@@ -64,6 +64,34 @@ def man_bit(channel):
     return MAN_BITS + (channel - 1) // 8, (channel - 1) % 8
 
 
+# DTS1: per-tank dosing limits/speeds appended after MAN1 (DBB424..587); DBB0..423 unchanged.
+# SCADA keeps the source of truth in its database and streams the values here;
+# the PLC dose bridge copies them over its site defaults each cycle (magic-gated).
+DOSE_SETTINGS_MAGIC = b'DTS1'
+DOSE_SETTINGS_START = 424
+DOSE_SETTINGS_MEDIUM = DOSE_SETTINGS_START + 4          # 428
+DOSE_SETTINGS_SLOW = DOSE_SETTINGS_MEDIUM + 40          # 468
+DOSE_SETTINGS_FLIGHT = DOSE_SETTINGS_SLOW + 40          # 508
+DOSE_SETTINGS_TOLERANCE = DOSE_SETTINGS_FLIGHT + 40     # 548
+DOSE_SETTINGS_SIZE = DOSE_SETTINGS_TOLERANCE + 40 - DOSE_SETTINGS_START  # 164
+DOSE_SETTINGS_WIRE = struct.Struct('>4s 10i 10i 10i 10i')
+
+
+def decode_dose_settings(data):
+    """DTS1 mirror: per-tank medium/slow/flight/tolerance grams (TK1..TK10)."""
+    if len(data) != DOSE_SETTINGS_WIRE.size:
+        raise ValueError('بيانات حدود التنسيب DTS1 غير صالحة')
+    magic, *rest = DOSE_SETTINGS_WIRE.unpack(bytes(data))
+    if magic != DOSE_SETTINGS_MAGIC:
+        raise ValueError('امتداد DTS1 غير موجود في DB3')
+    return {
+        'medium_g': list(rest[0:10]),
+        'slow_g': list(rest[10:20]),
+        'flight_g': list(rest[20:30]),
+        'tolerance_g': list(rest[30:40]),
+    }
+
+
 def decode_dose_readback(data):
     """DOS1 mirror of FB_DoseControl Result/Stimulus for the live F1 display."""
     if len(data) != DOSE_WIRE.size:

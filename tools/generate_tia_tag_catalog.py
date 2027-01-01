@@ -37,6 +37,9 @@ CW_OFFSETS = {
     'DoseMedium_g': f'DBD{chg.DOSE_MEDIUM}', 'DoseSlow_g': f'DBD{chg.DOSE_SLOW}',
     'ManProtocol': f'DBD{chg.MAN_START}', 'ManCmdSpeed': f'DBW{chg.MAN_SPEED}',
     'ManCmdOn': f'DBX{chg.MAN_BITS}.0', 'ManCmdPrev': f'DBX{chg.MAN_PREV_OFF // 8}.{chg.MAN_PREV_OFF % 8}',
+    'DoseSettingsMagic': f'DBD{chg.DOSE_SETTINGS_START}', 'DoseSetMedium_g': f'DBD{chg.DOSE_SETTINGS_MEDIUM}',
+    'DoseSetSlow_g': f'DBD{chg.DOSE_SETTINGS_SLOW}', 'DoseSetFlight_g': f'DBD{chg.DOSE_SETTINGS_FLIGHT}',
+    'DoseSetTolerance_g': f'DBD{chg.DOSE_SETTINGS_TOLERANCE}',
 }
 
 EQUIPMENT = {
@@ -141,6 +144,11 @@ def db_symbol_rows():
                     'ManCmdSpeed': 'DBW408: سرعة الإنفرتر 1..3 لبدء بريمة التنسيب بأمر البت المشترك.',
                     'ManCmdOn': 'DBX410.0..416.4: بت دائم لكل قناة 1..53 يكتبه HMI أو SCADA؛ الحافة الصاعدة بدء والهابطة إيقاف.',
                     'ManCmdPrev': 'ذاكرة حافة داخلية في PLC لكشف حواف ManCmdOn — لا يُكتب من أي لوحة.',
+                    'DoseSettingsMagic': 'معرّف امتداد حدود وسرعات التنسيب DTS1؛ يكتبها SCADA من قاعدة بياناته.',
+                    'DoseSetMedium_g': 'حد السرعة المتوسطة بالجرام لكل خزان تنسيب TK1..TK10 — إعداد موقع من SCADA (DTS1).',
+                    'DoseSetSlow_g': 'حد السرعة البطيئة بالجرام لكل خزان تنسيب — إعداد موقع من SCADA (DTS1).',
+                    'DoseSetFlight_g': 'الوزن الطاير بالجرام لكل خزان تنسيب (القطع المبكر) — إعداد موقع من SCADA (DTS1).',
+                    'DoseSetTolerance_g': 'سماحية خطأ الجرعة بالجرام لكل خزان تنسيب — إعداد موقع من SCADA (DTS1).',
                     'Silenced': 'حالة كتم إنذار الأوفرلود للمعدة.',
                     'AlarmMuted': 'حالة كتم إنذار التغذية.',
                     'MuteRequest': 'طلب كتم لحظي من واجهة التحكم.',
@@ -161,6 +169,10 @@ def db_symbol_rows():
                     if symbol.startswith('Dose'):
                         used_by = 'FB_DoseControl وFC_DoseRuntimeBridge وFC_LineControlCycle'
                         effect = 'صورة عرض حية DOS1: فعلي وطاير وخطأ وعتبات سرعات الإنفرتر لكل خزان تنسيب.'
+                    if symbol.startswith('DoseSet') or symbol == 'DoseSettingsMagic':
+                        used_by = 'FC_DoseRuntimeBridge وFB_DoseControl'
+                        effect = 'إعدادات حدود وسرعات التنسيب DTS1 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.'
+                        owner = 'SCADA يكتب الإعدادات (محفوظة بقاعدة بياناته)؛ PLC يقرأها في جسر التنسيب'
                     if symbol.startswith('Man'):
                         used_by = 'FC_ManualCommandHandler'
                         effect = 'أمر يدوي مشترك HMI/SCADA بنفس تحقق الحزم؛ لون المعدة في الشاشتين من خرج %Q الفعلي.'

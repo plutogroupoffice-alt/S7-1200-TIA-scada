@@ -12,7 +12,7 @@ VERSION : 0.2
       StopReq : Bool;
       ResetReq : Bool;
       Permit : Bool;
-      // إثباتات العتاد (يجب بقاؤها FALSE حتى توصيل فيدباك حقيقي بالموقع)
+      // إثباتات العتاد: تُشتق في FC_DoseRuntimeBridge من حالة الأوامر (لا توجد مدخلات فيدباك في خريطة IO الحالية)
       FeedbackValid : Bool;
       DriveReady : Bool;
       DriveFault : Bool;

@@ -1965,3 +1965,16 @@ class Expense(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False, index=True)
 
     category: Mapped["ExpenseCategory"] = relationship("ExpenseCategory", lazy="selectin")
+
+
+# حدود وسرعات التنسيب لكل خزان (DTS1) — مصدر الحقيقة في SCADA، تُبثّ للـPLC في DB3
+class DoseTankSetting(Base):
+    __tablename__ = "dose_tank_settings"
+
+    tank_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    medium_g: Mapped[int] = mapped_column(Integer, nullable=False)
+    slow_g: Mapped[int] = mapped_column(Integer, nullable=False)
+    flight_g: Mapped[int] = mapped_column(Integer, nullable=False)
+    tolerance_g: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(80))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

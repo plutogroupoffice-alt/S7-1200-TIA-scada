@@ -2200,6 +2200,17 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                                             'فعّل أمر تشغيل من «اختيار أمر التشغيل» قبل بدء التنسيب والخلط')
                     targets_g = [int(round(float(kg or 0) * 1000)) for kg in data['targets']]
                     await s7.run(s7.write_order, int(data['remaining']), targets_g, deadline)
+                    try:
+                        # Re-stream saved DTS1 limits/speeds so they survive PLC restarts.
+                        from pluto_scada.services import dose_settings as dose_settings_svc
+                        with db_session() as settings_db:
+                            saved_rows = dose_settings_svc.load(settings_db)
+                        await s7.run(s7.write_dose_settings,
+                                     [r['medium_g'] for r in saved_rows], [r['slow_g'] for r in saved_rows],
+                                     [r['flight_g'] for r in saved_rows], [r['tolerance_g'] for r in saved_rows],
+                                     deadline)
+                    except Exception:
+                        pass  # best-effort: PLC bridge site defaults remain in effect
                 # Already armed (SCADA restarted, lease lost): re-bind the lease to this
                 # operator without writing Start again — the PLC rejects a second Start.
                 attached = await s7.run(s7.attach_armed_line, deadline) if req.action == 'start' else None
@@ -2238,6 +2249,64 @@ class ManualEquipmentRequest(LineTarget):
     speed: int | None = Field(default=None, strict=True, ge=1, le=3)
     output: str = Field(pattern=r'^%Q(?:[2-7]\.[0-7]|8\.[04])$')
     desired: bool = Field(strict=True)
+
+
+class DoseTankSettingIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+
+    tank: int = Field(strict=True, ge=1, le=10)
+    medium_g: int = Field(strict=True, ge=0, le=500_000_000)
+    slow_g: int = Field(strict=True, ge=0, le=500_000_000)
+    flight_g: int = Field(strict=True, ge=0, le=500_000_000)
+    tolerance_g: int = Field(strict=True, ge=0, le=500_000_000)
+
+
+class DoseSettingsRequest(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+
+    tanks: list[DoseTankSettingIn] = Field(strict=True, min_length=10, max_length=10)
+
+
+@router.get('/s7/dose-settings', dependencies=[Depends(require_perm('scada.view'))])
+async def dose_settings_list(ctx: AuthContext = Depends(require_perm('scada.view'))):
+    from pluto_scada.services import dose_settings as dose_settings_svc
+
+    with db_session() as db:
+        return {'tanks': dose_settings_svc.load(db)}
+
+
+@router.post('/s7/dose-settings', dependencies=[Depends(require_perm('scada.control'))])
+async def dose_settings_save(req: DoseSettingsRequest, ctx: AuthContext = Depends(require_perm('scada.control'))):
+    """Persist per-tank DTS1 limits/speeds in the SCADA database, then stream to PLC.
+
+    The database copy is the source of truth: even when the PLC write cannot be
+    confirmed now (offline/stale program), the settings are re-streamed before
+    every automatic dosing start.
+    """
+    from pluto_scada.services import dose_settings as dose_settings_svc
+
+    try:
+        rows = dose_settings_svc.validate([row.model_dump() for row in req.tanks])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    with db_session() as db:
+        dose_settings_svc.save(db, rows, ctx.username)
+        db.commit()
+    applied, error = True, None
+    try:
+        await s7.run(s7.write_dose_settings,
+                     [row['medium_g'] for row in rows], [row['slow_g'] for row in rows],
+                     [row['flight_g'] for row in rows], [row['tolerance_g'] for row in rows],
+                     time.monotonic() + SNAPSHOT_MAX_AGE)
+    except Exception as exc:
+        applied = False
+        error = (str(exc) if isinstance(exc, SequenceRejected)
+                 else 'تعذّر الاتصال بوحدة التحكم؛ ستُبثّ الإعدادات المحفوظة عند بدء التنسيب')
+    await _record_s7_event('S7_DOSE_SETTINGS', 'DTS1', 'INFO' if applied else 'WARNING',
+                           dict(user=ctx.username, applied=applied))
+    with db_session() as db:
+        saved = dose_settings_svc.load(db)
+    return {'ok': True, 'applied': applied, 'error': error, 'tanks': saved}
 
 
 @router.post('/s7/manual-request', dependencies=[Depends(require_perm('scada.view'))])

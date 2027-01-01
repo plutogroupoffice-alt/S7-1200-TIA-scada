@@ -268,7 +268,7 @@ export function S7Synoptic({
           <text x="759" y="634" textAnchor="middle" fill="#8f2d0c" opacity={typeof weightKg==='number'&&Number.isFinite(weightKg)?1:0.45} fontSize="42" fontWeight="900" stroke="#eef3f6" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontFamily="JetBrains Mono, monospace"><tspan>{typeof weightKg==='number'&&Number.isFinite(weightKg)?weightKg.toFixed(2):'–––'}</tspan><tspan dx="12" fontSize="18" fontWeight="800" fill="#33505e" fontFamily="Cairo, system-ui, sans-serif">كجم</tspan></text>
         </g></g>
         {pipe('M785 661V830H1286V43H1422V600')}
-        {pipe('M1464 741H1662V92H1737V162')}
+        {pipe('M1464 741H1662V62H1722V162')}
                 <g pointerEvents="none" transform="translate(26 0)">
           <rect x="737" y="654" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
           <polygon points="737,771 781,771 772,790 746,790" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
@@ -303,13 +303,12 @@ export function S7Synoptic({
         </g>
         {pipe('M1464 646V741',running('mix_2')&&running('srw_7'),'mix_2-to-srw_7')}
         {machine('mix_2',1464,616,'خلاط 2','mix',100)}{screw(7,1504,741,268)}
-        {lift(5,1662,40,773,.60)}{screw(8,1712,92,84)}
-        <path d="M1658 62H1688L1680 92H1664Z" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
-        {pipe('M1737 162V262',outletRoute===false && out('srw_8'))}
-        {pipe('M1737 162H1832V262',outletRoute===true && out('srw_9'))}
-        {gate(16,1705,162)}{screw(9,1784,162,88)}
-        {silo(1737,262,190,'نهائي 1')}{silo(1832,262,190,'نهائي 2')}
-        {label(1737,480,'الإكسترودر',13,'#d9fbf5')}{label(1832,480,'المكبس',13,'#d9fbf5')}
+        {lift(5,1662,40,773,.60)}{screw(8,1697,92,84)}
+        {pipe('M1722 162V262',outletRoute===false && out('srw_8'))}
+        {pipe('M1722 162H1812V262',outletRoute===true && out('srw_9'))}
+        {gate(16,1690,162)}{screw(9,1769,162,88)}
+        {silo(1722,262,190,'نهائي 1')}{silo(1812,262,190,'نهائي 2')}
+        {label(1722,480,'الإكسترودر',13,'#d9fbf5')}{label(1812,480,'المكبس',13,'#d9fbf5')}
       </svg>
     </div>
 

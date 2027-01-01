@@ -641,6 +641,28 @@ class Session:
             raise IOError('لم يتأكد تحميل أمر التشغيل إلى PLC؛ أعد القراءة دون إعادة تلقائية')
         return planned_batches
 
+    def write_dose_settings(self, medium_g, slow_g, flight_g, tolerance_g, deadline):
+        # DTS1 transfer: per-tank medium/slow/flight/tolerance grams (TK1..TK10).
+        groups = (medium_g, slow_g, flight_g, tolerance_g)
+        if any(len(group) != chg.ORDER_TANKS or
+               any(type(value) is not int or not 0 <= value <= 500000000 for value in group)
+               for group in groups):
+            raise ValueError('حدود وسرعات التنسيب غير صالحة')
+        c = self._running_client(deadline)
+        if bytes(c.db_read(SCADA_DB, chg.DOSE_SETTINGS_START, 4)) != chg.DOSE_SETTINGS_MAGIC:
+            raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
+        self._check_deadline(deadline)
+        payload = chg.DOSE_SETTINGS_WIRE.pack(chg.DOSE_SETTINGS_MAGIC, *medium_g, *slow_g,
+                                              *flight_g, *tolerance_g)
+        c.db_write(SCADA_DB, chg.DOSE_SETTINGS_START, bytearray(payload))
+        self._check_deadline(deadline)
+        applied = chg.decode_dose_settings(
+            bytes(c.db_read(SCADA_DB, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_WIRE.size)))
+        if applied != {'medium_g': list(medium_g), 'slow_g': list(slow_g),
+                       'flight_g': list(flight_g), 'tolerance_g': list(tolerance_g)}:
+            raise IOError('لم يتأكد بث حدود التنسيب إلى PLC؛ أعد المحاولة')
+        return True
+
     def stop_charge_line(self):
         c = self._running_client()
         state = self._line_block()

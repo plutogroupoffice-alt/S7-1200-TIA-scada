@@ -9,7 +9,8 @@ import {lineKey,lineStream,type ChargeRoute,type LineEndpoint,type LineQuality,t
 import {ChargeDialog} from './ChargeDialog';
 import {S7Synoptic} from './S7Synoptic';
 import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback,type UpperTankMaterial} from './TankSettingsDialog';
-import {Play,Square} from 'lucide-react';
+import {DoseSettingsDialog} from './DoseSettingsDialog';
+import {Play,Square,SlidersHorizontal} from 'lucide-react';
 
 type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute'|'chargePause'|'chargeResume'|'doseMixStart'|'doseMixStop'|'grindStart'|'grindStop';
 type Props={
@@ -38,6 +39,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const [grindExtruder,setGrindExtruder]=useState(false);
   const [chargeError,setChargeError]=useState('');
   const [settingsTank,setSettingsTank]=useState<number>();
+  const [doseSettingsOpen,setDoseSettingsOpen]=useState(false);
   const [tankMaterialNames,setTankMaterialNames]=useState<(string|null)[]>([]);
   async function loadTankNames(signal?:AbortSignal){
     try{
@@ -274,6 +276,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     {settingsTank && endpoint?.siemens && <TankSettingsDialog key={settingsTank} tank={settingsTank} target={endpoint}
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
       onClose={()=>{setSettingsTank(undefined);void loadTankNames()}} onStop={canStop?()=>void command('stop'):undefined}/>}
+    {doseSettingsOpen && <DoseSettingsDialog allowed={control} learned_g={monitor?.dose?.learned_g} onClose={()=>setDoseSettingsOpen(false)}/>}
     <LineKeypad bounds={bounds} mode={monitor?.mode} stale={!!monitor && !live} onMode={modeOk && !stopping?n=>void command(n===1?'manual':'auto'):undefined}
       onStart={modeOk && !!monitor?.mode && !stopping?()=>void command('start'):undefined}
       onStop={canStop && !stopping?()=>void command('stop'):undefined}
@@ -289,6 +292,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}><Square className="w-5 h-5" />ايقاف تنسيب وخلط</button>
         </div>
         {doseMixHint && <p dir="rtl" className="text-[11px] leading-snug text-amber-300/90">{doseMixHint}</p>}
+        <button type="button" className="hmi-btn hmi-btn-neutral w-full" disabled={!control} onClick={()=>setDoseSettingsOpen(true)}><SlidersHorizontal className="w-4 h-4"/>حدود التنسيب والسرعات لكل خزان</button>
         <fieldset className="space-y-1.5" disabled={pending}>
           <legend className="text-[11px] font-extrabold mb-0.5">وجهة الخام النهائي للطحن</legend>
           <div className="grid grid-cols-2 gap-1.5 grind-pair">

@@ -1,7 +1,7 @@
 // Called before the two existing LAD instructions: consume last scan's results.
 FUNCTION_BLOCK "FB_BSTPoll"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 VAR
     Phase : Int := 0;
     WaitPoll : IEC_TIMER;
@@ -22,7 +22,7 @@ BEGIN
     "DB_BST106".LoadReq := FALSE;
     "DB_BST106".ReadReq := FALSE;
     #WaitPoll.TON(IN := (#Phase = 20), PT := T#200ms);
-    #Retry.TON(IN := (#Phase = 40), PT := T#2s);
+    #Retry.TON(IN := (#Phase = 40) OR (#Phase = 90), PT := T#2s);
     #Deadline.TON(IN := (#Phase = 10) OR (#Phase = 30), PT := T#5s);
     IF NOT "DB_BST106".EnableRTU THEN
         IF #WasEnabled THEN
@@ -46,10 +46,10 @@ BEGIN
                     "DB_BST106".LastError := "DB_BST106".LoadStatus;
                     #Phase := 90;
                 ELSIF #Deadline.Q THEN #Phase := 90;
-                ELSIF "DB_BST106".LoadDone THEN #Phase := 20;
+                ELSIF "DB_BST106".LoadDone THEN "DB_BST106".FormatVerified := TRUE; #Phase := 20;
                 END_IF;
             20, 40:
-                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy AND NOT "DB_BST106".ReadDone THEN
+                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy THEN
                     "DB_BST106".ReadReq := TRUE;
                     #Phase := 30;
                 END_IF;
@@ -64,6 +64,7 @@ BEGIN
                     #Good := TRUE;
                     #Phase := 20;
                 END_IF;
+            90: IF #Retry.Q THEN #Phase := 0; END_IF;  // مهلة ثم إعادة التحميل (لا تعليق دائم)
             ELSE #Phase := 90;
         END_CASE;
         IF #Phase = 90 THEN #Good := FALSE; END_IF;
