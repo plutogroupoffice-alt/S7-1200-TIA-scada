@@ -1,0 +1,1077 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Document>
+  <Engineering version="V17" />
+  <SW.Tags.PlcTagTable ID="0">
+    <AttributeList>
+      <Name>F1_IO</Name>
+    </AttributeList>
+    <ObjectList>
+      <SW.Tags.PlcTag ID="0">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.0</LogicalAddress>
+          <Name>SRW_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="1">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود ساقية 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.1</LogicalAddress>
+          <Name>SAQ_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="2">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.2</LogicalAddress>
+          <Name>SRW_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="3">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 3؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.3</LogicalAddress>
+          <Name>SRW_3_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="4">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود ساقية 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.4</LogicalAddress>
+          <Name>SAQ_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="5">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 4؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.5</LogicalAddress>
+          <Name>SRW_4_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="6">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود مطحنة 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I2.6</LogicalAddress>
+          <Name>MILL_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="7">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود ساقية 3؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.0</LogicalAddress>
+          <Name>SAQ_3_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="8">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خلاط 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.1</LogicalAddress>
+          <Name>MIX_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="9">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 6؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.2</LogicalAddress>
+          <Name>SRW_6_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="10">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود ساقية 4؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.3</LogicalAddress>
+          <Name>SAQ_4_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="11">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود رافعة 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.4</LogicalAddress>
+          <Name>VAIB_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="12">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود مطحنة 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.5</LogicalAddress>
+          <Name>MILL_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="13">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خلاط 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.6</LogicalAddress>
+          <Name>MIX_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="14">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 7؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I3.7</LogicalAddress>
+          <Name>SRW_7_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="15">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود ساقية 5؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.0</LogicalAddress>
+          <Name>SAQ_5_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="16">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 8؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.1</LogicalAddress>
+          <Name>SRW_8_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="17">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود بريمة 9؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.2</LogicalAddress>
+          <Name>SRW_9_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="18">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود f mill 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.3</LogicalAddress>
+          <Name>F_MILL_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="19">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود f mill 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.4</LogicalAddress>
+          <Name>F_MILL_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="20">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 1؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.5</LogicalAddress>
+          <Name>TK_1_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="21">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 2؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.6</LogicalAddress>
+          <Name>TK_2_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="22">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 3؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I4.7</LogicalAddress>
+          <Name>TK_3_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="23">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 4؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.0</LogicalAddress>
+          <Name>TK_4_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="24">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 5؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.1</LogicalAddress>
+          <Name>TK_5_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="25">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 6؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.2</LogicalAddress>
+          <Name>TK_6_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="26">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 7؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.3</LogicalAddress>
+          <Name>TK_7_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="27">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 8؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.4</LogicalAddress>
+          <Name>TK_8_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="28">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 9؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.5</LogicalAddress>
+          <Name>TK_9_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="29">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود خزان جرعات 10؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.6</LogicalAddress>
+          <Name>TK_10_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="30">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">أوفرلود منفاخ؛ القيمة 1 تعني عطل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I5.7</LogicalAddress>
+          <Name>BLAWER_OVERLOAD</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="31">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.0</LogicalAddress>
+          <Name>SRW_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="32">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج ساقية 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.1</LogicalAddress>
+          <Name>SAQ_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="33">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.2</LogicalAddress>
+          <Name>SRW_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="34">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 3؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.3</LogicalAddress>
+          <Name>SRW_3</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="35">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج ساقية 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.4</LogicalAddress>
+          <Name>SAQ_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="36">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 4؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.5</LogicalAddress>
+          <Name>SRW_4</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="37">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.6</LogicalAddress>
+          <Name>TK_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="38">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q2.7</LogicalAddress>
+          <Name>TK_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="39">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 3؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.0</LogicalAddress>
+          <Name>TK_3</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="40">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 4؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.1</LogicalAddress>
+          <Name>TK_4</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="41">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 5؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.2</LogicalAddress>
+          <Name>TK_5</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="42">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 6؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.3</LogicalAddress>
+          <Name>TK_6</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="43">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 7؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.4</LogicalAddress>
+          <Name>TK_7</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="44">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 8؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.5</LogicalAddress>
+          <Name>TK_8</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="45">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 9؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.6</LogicalAddress>
+          <Name>TK_9</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="46">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خزان جرعات 10؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q3.7</LogicalAddress>
+          <Name>TK_10</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="47">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج مطحنة 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.0</LogicalAddress>
+          <Name>MILL_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="48">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج f mill 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.1</LogicalAddress>
+          <Name>F_MILL_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="49">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج ساقية 3؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.3</LogicalAddress>
+          <Name>SAQ_3</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="50">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خلاط 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.4</LogicalAddress>
+          <Name>MIX_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="51">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 6؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.5</LogicalAddress>
+          <Name>SRW_6</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="52">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج ساقية 4؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.6</LogicalAddress>
+          <Name>SAQ_4</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="53">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج رافعة 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.7</LogicalAddress>
+          <Name>VAIB_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="54">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج مطحنة 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.0</LogicalAddress>
+          <Name>MILL_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="55">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج f mill 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.1</LogicalAddress>
+          <Name>F_MILL_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="56">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج خلاط 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.2</LogicalAddress>
+          <Name>MIX_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="57">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 7؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.3</LogicalAddress>
+          <Name>SRW_7</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="58">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج ساقية 5؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.4</LogicalAddress>
+          <Name>SAQ_5</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="59">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 8؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.5</LogicalAddress>
+          <Name>SRW_8</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="60">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بريمة 9؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.6</LogicalAddress>
+          <Name>SRW_9</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="61">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج سيرينة؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q5.7</LogicalAddress>
+          <Name>SARENA</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="62">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 1؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.0</LogicalAddress>
+          <Name>GT_1</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="63">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 2؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.1</LogicalAddress>
+          <Name>GT_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="64">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 3؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.2</LogicalAddress>
+          <Name>GT_3</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="65">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 4؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.3</LogicalAddress>
+          <Name>GT_4</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="66">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 5؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.4</LogicalAddress>
+          <Name>GT_5</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="67">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 6؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.5</LogicalAddress>
+          <Name>GT_6</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="68">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 7؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.6</LogicalAddress>
+          <Name>GT_7</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="69">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 8؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q6.7</LogicalAddress>
+          <Name>GT_8</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="70">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 9؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.0</LogicalAddress>
+          <Name>GT_9</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="71">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 10؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.1</LogicalAddress>
+          <Name>GT_10</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="72">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 11؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.2</LogicalAddress>
+          <Name>GT_11</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="73">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 12؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.3</LogicalAddress>
+          <Name>GT_12</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="74">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 13؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.4</LogicalAddress>
+          <Name>GT_13</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="75">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 14؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.5</LogicalAddress>
+          <Name>GT_14</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="76">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 15؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.6</LogicalAddress>
+          <Name>GT_15</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="77">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج بوابة 16؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q7.7</LogicalAddress>
+          <Name>GT_16</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="78">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج منفاخ؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q8.0</LogicalAddress>
+          <Name>BLAWER</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="79">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خرج السيرينة الثانية؛ حالة Q ليست إثبات دوران أو موضع.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q8.4</LogicalAddress>
+          <Name>Q_SIREN_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="80">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">TRUE تعني أن سلسلة الطوارئ سليمة حسب التوصيل.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%I0.0</LogicalAddress>
+          <Name>EMERGENCY_STOP_OK</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+      <SW.Tags.PlcTag ID="81">
+        <AttributeList>
+          <Comment>
+            <MultiLanguageText Lang="ar-EG">خارجية احتياطية مفصولة في خريطة F1 (لا معدّة عليها)؛ تُصفَّر كل مسح.</MultiLanguageText>
+          </Comment>
+          <DataType>Bool</DataType>
+          <ExternalAccessible>true</ExternalAccessible>
+          <ExternalVisible>true</ExternalVisible>
+          <ExternalWritable>false</ExternalWritable>
+          <LogicalAddress>%Q4.2</LogicalAddress>
+          <Name>SPARE_Q4_2</Name>
+        </AttributeList>
+      </SW.Tags.PlcTag>
+    </ObjectList>
+  </SW.Tags.PlcTagTable>
+</Document>

@@ -1,4 +1,5 @@
-"""Package exactly the five CHG1 TIA V17 external sources (never a TIA project)."""
+"""Package the five CHG1 TIA V17 external sources plus the PLC tag-table import XML
+(the 06_ file is a TIA Import-tags file, not a compilable source; never a TIA project)."""
 import argparse
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'plc/current/tia_v17/line_control'
 FILES = ('01_LineControlTypes.udt', '02_DB_LineControlRuntime.db', '03_FB_DoseControl.scl',
          '04_DoseControlInstances.db', '05_LineControlCycle.scl')
+TAG_XML = '06_PLC_Tags_F1_IO_V17.xml'
 
 
 def line_sources():
@@ -21,6 +23,7 @@ def package(output_dir):
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         for name, text in line_sources().items():
             archive.writestr(name, text.replace('\n', '\r\n').encode('utf-8-sig'))
+        archive.write(SOURCE / TAG_XML, TAG_XML)
     return output
 
 

@@ -4,6 +4,8 @@ import csv
 import re
 from pathlib import Path
 
+from xml.etree.ElementTree import Element, SubElement, tostring
+
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from pluto_scada import __version__
@@ -12,6 +14,8 @@ from tools.package_line_control import line_sources
 from tools.plc_tag_names import IO_CSV, io_tag_name
 
 ROOT = Path(__file__).resolve().parents[1]
+TAG_XML_OUTPUT = ROOT / 'plc/current/tia_v17/line_control/06_PLC_Tags_F1_IO_V17.xml'
+TAG_TABLE_NAME = 'F1_IO'
 OUTPUT = ROOT / 'مرفقات' / 'S7-1200-TIA-Tag-Catalog.csv'
 XLSX_OUTPUT = ROOT / 'مرفقات' / 'S7-1200-TIA-PLC-Tags.xlsx'
 CATALOG_XLSX_OUTPUT = ROOT / 'مرفقات' / 'S7-1200-TIA-Tag-Catalog.xlsx'
@@ -259,6 +263,35 @@ def write_tia_workbook(path=XLSX_OUTPUT):
         verify.close()
 
 
+def write_tia_tag_xml(path=TAG_XML_OUTPUT):
+    # TIA Portal tag-table import (Import tags... accepts XML). Mirrors the
+    # S7-1200-TIA-PLC-Tags.xlsx sheet row-for-row: same names/addresses/comments,
+    # table F1_IO, HMI visible+accessible, never writable from HMI.
+    document = Element('Document')
+    SubElement(document, 'Engineering', {'version': 'V17'})
+    table = SubElement(document, 'SW.Tags.PlcTagTable', {'ID': '0'})
+    table_attrs = SubElement(table, 'AttributeList')
+    SubElement(table_attrs, 'Name').text = TAG_TABLE_NAME
+    objects = SubElement(table, 'ObjectList')
+    for index, (name, dtype, address, description, _owner, _used_by, _effect) in enumerate(build_rows()):
+        tag = SubElement(objects, 'SW.Tags.PlcTag', {'ID': str(index)})
+        attrs = SubElement(tag, 'AttributeList')
+        comment = SubElement(attrs, 'Comment')
+        SubElement(comment, 'MultiLanguageText', {'Lang': 'ar-EG'}).text = description
+        SubElement(attrs, 'DataType').text = dtype
+        SubElement(attrs, 'ExternalAccessible').text = 'true'
+        SubElement(attrs, 'ExternalVisible').text = 'true'
+        SubElement(attrs, 'ExternalWritable').text = 'false'
+        SubElement(attrs, 'LogicalAddress').text = address
+        SubElement(attrs, 'Name').text = name
+    from xml.etree.ElementTree import indent
+    indent(document)
+    payload = tostring(document, encoding='utf-8', xml_declaration=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload + b'\n')
+    return path
+
+
 def write_catalog_workbook(path=CATALOG_XLSX_OUTPUT):
     workbook = Workbook()
     sheet = workbook.active
@@ -288,3 +321,4 @@ if __name__ == '__main__':
     parser.add_argument('--versioned', action='store_true')
     args = parser.parse_args()
     generate(args.output_dir, f'-{__version__}' if args.versioned else '')
+    print(f'TIA tag import XML: {write_tia_tag_xml()}')

@@ -2,7 +2,7 @@ import pytest
 
 from pluto_scada.plc.line_control import selection
 from receiving_scan_harness import Scan
-from tools.package_line_control import line_sources, package, FILES
+from tools.package_line_control import TAG_XML, line_sources, package, FILES
 from tools.plc_tag_names import io_symbols
 
 
@@ -274,7 +274,7 @@ def test_disarmed_invalid_and_retired_commands_fail_closed(tmp_path):
     plc.scan()
     assert plc.cw.Decision & 255 == 3 and not plc.energized
     with ZipFile(package(tmp_path)) as zip_file:
-        assert tuple(zip_file.namelist()) == FILES
+        assert tuple(zip_file.namelist()) == FILES + (TAG_XML,)
         assert zip_file.testzip() is None
         for name, text in line_sources().items():
             assert 'SRW_5' not in text and 'CMD_' not in text
