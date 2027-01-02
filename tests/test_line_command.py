@@ -376,12 +376,12 @@ def test_single_db_sample_for_cw_and_mode():
     line=Line()
     line.client=MagicMock()
     line.read_line=lambda **_: {'%Q2.0':False}
-    line.client.db_read.return_value=struct.pack('>2sHf4sHH',b'CW',1,39.75,b'LMP2',0,1)+bytes(22)
+    line.client.db_read.return_value=(struct.pack('>2sHf4sHH',b'CW',1,39.75,b'LMP2',0,1)+bytes(22)).ljust(404,b'\0')
     _,kg,state=line.monitor_snapshot()
     assert kg==39.75 and state['mode']==1 and state['dualHorn']
-    # One atomic 60-byte CW+CHG1 sample, then the optional DOS1 readback and ORD1 counts.
+    # One wide 404-byte read carries the CW+CHG1 head, ORD1 counts and DOS1 readback.
     from unittest.mock import call
-    assert line.client.db_read.call_args_list == [call(3,0,60), call(3,156,248), call(3,108,8)]
+    assert line.client.db_read.call_args_list == [call(3,0,404)]
 
 
 def test_cw_db_auto_detected_by_signature_when_site_renumbered_it():
@@ -410,6 +410,40 @@ def test_cw_db_auto_detected_by_signature_when_site_renumbered_it():
     assert kg2 == 12.5 and state2['lineControl']
     first = line.client.db_read.call_args_list[0]
     assert first.args[0] == 6
+
+def test_wide_read_falls_back_to_separate_reads_once():
+    # Older/smaller DB: the 404 B wide read fails, the snapshot must still
+    # decode from the separate 60 B/DOS1/ORD1 reads — and must not retry the
+    # wide read on every sample (one probe per connection).
+    import struct
+
+    from pluto_scada.plc import line_control as chg
+
+    line = Line()
+    line.client = MagicMock()
+    line.read_line = lambda **_: {'%Q2.0': False}
+    head = struct.pack('>2sHf4sHH', b'CW', 1, 12.5, b'CHG1', 0, 2) + bytes(22) + bytes(22)
+
+    def read(db, offset, length):
+        if length == chg.DOSE_START + chg.DOSE_SIZE:
+            raise IOError('DB too small for wide read')
+        if offset == 0 and length == chg.EXT_START + chg.EXT_SIZE:
+            return head
+        if offset == chg.DOSE_START:
+            return bytes(length)
+        if offset == chg.ORDER_START:
+            return bytes(length)
+        raise IOError('bad read')
+
+    line.client.db_read.side_effect = read
+    _, kg, state = line.monitor_snapshot()
+    assert kg == 12.5 and state is not None and state['lineControl']
+    _, kg2, state2 = line.monitor_snapshot()
+    assert kg2 == 12.5 and state2 is not None and state2['lineControl']
+    wide_calls = [c for c in line.client.db_read.call_args_list
+                  if c.args[1:] == (0, chg.DOSE_START + chg.DOSE_SIZE)]
+    assert len(wide_calls) == 1
+
 
 def test_hmi_man1_bits_share_q_with_scada_packets():
     bench = Bench()

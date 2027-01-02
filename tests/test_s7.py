@@ -68,6 +68,17 @@ class Diagnostics(unittest.TestCase):
                          [(Area.PE,0,0,6),(Area.PA,0,2,7)])
         self.client.write_area.assert_not_called()
 
+    def test_display_sample_caches_cpu_run_check(self):
+        # Display (hardware_only) samples may reuse a RUN verdict for 2 s —
+        # one round-trip saved per sample on slow paths. Uncached callers
+        # (commands, lease renewal) always re-check the CPU state.
+        self.client.get_cpu_state.reset_mock()
+        self.session._running_client(cached_cpu=True)
+        self.session._running_client(cached_cpu=True)
+        self.assertEqual(self.client.get_cpu_state.call_count, 1)
+        self.session._running_client()
+        self.assertEqual(self.client.get_cpu_state.call_count, 2)
+
     def test_cpu_input_low_and_short_pe(self):
         self.client.read_area.side_effect = [bytes([254,255,0,0,0,0]), bytes(7), bytes(5)]
         image = self.session.sample(hardware_only=True)

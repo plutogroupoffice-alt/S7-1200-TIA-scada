@@ -75,7 +75,7 @@ class Controller:
         self.reads.append((db, address, length))
         assert db == 3
         if self.fail_status and address <= chg.EXT_START < address + length:
-            self.fail_status = False
+            self.fail_status -= 1
             raise OSError('One missing extension')
         cw = self.plc.cw
         base = struct.pack('>HHfIHHHxxIIHHBxHHxx', cw.Signature, cw.Quality, cw.Weight_kg,
@@ -507,7 +507,7 @@ async def test_transient_reads_keep_physical_outputs_then_real_loss_expires_with
     plc.scan(250, pulse=False)
     await line.maintain_line()
     assert line.line_lease is lease and lease.last_error is None
-    controller.fail_status = True
+    controller.fail_status = 2  # wide read + fallback head read both miss the extension
     partial = await api.line_io(f.operator)
     assert partial['quality'] == 'PARTIAL' and partial['monitor'] is None
     assert partial['image']['%Q2.0'] is True and partial['image']['%Q2.1'] is True

@@ -21,6 +21,7 @@ SNAPSHOT_MAX_AGE = 1.8
 PENDING_GRACE_SECONDS = 1.2  # supervisor answers within a scan; longer pending = orphaned packet
 DECISION_WAIT_SECONDS = 3.0  # own budget for the decision echo after the packet is sent
 DISPLAY_SAMPLE_INTERVAL = .2
+CPU_STATE_CACHE_SECONDS = 2.0  # display samples only; command/renewal paths always re-check RUN
 HEARTBEAT_INTERVAL = .9
 RENEWAL_TICK = .2
 PLC_WATCHDOG_SECONDS = 5  # Same limit as FB_LineSupervisor; SCADA cannot extend it.
@@ -96,6 +97,8 @@ class Session:
         self._cw_probe_at = float('-inf')
         self._display_error = None
         self._last_monitor_error = None
+        self._wide_read_ok = None
+        self._cpu_run_at = float('-inf')
         self.block_modbus = False
         self.closing = False
         self.snapshot_cache = None
@@ -429,6 +432,7 @@ class Session:
             if len(head) == 12 and head[:2] == b'CW' and head[8:12] == chg.MAGIC:
                 log.info('S7 DB_SCADA_CW auto-detected at DB%d (CW/CHG1 signature); configured default was DB%d', db, self.cw_db)
                 self.cw_db = db
+                self._wide_read_ok = None  # new block: re-probe wide-read support
                 return True
         return False
 
@@ -440,26 +444,49 @@ class Session:
         monitor = None
         self._last_monitor_error = None
         try:
-            # Prefer a single atomic 60-byte DB3 read (CW + CHG1) to halve TCP round-trips
-            # and eliminate cross-scan inconsistencies that trigger UI flicker.
-            try:
-                data = self.client.db_read(self.cw_db, 0, chg.EXT_START + chg.EXT_SIZE)
+            # One wide DB read (CW+CHG1+ORD1+DOS1 = 404 B) when the block supports
+            # it: on a ~200 ms RTT path (routed/Wi-Fi reach to the PLC) the old
+            # 60 B + DOS1 + ORD1 reads cost three extra sequential round-trips
+            # and pushed samples past the freshness budget. Smaller/older
+            # blocks fall back to the separate reads, once per connection.
+            wide = None
+            head_size = chg.EXT_START + chg.EXT_SIZE
+            wide_size = chg.DOSE_START + chg.DOSE_SIZE
+            if getattr(self, '_wide_read_ok', None) is not False and time.monotonic() < deadline:
+                try:
+                    wide = bytes(self.client.db_read(self.cw_db, 0, wide_size))
+                except Exception:
+                    self._wide_read_ok = False
+                    wide = None
+            if wide is not None and len(wide) >= head_size:
+                self._wide_read_ok = len(wide) >= wide_size
+                data = wide[:head_size]
                 atomic_ok = True
-            except Exception:
-                data = self._read_block()
-                atomic_ok = False
+            else:
+                if wide is not None:
+                    self._wide_read_ok = False
+                try:
+                    data = self.client.db_read(self.cw_db, 0, head_size)
+                    atomic_ok = True
+                except Exception:
+                    data = self._read_block()
+                    atomic_ok = False
             kg = self._weight(data[:8])
             if time.monotonic() < deadline:
                 monitor = self._complete_monitor(data, allow_ext_fallback=atomic_ok)
             if monitor is not None and time.monotonic() < deadline:
                 try:
-                    monitor = {**monitor, 'dose': chg.decode_dose_readback(
-                        self.client.db_read(self.cw_db, chg.DOSE_START, chg.DOSE_SIZE))}
+                    dose_raw = (wide[chg.DOSE_START:wide_size]
+                                if wide is not None and len(wide) >= wide_size
+                                else self.client.db_read(self.cw_db, chg.DOSE_START, chg.DOSE_SIZE))
+                    monitor = {**monitor, 'dose': chg.decode_dose_readback(dose_raw)}
                 except Exception:
                     pass  # Older PLC without DOS1: order targets/names still display from SCADA.
             if monitor is not None and time.monotonic() < deadline:
                 try:
-                    raw = self.client.db_read(self.cw_db, chg.ORDER_START, 8)
+                    raw = (wide[chg.ORDER_START:chg.ORDER_START + 8]
+                           if wide is not None and len(wide) >= chg.ORDER_START + 8
+                           else self.client.db_read(self.cw_db, chg.ORDER_START, 8))
                     if raw[:4] == chg.ORDER_MAGIC:
                         planned, done = struct.unpack('>hh', raw[4:8])
                         monitor = {**monitor, 'orderPlanned': planned, 'orderDone': done}
@@ -571,7 +598,7 @@ class Session:
         if deadline is not None and time.monotonic() >= deadline:
             raise TimeoutError('STALE')
 
-    def _running_client(self, deadline=None):
+    def _running_client(self, deadline=None, *, cached_cpu=False):
         from snap7.client import Client
         from snap7.type import Parameter
         self._check_deadline(deadline)
@@ -591,12 +618,17 @@ class Session:
                 self.client.set_param(key, 1500)
             self.client.connect(str(p.ip), p.rack, p.slot, p.port)
             self.connect_epoch += 1
+            self._wide_read_ok = None
+            self._cpu_run_at = float('-inf')
         self._check_deadline(deadline)
+        if cached_cpu and time.monotonic() - getattr(self, '_cpu_run_at', float('-inf')) < CPU_STATE_CACHE_SECONDS:
+            return self.client
         cpu = self.client.get_cpu_state()
         if cpu == 'S7CpuStatusStop':
             raise ControllerNotRunning('PLC CPU reports STOP')
         if cpu != 'S7CpuStatusRun':
             raise IOError('PLC RUN status unavailable')
+        self._cpu_run_at = time.monotonic()
         return self.client
 
     def _line_block(self, deadline=None):
@@ -914,7 +946,7 @@ class Session:
         if not self.profile.enabled:
             raise ValueError('Siemens disabled')
         try:
-            c = self._running_client(deadline)
+            c = self._running_client(deadline, cached_cpu=hardware_only)
             if hardware_only:
                 # F1: fixed process-image ranges only. Never return a partial scan.
                 image = {}
