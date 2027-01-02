@@ -16,6 +16,7 @@ from pluto_scada.db.engine import db_session
 from pluto_scada.db.models import SystemSetting, WorkOrder
 from pluto_scada.runtime.logging_config import get_logger
 from pluto_scada.timeutil import local_now
+from pluto_scada.runtime.batch_recorder import S7BatchRecorder
 from pluto_scada.services.backup_service import create_database_backup
 
 _logger = get_logger("runtime")
@@ -34,6 +35,7 @@ class ScadaRuntime:
         self._backup_task: asyncio.Task | None = None
         self._running: bool = False
         self._settings_streamed_epoch: int = 0
+        self._batch_recorder = S7BatchRecorder()
 
     def load_config_from_db(self) -> dict[str, Any]:
         with db_session() as s:
@@ -116,6 +118,7 @@ class ScadaRuntime:
         while self._running:
             await s7.maintain_line()
             await self._maybe_stream_extension_settings()
+            await self._record_s7_batches()
             await _renewal_sleep(RENEWAL_TICK)
 
     async def _maybe_stream_extension_settings(self) -> None:
@@ -152,6 +155,21 @@ class ScadaRuntime:
                              process_saved['dump_close_ms'], process_saved['dump_cycles'], deadline)
         except Exception as exc:  # best-effort: PLC bridge fallbacks stay in effect
             _logger.warning('extension settings re-stream failed (epoch %s): %s', epoch, exc)
+
+    async def _record_s7_batches(self) -> None:
+        snap = s7.snapshot_cache.get(1) if s7.snapshot_cache else None
+        monitor = snap.get('monitor') if isinstance(snap, dict) else None
+        if not monitor or not self._batch_recorder.pending(monitor):
+            return
+        try:
+            with db_session() as session:
+                result = self._batch_recorder.process(
+                    session, monitor, self.active_work_order_id, self.active_operator_name)
+                session.commit()
+            if result.get('recorded'):
+                _logger.info('S7 batch recorded: %s', result['recorded'])
+        except Exception as exc:  # recording must never break the renewal loop
+            _logger.warning('S7 batch recording failed: %s', exc)
 
     async def _auto_backup_loop(self) -> None:
         while self._running:
