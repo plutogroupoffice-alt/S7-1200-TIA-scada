@@ -20,9 +20,6 @@ if not (ROOT / "pluto_scada").is_dir():  # SPECPATH may be the spec file itself
 datas = [
     (str(ROOT / "plc" / "current" / "mapping" / "IO.csv"), "plc/current/mapping"),
     (str(ROOT / "pluto_scada" / "web_ui"), "pluto_scada/web_ui"),
-    (str(ROOT / "MIXING_LINE_VARS.CSV"), "."),
-    (str(ROOT / "HMI_ALARM_LIST.csv"), "."),
-    (str(ROOT / "HMI_EVENT_LIST.csv"), "."),
 ]
 # بيانات المصنع الجاهزة (سنة كاملة) تُشحن داخل الحزمة نفسها، فيجدها التطبيق لحظة التثبيت.
 # يبنيها scripts/build_demo_seed.py في CI قبل هذه الخطوة.
