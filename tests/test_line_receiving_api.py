@@ -34,6 +34,7 @@ class Controller:
         self.online = True
         self.cpu = 'S7CpuStatusRun'
         self.fail_image = self.fail_status = self.fail_pulse = False
+        self.ignore_line_requests = False
 
     def set_param(self, *_args):
         pass
@@ -133,6 +134,8 @@ class Controller:
                 tks.REQUEST: 'TankSettingsRequest'}[address]
         self.writes.append((address, bytes(data)))
         setattr(self.plc.cw, name, int.from_bytes(data, 'big'))
+        if name == 'LineRequest' and self.ignore_line_requests:
+            return  # dead supervisor: packet recorded but never decided
         self.plc.scan(pulse=False)
 
     def image(self, *, deadline=None):
@@ -694,3 +697,28 @@ def test_man1_bits_drive_outputs_through_the_site_handler():
     plc.cw.ManCmdOn[7] = False
     plc.scan()
     assert plc.tags['%Q2.6'] is False and plc.cw.RequestedTK == 0
+
+
+def test_line_command_resyncs_orphaned_pending_packet(monkeypatch):
+    """An unanswered packet (older PLC program) must not wedge later commands:
+    after the grace window the manager resyncs onto the decision sequence, sends
+    the new packet, and the timeout message names the likely cause."""
+    import pluto_scada.plc.siemens_s7_manager as mgr
+    monkeypatch.setattr(mgr, 'PENDING_GRACE_SECONDS', 0.2)
+    monkeypatch.setattr(mgr, 'DECISION_WAIT_SECONDS', 0.4)
+    controller = Controller()
+    line = Session()
+    line.profile = Profile(enabled=True)
+    line.client = controller
+    line.read_line = controller.image
+    try:
+        controller.ignore_line_requests = True  # supervisor never decides
+        controller.plc.cw.LineDecision = (3 << 16) | 1
+        controller.plc.cw.LineRequest = (7 << 16) | (9 << 8)  # orphaned doseMixStart packet
+        with pytest.raises(TimeoutError, match='برنامج PLC أقدم'):
+            line.line_command('grindStart', 0, time.monotonic() + 5)
+        sent = [struct.unpack('>HBB', data)[0] for address, data in controller.writes
+                if address == chg.LINE_REQUEST]
+        assert sent[-1] == 4  # resynced onto decision sequence + 1, not wedged at 7
+    finally:
+        line.worker.shutdown()

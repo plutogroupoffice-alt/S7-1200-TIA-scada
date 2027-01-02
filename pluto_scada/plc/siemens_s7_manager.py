@@ -18,6 +18,8 @@ from pluto_scada.plc.line_control import SCADA_DB
 
 KEY = 'commissioning_s7_profile'
 SNAPSHOT_MAX_AGE = 1.8
+PENDING_GRACE_SECONDS = 1.2  # supervisor answers within a scan; longer pending = orphaned packet
+DECISION_WAIT_SECONDS = 3.0  # own budget for the decision echo after the packet is sent
 DISPLAY_SAMPLE_INTERVAL = .2
 HEARTBEAT_INTERVAL = .9
 RENEWAL_TICK = .2
@@ -62,6 +64,7 @@ class LineDecision:
     sent_at: float
     mode: int
     stop_token: int
+    resynced_from: int | None = None  # orphaned pending packet sequence adopted during resync
 
 
 @dataclass
@@ -537,9 +540,28 @@ class Session:
     def line_command(self, action, argument, deadline):
         c = self._running_client(deadline)
         state = self._line_block(deadline)
-        if state['request'] >> 16 != state['decision'] >> 16 or state['stop'] != state['stopped']:
-            raise SequenceRejected('PLC يعالج طلبًا سابقًا؛ راجع الحالة')
-        if time.monotonic() >= deadline:
+        if state['stop'] != state['stopped']:
+            raise SequenceRejected('PLC يعالج طلب إيقاف سابقًا؛ راجع الحالة')
+        # The supervisor answers within one PLC scan. A packet still pending after
+        # the grace window was ignored by the PLC (older program generation that
+        # does not know the action): resync on its decision sequence instead of
+        # wedging every later command behind the orphaned packet.
+        resynced_from = None
+        if state['request'] >> 16 != state['decision'] >> 16:
+            grace_end = time.monotonic() + PENDING_GRACE_SECONDS
+            answered = False
+            while time.monotonic() < grace_end:
+                if deadline is not None and time.monotonic() >= deadline:
+                    break
+                time.sleep(.05)
+                ext = self._charge_state()
+                if ext['request'] >> 16 == ext['decision'] >> 16:
+                    state.update(ext)
+                    answered = True
+                    break
+            if not answered:
+                resynced_from = state['request'] >> 16
+        if deadline is not None and time.monotonic() >= deadline:
             raise TimeoutError('STALE')
         # Send the explicit operator request; route acceptance belongs to the PLC.
         # The legacy readiness bit is telemetry, not a permissive for this source.
@@ -547,16 +569,26 @@ class Session:
         packet = struct.pack('>HBB', sequence, chg.ACTION[action], argument)
         sent_at = time.monotonic()
         c.db_write(SCADA_DB, chg.LINE_REQUEST, bytearray(packet))
-        for attempt in range(13):
-            if attempt:
-                time.sleep(.02)
-            if time.monotonic() >= deadline:
-                break
+        # The decision echo gets its own budget: the snapshot-freshness deadline
+        # already gated sending; cutting the wait short there used to report
+        # failure for commands the PLC had in fact accepted (slow pre-writes on
+        # the doseMixStart path ate the whole 1.8 s before the packet was sent).
+        wait_end = max(deadline or 0.0, sent_at + DECISION_WAIT_SECONDS)
+        while True:
             decision = bytes(c.db_read(SCADA_DB, chg.LINE_DECISION, 4))
             if len(decision) == 4 and decision[:3] == packet[:3]:
                 if decision[3] != 1:
                     raise SequenceRejected(chg.REJECTION.get(decision[3], 'رفض PLC الطلب'))
-                return LineDecision(sequence, sent_at, state['mode'], state['stop'])
+                return LineDecision(sequence, sent_at, state['mode'], state['stop'], resynced_from)
+            if time.monotonic() >= wait_end:
+                break
+            time.sleep(.02)
+        stage_labels = {'doseMixStart': 'بدء التنسيب والخلط', 'doseMixStop': 'إيقاف التنسيب والخلط',
+                        'grindStart': 'بدء الطحن', 'grindStop': 'إيقاف الطحن'}
+        if action in stage_labels:
+            raise TimeoutError(f'لم يردّ PLC على أمر {stage_labels[action]} خلال مهلة القرار — '
+                               'غالبًا برنامج PLC أقدم من إصدار SCADA ولا يدعم هذا الأمر؛ '
+                               'حدّث مصادر TIA للخط ثم أعد المحاولة')
         raise TimeoutError('لم يتأكد تنفيذ الأمر من PLC؛ راجع حالة الخط دون إعادة تلقائية')
 
     def attach_armed_line(self, deadline):

@@ -2170,6 +2170,7 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
             raise HTTPException(422, 'اختيار وجهة الطحن لأمر بدء الطحن فقط')
         argument = 1 if req.action == 'grindStart' and req.grind_to_extruder else 0  # 0=مكبس · 1=إكسترودر
 
+    resynced_from = None
     async with s7.command_slot(stop=req.action == 'stop'):
         if not line_target_matches(req):
             raise HTTPException(409, 'تغيرت وحدة التحكم')
@@ -2223,6 +2224,7 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                 finally:
                     s7.invalidate_line()
                 sequence = decision.sequence
+                resynced_from = decision.resynced_from
                 if req.action == 'start':
                     s7.grant_line(ctx.username, decision, lambda: _line_operator_authorized(ctx))
                 elif req.action in ('manual', 'auto') and decision.mode != (1 if req.action == 'manual' else 2):
@@ -2230,7 +2232,9 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         except TimeoutError as exc:
-            raise HTTPException(504, str(exc)) from exc
+            message = ('انتهت صلاحية القراءة الحية أثناء إرسال الأمر؛ أعد المحاولة'
+                       if str(exc) == 'STALE' else str(exc))
+            raise HTTPException(504, message) from exc
         except HTTPException:
             raise
         except Exception as exc:
@@ -2240,8 +2244,11 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
             message = 'تعذر تأكيد الإيقاف؛ استخدم دائرة الإيقاف الميدانية' if req.action == 'stop' else 'تعذّر الاتصال بوحدة التحكم'
             raise HTTPException(503, message) from exc
 
-    await _record_s7_event('S7_LINE', 'CHG1', 'INFO', dict(user=ctx.username, action=req.action,
-                           sequence=sequence, tank=req.tank, source=req.source, grind=req.grind))
+    event = dict(user=ctx.username, action=req.action, sequence=sequence,
+                 tank=req.tank, source=req.source, grind=req.grind)
+    if resynced_from is not None:
+        event['resynced_from'] = resynced_from
+    await _record_s7_event('S7_LINE', 'CHG1', 'INFO', event)
     return {'ok': True, 'sequence': sequence}
 
 

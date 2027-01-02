@@ -339,6 +339,13 @@
   overflow: hidden;
 }
 
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* ==========================================================================
    PLUTO UI — ثيم واحد دائم: نفس ثيم شاشة الخط الحي (الأخضر المزرقّ)
    خلفية المخطط #15a39a ← #0b716d، أشرطة #063f3c / #052e2b، حدود #0a5c57،

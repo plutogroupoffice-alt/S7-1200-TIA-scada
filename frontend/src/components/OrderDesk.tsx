@@ -16,19 +16,19 @@ type Choice={id:number;order_number:string;customer_name:string;recipe_name:stri
 export function BatchSheet({data}:{data?:LineOrder}){
   if(!data?.number)return <p>{data?.error||'لا يوجد أمر معروض'}</p>;
   return <section className="space-y-3">
-    <h3 className="font-bold text-cyan-200">{data.number} · {data.customer} · {data.recipe} · {data.total} كجم</h3>
+    <h3 className="text-base font-bold text-cyan-200">{data.number} · {data.customer} · {data.recipe} · {data.total} كجم</h3>
     {data.error ? <p role="alert" className="text-amber-300">{data.error}</p> : <>
-      <p>إصدار التركيبة {data.revision} · الباتشة {data.batch} كجم · المطلوب {data.planned} · المكتمل {data.completed} · المتبقي {data.remaining}</p>
-      <div dir="ltr" className="grid grid-cols-2 md:grid-cols-5 gap-2">
-        {data.targets?.map((kg,i)=><div key={i} className="rounded-lg p-2 bg-slate-950 text-center border border-slate-600">
-          <b className={i<6?'text-cyan-300':'text-amber-300'}>TK {i+1}</b>
-          <p dir="rtl">{data.names?.[i]||'غير مخصصة'}</p>
-          <strong className="text-lg font-mono">{kg==null?'—':`${kg.toFixed(2)} kg`}</strong>
+      <p className="text-xs leading-relaxed text-slate-300">إصدار التركيبة {data.revision} · الباتشة {data.batch} كجم · المطلوب {data.planned} · المكتمل {data.completed} · المتبقي {data.remaining}</p>
+      <div dir="ltr" className="grid grid-cols-2 gap-2">
+        {data.targets?.map((kg,i)=><div key={i} title={data.names?.[i]||'غير مخصصة'} className="min-w-0 rounded-lg border border-slate-600 bg-slate-950 px-2 py-2 text-center">
+          <b className={`block text-[11px] font-bold tracking-wider ${i<6?'text-cyan-300':'text-amber-300'}`} dir="ltr">TK {i+1}</b>
+          <p dir="rtl" className="clamp-2 mt-0.5 min-h-8 text-xs leading-tight text-slate-200">{data.names?.[i]||'غير مخصصة'}</p>
+          <strong className="mt-1 block font-mono text-base tabular-nums text-slate-100" dir="ltr">{kg==null?'—':`${kg.toFixed(2)} kg`}</strong>
         </div>)}
       </div>
-      <p>مطلوب الميزان للباتشة: {data.raw} كجم · زمن الخلط بالأمر: {data.mixSeconds} ث</p>
-      <p>الإضافات اليدوية: {data.manual?.map(m=>`${m.name} (${m.kg} كجم)`).join(' · ')||'لا يوجد'}</p>
-      <p>الزيت: {data.oilLiters ? `${data.oilLiters} لتر · تأخير ${data.oilDelay} ث · ضخ ${data.oilDuration} ث`:'غير مفعّل'}</p>
+      <p className="text-xs leading-relaxed text-slate-300">مطلوب الميزان للباتشة: {data.raw} كجم · زمن الخلط بالأمر: {data.mixSeconds} ث</p>
+      <p className="text-xs leading-relaxed text-slate-300">الإضافات اليدوية: {data.manual?.map(m=>`${m.name} (${m.kg} كجم)`).join(' · ')||'لا يوجد'}</p>
+      <p className="text-xs leading-relaxed text-slate-300">الزيت: {data.oilLiters ? `${data.oilLiters} لتر · تأخير ${data.oilDelay} ث · ضخ ${data.oilDuration} ث`:'غير مفعّل'}</p>
     </>}
   </section>;
 }
