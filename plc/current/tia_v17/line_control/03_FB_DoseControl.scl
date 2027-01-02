@@ -972,6 +972,8 @@ VAR
    LatchedExtruder : Bool;
    BatchStep : Int;
    DumpCount : Int;
+   PrevDoseMixReq : Bool;
+   PrevGrindReq : Bool;
    T_Dose40 : IEC_TIMER;
    T_Dose50 : IEC_TIMER;
    T_Grind10 : IEC_TIMER;
@@ -1057,10 +1059,16 @@ BEGIN
       #GrindActive := FALSE;
       #BatchStep := 0;
       #DumpCount := 0;
-   ELSIF #Faulted AND "DB_ProcessLineConfig".ProcessResetReq AND NOT #FaultTrip AND NOT #DischargeTrip THEN
+   ELSIF #Faulted AND NOT #FaultTrip AND NOT #DischargeTrip AND
+         ("DB_ProcessLineConfig".ProcessResetReq OR
+          (NOT "DB_ProcessLineConfig".DoseMixReq AND #PrevDoseMixReq) OR
+          (NOT "DB_ProcessLineConfig".GrindReq AND #PrevGrindReq)) THEN
+      // إقرار المشغّل بالعطل: إعادة ضبط من TIA، أو إيقاف الفرع المسبّب من SCADA (سقوط طلبه) بعد زوال السبب
       #Faulted := FALSE;
       #FaultCh := 0;
    END_IF;
+   #PrevDoseMixReq := "DB_ProcessLineConfig".DoseMixReq;
+   #PrevGrindReq := "DB_ProcessLineConfig".GrindReq;
 
    // إيقاف أي فرع عند سحب طلبه من المشرف (زر الإيقاف أو فقدان الإذن)
    IF NOT "DB_ProcessLineConfig".DoseMixReq THEN

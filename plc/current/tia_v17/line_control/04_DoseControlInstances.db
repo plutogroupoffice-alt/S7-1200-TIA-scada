@@ -13,7 +13,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_BSTPoll"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 NON_RETAIN
 "FB_BSTPoll"
 BEGIN
@@ -21,7 +21,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_LineSupervisor"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.4
+VERSION : 0.5
 NON_RETAIN
 "FB_LineSupervisor"
 BEGIN
@@ -37,7 +37,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_ProcessLineSequence"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 NON_RETAIN
 "FB_ProcessLineSequence"
 BEGIN

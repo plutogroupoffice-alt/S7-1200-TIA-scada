@@ -53,7 +53,7 @@ END_DATA_BLOCK
 // واجهة SCADA على DB3 — إزاحات DBB0..107 ثابتة لعقود CW / CHG1 / TKS1
 DATA_BLOCK "DB_SCADA_CW"
 { S7_Optimized_Access := 'FALSE' }
-VERSION : 0.1
+VERSION : 0.2
 NON_RETAIN
    STRUCT
       Signature : Word;
@@ -79,7 +79,7 @@ NON_RETAIN
       StopRequest : Word;     // DBW48: أمر إيقاف مستقل ذو أولوية
       StopAck : Word;         // DBW50: آخر عينة إيقاف عالجها PLC
       Heartbeat : Word;       // DBW52: نبض حياة المشرف (حد أقصى 5 ثوانٍ)
-      LineFlags : Word;       // DBW54: bit 0 إذن التشغيل · bit 1 محجوز · bit 2 كتم الإنذار
+      LineFlags : Word;       // DBW54: bit 0 إذن التشغيل · bit 1 محجوز · bit 2 كتم الإنذار · bit 3 عطل مقفل بتسلسل الخط
       ChargeSelection : Word; // DBW56: (source << 4) | grind | tank
       ChargeStep : Word;      // DBW58: مرحلة الاستقبال الحية
       // امتداد TKS1 (DBB60..107)

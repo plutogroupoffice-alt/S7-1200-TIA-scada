@@ -185,6 +185,26 @@ def test_grind_pellet_sequence_feeder_delay_and_motor_overload_fault_latch():
     assert not plc.energized
 
 
+def test_process_fault_clears_on_stage_stop_edge_after_trip_clears():
+    plc = Scan()
+    plc.arm(2)
+    plc.process_cfg.AutoProcessEnable = True
+    assert plc.command(11) == 1  # grindStart
+    plc.scan(3000)
+    plc.tags['%I5.7'] = True  # BLAWER overload -> process fault latch
+    plc.scan(100)
+    assert plc.process_cfg.Status.Faulted is True
+    assert plc.cw.LineFlags & 8  # mirrored to DB3 LineFlags bit 3 for SCADA visibility
+    plc.tags['%I5.7'] = False
+    plc.scan(1000)
+    assert plc.process_cfg.Status.Faulted is True  # GrindReq still held: no operator ack yet
+    assert plc.command(12) == 1  # grindStop: falling GrindReq edge acknowledges the fault
+    plc.scan(100)
+    assert plc.process_cfg.Status.Faulted is False
+    assert not (plc.cw.LineFlags & 8)
+    plc.stop()
+
+
 def test_grind_extruder_destination_skips_screw9_and_rejects_bad_argument():
     plc = Scan()
     plc.arm(2)

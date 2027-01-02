@@ -357,7 +357,7 @@ class Session:
             else:
                 raise IOError('CHG1 extension unavailable in atomic DB3 read')
             # Keep legacy autoReady in the API payload for old CHG1 readers only.
-            state.update({k: ext[k] for k in ('armed', 'autoReady', 'hornMuted', 'charge', 'step')})
+            state.update({k: ext[k] for k in ('armed', 'autoReady', 'hornMuted', 'charge', 'step', 'processFaulted')})
         return state
 
     def monitor_state(self):

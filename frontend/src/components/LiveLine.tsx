@@ -256,7 +256,9 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
           ? 'عرض فقط · مطلوب PLC بإصدار CHG1'
           : !control
             ? 'مراقبة فقط: لا توجد صلاحية تحكم'
-            : monitor?.alarm===1
+            : monitor?.processFaulted
+              ? 'عطل مقفل في تسلسل الخط — أوقف التنسيب والطحن من أزرار المراحل ثم أعد البدء بعد زوال السبب'
+              : monitor?.alarm===1
               ? 'زر الطوارئ مضغوط — شرط تشغيل اللوحة'
               : monitor?.armed
                 ? 'إذن تشغيل PLC مفعّل'

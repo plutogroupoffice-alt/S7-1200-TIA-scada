@@ -138,7 +138,7 @@ def selection(tank, source, grind):
 
 def decode_extension(data):
     request, decision, stop, stopped, heartbeat, flags, selected, step = struct.unpack('>II6H', data)
-    if flags & ~7 or step not in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100):
+    if flags & ~15 or step not in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100):
         raise ValueError('بيانات حالة الشحن غير صالحة')
     route = None
     if selected:
@@ -146,6 +146,8 @@ def decode_extension(data):
         selection(tank, source, grind)  # Fail closed on a layout mismatch.
         route = dict(tank=tank, source=source, grind=grind)
     # Bit 1 retains its old decoding for legacy PLCs; new sources leave it clear.
+    # Bit 3 mirrors the latched process-sequence fault (FB_ProcessLineSequence #Faulted).
     return dict(armed=bool(flags & 1), autoReady=bool(flags & 2), hornMuted=bool(flags & 4),
+                processFaulted=bool(flags & 8),
                 charge=route, step=step, request=request, decision=decision, stop=stop,
                 stopped=stopped, heartbeat=heartbeat)

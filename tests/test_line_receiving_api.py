@@ -378,6 +378,10 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95
+    assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,9,0x11,95))['processFaulted'] is True
+    assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['processFaulted'] is False
+    with pytest.raises(ValueError):
+        chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,17,0x11,95))
     line = Session()
     controller = Controller()
     line.client = controller

@@ -77,6 +77,8 @@ def build_rows():
             result.append([name, 'Bool', address, desc, owner, used_by, effect])
     result.append(['EMERGENCY_STOP_OK', 'Bool', '%I0.0', 'TRUE تعني أن سلسلة الطوارئ سليمة حسب التوصيل.',
                    'دخل ميداني للقراءة', 'FB_LineSupervisor', 'يسقط التصريح ولا يعيده تلقائياً.'])
+    result.append(['SPARE_Q4_2', 'Bool', '%Q4.2', 'خارجية احتياطية مفصولة في خريطة F1 (لا معدّة عليها)؛ تُصفَّر كل مسح.',
+                   'PLC فقط؛ SCADA يقرأ Q', 'FC_OutputStatusControl', 'تبقى مفصولة دائمًا ولا تُفعَّل من أي أمر يدوي أو تسلسل.'])
     return result
 
 
@@ -175,7 +177,7 @@ def db_symbol_rows():
                     if symbol.startswith('Dose'):
                         used_by = 'FB_DoseControl وFC_DoseRuntimeBridge وFC_LineControlCycle'
                         effect = 'صورة عرض حية DOS1: فعلي وطاير وخطأ وعتبات سرعات الإنفرتر لكل خزان تنسيب.'
-                    if symbol.startswith('DoseSet') or symbol == 'DoseSettingsMagic' or symbol.startswith('DoseLearn'):
+                    if symbol.startswith('DoseSet') or symbol == 'DoseSettingsMagic' or symbol in ('DoseLearnMagic', 'DoseLearnErrLow_g', 'DoseLearnErrHigh_g', 'DoseLearnCorrMax_g'):
                         used_by = 'FC_DoseRuntimeBridge وFB_DoseControl'
                         effect = ('إعدادات حدود تعليم وزن الطاير DTS2 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.'
                                   if symbol.startswith('DoseLearn') else

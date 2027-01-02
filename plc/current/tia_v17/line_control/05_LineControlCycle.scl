@@ -297,6 +297,9 @@ BEGIN
    IF #Muted AND NOT #Audible THEN
       "DB_SCADA_CW".LineFlags := "DB_SCADA_CW".LineFlags OR W#16#04;
    END_IF;
+   IF "DB_ProcessLineConfig".Status.Faulted THEN
+      "DB_SCADA_CW".LineFlags := "DB_SCADA_CW".LineFlags OR W#16#08;
+   END_IF;
 END_FUNCTION
 
 FUNCTION "FC_DoseRuntimeBridge" : Void
