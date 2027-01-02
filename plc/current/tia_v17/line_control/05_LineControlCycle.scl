@@ -460,7 +460,7 @@ END_FUNCTION
 
 FUNCTION "FC_LineControlCycle" : Void
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.4
+VERSION : 0.5
 VAR_TEMP
    TankIndex : Int;
 END_VAR
@@ -486,6 +486,26 @@ BEGIN
    "DB_SCADA_CW".ChargeStep := "DB_ReceivingSequence".Step;
    "DB_ProcessLineConfig".DoseMixReq := "DB_LineSupervisor".DoseMixReq;
    "DB_ProcessLineConfig".GrindReq := "DB_LineSupervisor".GrindReq;
+   // إعدادات العملية من SCADA (امتداد PRC1 في DB3): أزمنة تفريغ الخلاط يدوية المشغّل؛
+   // بلا PRC1 تبقى قيم DB_ProcessLineConfig كما ضُبطت من TIA. طلب التصفير اليدوي لا يُمرَّر
+   // إلا والجرعة خاملة (خطوة 0 أو 80) حتى لا يفسد قياسًا جاريًا.
+   IF "DB_SCADA_CW".PrcMagic = DW#16#50524331 THEN
+      IF "DB_SCADA_CW".PrcDumpOpenMs > 0 THEN
+         "DB_ProcessLineConfig".MixerDumpOpenTime := T#1ms * "DB_SCADA_CW".PrcDumpOpenMs;
+      END_IF;
+      IF "DB_SCADA_CW".PrcDumpCloseMs > 0 THEN
+         "DB_ProcessLineConfig".MixerDumpCloseTime := T#1ms * "DB_SCADA_CW".PrcDumpCloseMs;
+      END_IF;
+      IF "DB_SCADA_CW".PrcDumpCycles >= 1 THEN
+         "DB_ProcessLineConfig".MixerDumpCycles := "DB_SCADA_CW".PrcDumpCycles;
+      END_IF;
+   END_IF;
+   IF "DB_SCADA_CW".PrcZeroReq THEN
+      "DB_SCADA_CW".PrcZeroReq := FALSE;
+      IF ("DB_LineControlRuntime".Result.StepNo = 0) OR ("DB_LineControlRuntime".Result.StepNo = 80) THEN
+         "DB_BST106".ZeroReq := TRUE;
+      END_IF;
+   END_IF;
    "DB_ProcessLineSequence"();
 
    // 4. كتابة المخارج الفعلية وتأكيد إشارة الإيقاف

@@ -179,7 +179,8 @@ class Scan:
                          DoseSettingsMagic=0, DoseSetMedium_g=[0]*11, DoseSetSlow_g=[0]*11,
                          DoseSetFlight_g=[0]*11, DoseSetTolerance_g=[0]*11,
                          DoseLearnMagic=0, DoseLearnErrLow_g=[0]*11,
-                         DoseLearnErrHigh_g=[0]*11, DoseLearnCorrMax_g=[0]*11)
+                         DoseLearnErrHigh_g=[0]*11, DoseLearnCorrMax_g=[0]*11,
+                         PrcMagic=0, PrcDumpOpenMs=0, PrcDumpCloseMs=0, PrcDumpCycles=0, PrcZeroReq=False)
         self.status = Fields(ManualRun=[False]*54, Trip=[False]*54, Silenced=[False]*54)
         self.material = Fields(TankMaterial=[0]*7, DefaultFlight_g=[0]*7)
         self.dose_runtime = Fields(
@@ -231,7 +232,8 @@ class Scan:
         self.tags['%I0.0'] = True
         self.tags.update(DB_SCADA_CW=self.cw, DB_OutputStatus=self.status, DB_ReceivingMaterial=self.material,
                          DB_LineControlRuntime=self.dose_runtime, DB_ProcessLineConfig=self.process_cfg,
-                         DB_BST106=Fields(CurrentWeight_kg=39.62, EnableRTU=True, LinkHealthy=True, DisplayValid=True),
+                         DB_BST106=Fields(CurrentWeight_kg=39.62, EnableRTU=True, LinkHealthy=True, DisplayValid=True,
+                                            Tare_g=0, ZeroReq=False),
                          DB_BSTPoll=self.poll, FC_BST106=self.decode, FC_DoseRuntimeBridge=lambda: None)
         for name in ('FC_LineTrips', 'FC_ManualCommandHandler', 'FC_OutputStatusControl', 'FC_LineControlCycle', 'FC_DoseSim'):
             self.tags[name] = Instance(self, name)
@@ -251,7 +253,7 @@ class Scan:
                 LoadDone=False, LoadBusy=False, LoadError=False, LoadStatus=0, ReadReq=False,
                 ReadDone=False, ReadBusy=False, ReadError=False, ReadStatus=0, UseFrames=False,
                 PollPhase=0, LastError=0, RawValue=0, Overload=False, InstrumentFault=False,
-                CurrentWeight_kg=0.0, Weight_g=0, FormatVerified=False)
+                CurrentWeight_kg=0.0, Weight_g=0, FormatVerified=False, Tare_g=0, ZeroReq=False)
         if real_dose:
             dose = Instance(self, 'FB_DoseControl', init={
                 'CurrentStep': 0, 'CurrentBin': 0, 'LatchedFault': 0, 'Armed': False,

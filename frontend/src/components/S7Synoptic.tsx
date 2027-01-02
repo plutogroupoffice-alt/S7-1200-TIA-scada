@@ -66,6 +66,7 @@ export function S7Synoptic({
   sampledAt,
   emergencyAlarm,
   statusSummary,
+  orderCounts,
   canToggleTags=false,
 }:{
   quality?:LineQuality;
@@ -83,6 +84,7 @@ export function S7Synoptic({
   sampledAt?:number;
   emergencyAlarm?:number;
   statusSummary?:string;
+  orderCounts?:{planned:number;done:number};
   canToggleTags?:boolean;
 }){
   const selected=image?charge:null;
@@ -273,7 +275,12 @@ export function S7Synoptic({
           <rect x="737" y="654" width="44" height="38" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4"/>
           <polygon points="737,771 781,771 772,790 746,790" fill="url(#hopperSteel)" stroke="#546b7d" strokeWidth="1.4" strokeLinejoin="round"/>
         </g>
-        <g transform="translate(26 0)">{gate(14,759,666)}{machine('mix_1',759,726,'خلاط 1','mix',100)}{gate(15,759,781)}</g>
+        <g transform="translate(26 0)">{gate(14,759,666)}{machine('mix_1',759,726,'خلاط 1','mix',100)}{gate(15,759,781)}
+          {orderCounts && <g pointerEvents="none" fontFamily="Cairo, system-ui, sans-serif" fontWeight="700" fontSize="13" fill="#F1F5F9" style={{paintOrder:'stroke',stroke:'#0b1220',strokeWidth:3,strokeLinejoin:'round'}}>
+            <text x={878} y={712} textAnchor="middle">باتشات: {orderCounts.planned}</text>
+            <text x={878} y={732} textAnchor="middle">منجزة {orderCounts.done} · متبقية {Math.max(0,orderCounts.planned-orderCounts.done)}</text>
+          </g>}
+        </g>
         {screw(6,956,830,620)}{lift(4,1286,40,870,.56)}
         {machine('vaib_1',1422,61,'الغربال','screen',95)}
         {silo(1422,130,126,'خزان الطحن')}

@@ -94,8 +94,11 @@ class Controller:
         dose_learn = chg.DOSE_LEARN_WIRE.pack(
             int(cw.DoseLearnMagic).to_bytes(4, 'big'), *cw.DoseLearnErrLow_g[1:],
             *cw.DoseLearnErrHigh_g[1:], *cw.DoseLearnCorrMax_g[1:])
+        process = chg.PROCESS_WIRE.pack(
+            int(cw.PrcMagic).to_bytes(4, 'big'), cw.PrcDumpOpenMs, cw.PrcDumpCloseMs, cw.PrcDumpCycles) \
+            + bytes([1 if cw.PrcZeroReq else 0])
         padded = (base + extension + settings + order).ljust(chg.DOSE_SETTINGS_START, b'\0')
-        return (padded + dose_settings + dose_learn)[address:address+length]
+        return (padded + dose_settings + dose_learn + process)[address:address+length]
 
     def db_write(self, db, address, data):
         self.check_online()
@@ -120,6 +123,20 @@ class Controller:
             self.plc.cw.DoseLearnErrLow_g[1:] = applied['err_low_g']
             self.plc.cw.DoseLearnErrHigh_g[1:] = applied['err_high_g']
             self.plc.cw.DoseLearnCorrMax_g[1:] = applied['corr_max_g']
+            self.writes.append((address, bytes(data)))
+            self.plc.scan(pulse=False)
+            return
+        if address == chg.PROCESS_START:
+            magic, opened, closed, cycles = chg.PROCESS_WIRE.unpack(bytes(data))
+            assert magic == chg.PROCESS_MAGIC
+            self.plc.cw.PrcMagic = int.from_bytes(magic, 'big')
+            self.plc.cw.PrcDumpOpenMs, self.plc.cw.PrcDumpCloseMs, self.plc.cw.PrcDumpCycles = \
+                opened, closed, cycles
+            self.writes.append((address, bytes(data)))
+            self.plc.scan(pulse=False)
+            return
+        if address == chg.PROCESS_ZERO_BYTE:
+            self.plc.cw.PrcZeroReq = bool(data[0] & 1)
             self.writes.append((address, bytes(data)))
             self.plc.scan(pulse=False)
             return
@@ -374,7 +391,12 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['DoseLearnErrLow_g'] == chg.DOSE_LEARN_ERR_LOW
     assert positions['DoseLearnErrHigh_g'] == chg.DOSE_LEARN_ERR_HIGH
     assert positions['DoseLearnCorrMax_g'] == chg.DOSE_LEARN_CORR_MAX
-    assert offset == (chg.DOSE_LEARN_START + chg.DOSE_LEARN_SIZE) * 8
+    assert positions['PrcMagic'] == chg.PROCESS_START
+    assert positions['PrcDumpOpenMs'] == chg.PROCESS_DUMP_OPEN
+    assert positions['PrcDumpCloseMs'] == chg.PROCESS_DUMP_CLOSE
+    assert positions['PrcDumpCycles'] == chg.PROCESS_DUMP_CYCLES
+    assert positions['PrcZeroReq'] == chg.PROCESS_ZERO_BYTE
+    assert offset == chg.PROCESS_ZERO_BYTE * 8 + 1
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95
@@ -726,3 +748,36 @@ def test_line_command_resyncs_orphaned_pending_packet(monkeypatch):
         assert sent[-1] == 4  # resynced onto decision sequence + 1, not wedged at 7
     finally:
         line.worker.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_process_settings_persist_and_stream_prc1(s7_line):
+    f = s7_line
+    result = await api.process_settings_save(
+        api.ProcessSettingsRequest(dump_open_ms=25000, dump_close_ms=12000, dump_cycles=4), f.operator)
+    assert result['applied'] is False  # PLC program without PRC1 yet: saved, re-streamed at dose start
+    assert result['settings']['dump_cycles'] == 4
+    saved = await api.process_settings_get(f.operator)
+    assert saved['settings']['dump_open_ms'] == 25000
+    # A PLC already carrying PRC1 accepts the stream and the bridge copies it.
+    f.plc.cw.PrcMagic = int.from_bytes(b'PRC1', 'big')
+    result = await api.process_settings_save(
+        api.ProcessSettingsRequest(dump_open_ms=30000, dump_close_ms=9000, dump_cycles=2), f.operator)
+    assert result['applied'] is True
+    assert f.plc.cw.PrcDumpOpenMs == 30000 and f.plc.cw.PrcDumpCloseMs == 9000
+    assert f.plc.cw.PrcDumpCycles == 2
+    assert f.plc.process_cfg.MixerDumpOpenTime == 30000 and f.plc.process_cfg.MixerDumpCycles == 2
+    with pytest.raises(api.HTTPException) as invalid:
+        await api.process_settings_save(
+            api.ProcessSettingsRequest(dump_open_ms=30000, dump_close_ms=9000, dump_cycles=0), f.operator)
+    assert invalid.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_weigher_zero_route_consumed_by_bridge(s7_line):
+    f = s7_line
+    await f.start_manual()
+    result = await api.weigher_zero(api.LineTarget(**f.target), f.operator)
+    assert result['ok'] is True
+    assert f.plc.cw.PrcZeroReq is False  # consumed and cleared by the bridge as the ack
+    assert f.plc.tags['DB_BST106'].ZeroReq is True  # forwarded while the dose FB is idle

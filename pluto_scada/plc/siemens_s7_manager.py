@@ -405,6 +405,14 @@ class Session:
                         self.client.db_read(SCADA_DB, chg.DOSE_START, chg.DOSE_SIZE))}
                 except Exception:
                     pass  # Older PLC without DOS1: order targets/names still display from SCADA.
+            if monitor is not None and time.monotonic() < deadline:
+                try:
+                    raw = self.client.db_read(SCADA_DB, chg.ORDER_START, 8)
+                    if raw[:4] == chg.ORDER_MAGIC:
+                        planned, done = struct.unpack('>hh', raw[4:8])
+                        monitor = {**monitor, 'orderPlanned': planned, 'orderDone': done}
+                except Exception:
+                    pass  # Older PLC without ORD1 counts.
         except Exception:
             pass  # Keep valid physical I/O and weight separate from unavailable CHG1 status.
         return image, kg, monitor
@@ -672,6 +680,36 @@ class Session:
         if magic != chg.ORDER_MAGIC or planned != planned_batches or targets != list(targets_g):
             raise IOError('لم يتأكد تحميل أمر التشغيل إلى PLC؛ أعد القراءة دون إعادة تلقائية')
         return planned_batches
+
+    def write_process_settings(self, dump_open_ms, dump_close_ms, dump_cycles, deadline):
+        # PRC1 transfer: mixer dump timings (ms) + dump cycles per batch.
+        if any(type(value) is not int for value in (dump_open_ms, dump_close_ms, dump_cycles)):
+            raise ValueError('أزمنة تفريغ الخلاط غير صالحة')
+        c = self._running_client(deadline)
+        if bytes(c.db_read(SCADA_DB, chg.PROCESS_START, 4)) != chg.PROCESS_MAGIC:
+            raise SequenceRejected('مصادر PLC لا تدعم امتداد أزمنة التفريغ PRC1؛ حدّث مصادر الخط')
+        self._check_deadline(deadline)
+        payload = chg.PROCESS_WIRE.pack(chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles)
+        c.db_write(SCADA_DB, chg.PROCESS_START, bytearray(payload))
+        self._check_deadline(deadline)
+        magic, opened, closed, cycles = chg.PROCESS_WIRE.unpack(
+            bytes(c.db_read(SCADA_DB, chg.PROCESS_START, chg.PROCESS_WIRE.size)))
+        if (magic, opened, closed, cycles) != (chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles):
+            raise IOError('لم يتأكد تحميل أزمنة التفريغ إلى PLC؛ أعد القراءة دون إعادة تلقائية')
+        return dump_cycles
+
+    def request_weigher_zero(self, deadline):
+        # Manual weigher zero: raise the DB3 bit; the PLC bridge consumes it within
+        # a scan (only while the dose FB is idle) and clears the bit as the ack.
+        c = self._running_client(deadline)
+        if not self._line_block(deadline).get('lineControl'):
+            raise SequenceRejected('يلزم تثبيت مصادر PLC بإصدار CHG1')
+        c.db_write(SCADA_DB, chg.PROCESS_ZERO_BYTE, bytearray(b'\x01'))
+        while time.monotonic() < deadline:
+            time.sleep(.05)
+            if not bytes(c.db_read(SCADA_DB, chg.PROCESS_ZERO_BYTE, 1))[0] & 1:
+                return True
+        raise TimeoutError('لم يتأكد تصفير الميزان من PLC؛ راجع حالة الخط دون إعادة تلقائية')
 
     def write_dose_settings(self, medium_g, slow_g, flight_g, tolerance_g, deadline):
         # DTS1 transfer: per-tank medium/slow/flight/tolerance grams (TK1..TK10).

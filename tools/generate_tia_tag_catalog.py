@@ -42,6 +42,9 @@ CW_OFFSETS = {
     'DoseSetTolerance_g': f'DBD{chg.DOSE_SETTINGS_TOLERANCE}',
     'DoseLearnMagic': f'DBD{chg.DOSE_LEARN_START}', 'DoseLearnErrLow_g': f'DBD{chg.DOSE_LEARN_ERR_LOW}',
     'DoseLearnErrHigh_g': f'DBD{chg.DOSE_LEARN_ERR_HIGH}', 'DoseLearnCorrMax_g': f'DBD{chg.DOSE_LEARN_CORR_MAX}',
+    'PrcMagic': f'DBD{chg.PROCESS_START}', 'PrcDumpOpenMs': f'DBD{chg.PROCESS_DUMP_OPEN}',
+    'PrcDumpCloseMs': f'DBD{chg.PROCESS_DUMP_CLOSE}', 'PrcDumpCycles': f'DBW{chg.PROCESS_DUMP_CYCLES}',
+    'PrcZeroReq': f'DBX{chg.PROCESS_ZERO_BYTE}.0',
 }
 
 EQUIPMENT = {
@@ -157,6 +160,11 @@ def db_symbol_rows():
                     'DoseLearnErrLow_g': 'الحد الأدنى لخطأ الجرعة الطبيعي بالجرام لكل خزان — خطأ خارجه قيمه شاذة تتجاهل تعليمها (DTS2).',
                     'DoseLearnErrHigh_g': 'الحد الأقصى لخطأ الجرعة الطبيعي بالجرام لكل خزان — خطأ خارجه قيمه شاذة تتجاهل تعليمها (DTS2).',
                     'DoseLearnCorrMax_g': 'حد تصحيح تعليم الطاير بالجرام لكل باتشة ولكل خزان — ٠ بلا حد إضافي (DTS2).',
+                    'PrcMagic': 'معرّف امتداد إعدادات العملية PRC1؛ يكتبها SCADA من قاعدة بياناته.',
+                    'PrcDumpOpenMs': 'مدة فتح بوابة تفريغ الخلاط GT15 بالمللي ثانية — إعداد مشغّل من SCADA (PRC1).',
+                    'PrcDumpCloseMs': 'مدة غلق بوابة تفريغ الخلاط GT15 بالمللي ثانية — إعداد مشغّل من SCADA (PRC1).',
+                    'PrcDumpCycles': 'عدد دورات فتح/غلق التفريغ لكل باتشة — إعداد مشغّل من SCADA (PRC1).',
+                    'PrcZeroReq': 'طلب تصفير الميزان يدويًا من SCADA؛ يمسحه جسر PLC بعد التمرير لوزن BST106.',
                     'Silenced': 'حالة كتم إنذار الأوفرلود للمعدة.',
                     'AlarmMuted': 'حالة كتم إنذار التغذية.',
                     'MuteRequest': 'طلب كتم لحظي من واجهة التحكم.',
@@ -183,6 +191,12 @@ def db_symbol_rows():
                                   if symbol.startswith('DoseLearn') else
                                   'إعدادات حدود وسرعات التنسيب DTS1 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.')
                         owner = 'SCADA يكتب الإعدادات (محفوظة بقاعدة بياناته)؛ PLC يقرأها في جسر التنسيب'
+                    if symbol.startswith('Prc'):
+                        used_by = 'FC_LineControlCycle وFB_ProcessLineSequence وFC_BST106'
+                        effect = 'امتداد PRC1: أزمنة فتح/غلق بوابة تفريغ الخلاط GT15 وعدد دورات التفريغ لكل باتشة، تُدخل يدويًا من إعدادات SCADA.'
+                        owner = 'SCADA يكتب الإعدادات (محفوظة بقاعدة بياناته)؛ PLC يقرأها في جسر التنسيب'
+                        if symbol == 'PrcZeroReq':
+                            owner = 'SCADA يكتب طلب تصفير الميزان اليدوي؛ جسر PLC يستهلك الطلب ويفرّغه عند التأكيد'
                     if symbol.startswith('Man'):
                         used_by = 'FC_ManualCommandHandler'
                         effect = 'أمر يدوي مشترك HMI/SCADA بنفس تحقق الحزم؛ لون المعدة في الشاشتين من خرج %Q الفعلي.'

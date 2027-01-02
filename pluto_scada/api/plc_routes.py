@@ -2213,6 +2213,11 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                         await s7.run(s7.write_dose_learn_settings,
                                      [r['err_low_g'] for r in saved_rows], [r['err_high_g'] for r in saved_rows],
                                      [r['corr_max_g'] for r in saved_rows], deadline)
+                        from pluto_scada.services import process_settings as process_settings_svc
+                        with db_session() as process_db:
+                            saved_process = process_settings_svc.load(process_db)
+                        await s7.run(s7.write_process_settings, saved_process['dump_open_ms'],
+                                     saved_process['dump_close_ms'], saved_process['dump_cycles'], deadline)
                     except Exception:
                         pass  # best-effort: PLC bridge site defaults remain in effect
                 # Already armed (SCADA restarted, lease lost): re-bind the lease to this
@@ -2330,6 +2335,65 @@ async def dose_settings_save(req: DoseSettingsRequest, ctx: AuthContext = Depend
     with db_session() as db:
         saved = dose_settings_svc.load(db)
     return {'ok': True, 'applied': applied, 'error': error, 'tanks': saved}
+
+
+class ProcessSettingsRequest(BaseModel):
+    dump_open_ms: int = Field(strict=True)
+    dump_close_ms: int = Field(strict=True)
+    dump_cycles: int = Field(strict=True)
+
+
+@router.get('/s7/process-settings', dependencies=[Depends(require_perm('scada.view'))])
+async def process_settings_get(ctx: AuthContext = Depends(require_perm('scada.view'))):
+    from pluto_scada.services import process_settings as process_settings_svc
+
+    with db_session() as db:
+        return {'settings': process_settings_svc.load(db)}
+
+
+@router.post('/s7/process-settings', dependencies=[Depends(require_perm('scada.control'))])
+async def process_settings_save(req: ProcessSettingsRequest, ctx: AuthContext = Depends(require_perm('scada.control'))):
+    """Persist mixer dump timings in the SCADA database, then stream PRC1 to PLC."""
+    from pluto_scada.services import process_settings as process_settings_svc
+
+    try:
+        values = process_settings_svc.validate(req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    with db_session() as db:
+        process_settings_svc.save(db, values, ctx.username)
+        db.commit()
+    applied, error = True, None
+    try:
+        await s7.run(s7.write_process_settings, values['dump_open_ms'], values['dump_close_ms'],
+                     values['dump_cycles'], time.monotonic() + SNAPSHOT_MAX_AGE)
+    except Exception as exc:
+        applied = False
+        error = (str(exc) if isinstance(exc, SequenceRejected)
+                 else 'تعذّر الاتصال بوحدة التحكم؛ ستُبثّ الإعدادات المحفوظة عند بدء التنسيب')
+    await _record_s7_event('S7_PROCESS_SETTINGS', 'PRC1', 'INFO' if applied else 'WARNING',
+                           dict(user=ctx.username, applied=applied, **values))
+    with db_session() as db:
+        saved = process_settings_svc.load(db)
+    return {'ok': True, 'applied': applied, 'error': error, 'settings': saved}
+
+
+@router.post('/s7/weigher-zero', dependencies=[Depends(require_perm('scada.view'))])
+async def weigher_zero(req: LineTarget, ctx: AuthContext = Depends(require_perm('scada.control'))):
+    """Manual weigher zero: raise the DB3 request bit; the PLC bridge forwards it
+    to the BST106 tare only while the dose FB is idle and clears the bit as ack."""
+    if not line_target_matches(req):
+        raise HTTPException(409, 'تغيرت وحدة التحكم')
+    try:
+        await s7.run(s7.request_weigher_zero, time.monotonic() + 3)
+    except SequenceRejected as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except TimeoutError as exc:
+        raise HTTPException(504, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, 'تعذّر الاتصال بوحدة التحكم') from exc
+    await _record_s7_event('S7_WEIGHER_ZERO', 'PRC1', 'INFO', dict(user=ctx.username))
+    return {'ok': True}
 
 
 @router.post('/s7/manual-request', dependencies=[Depends(require_perm('scada.view'))])

@@ -404,7 +404,7 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION "FC_BST106" : Void
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 VAR_TEMP
     Raw : DInt;
     StatusWord : Word;
@@ -425,12 +425,17 @@ BEGIN
         "DB_BST106".DisplayValid := NOT "DB_BST106".Overload AND NOT "DB_BST106".InstrumentFault
             AND (#Raw >= -150000) AND (#Raw <= 150000);
         IF "DB_BST106".DisplayValid THEN
-            "DB_BST106".CurrentWeight_kg := DINT_TO_REAL(#Raw) / 100.0;
+            // أمر تصفير: الوزن الخام الحالي يصبح المرجع؛ يُستهلك عند أول إطار صالح العرض فقط
+            IF "DB_BST106".ZeroReq THEN
+                "DB_BST106".Tare_g := #Raw * 10;
+                "DB_BST106".ZeroReq := FALSE;
+            END_IF;
+            "DB_BST106".CurrentWeight_kg := DINT_TO_REAL(#Raw * 10 - "DB_BST106".Tare_g) / 1000.0;
         END_IF;
         "DB_BST106".Valid := "DB_BST106".DisplayValid AND "DB_BST106".FormatVerified;
         "DB_BST106".Stable := "DB_BST106".Valid AND #StatusWord.%X13;
         IF "DB_BST106".Valid THEN
-            "DB_BST106".Weight_g := #Raw * 10;
+            "DB_BST106".Weight_g := #Raw * 10 - "DB_BST106".Tare_g;
             "DB_BST106".Fresh := TRUE;
         END_IF;
     END_IF;
@@ -945,7 +950,7 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION_BLOCK "FB_ProcessLineSequence"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 VAR_OUTPUT
    RunGT14 : Bool;
    RunMIX1 : Bool;
@@ -1142,6 +1147,8 @@ BEGIN
       1: // تفريغ الميزان في الخلاط العامل حتى شبه الفراغ
          IF #ScaleEmpty AND #RunMIX1 THEN
             #BatchStep := 2;
+            // تصفير تلقائي: بقايا التفريغ تصبح مرجع الصفر قبل تنسيب الباتشة التالية
+            "DB_BST106".ZeroReq := TRUE;
          END_IF;
       2: // زمن الخلط داخل الخلاط
          IF #MixTimeDone AND NOT #DischargeTrip THEN

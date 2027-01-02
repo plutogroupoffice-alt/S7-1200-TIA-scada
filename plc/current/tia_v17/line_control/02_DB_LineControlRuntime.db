@@ -17,7 +17,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_BST106"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 NON_RETAIN
    STRUCT
       EnableRTU : Bool;
@@ -46,6 +46,8 @@ NON_RETAIN
       Weight_g : DInt;
       CurrentWeight_kg : Real;
       DisplayValid : Bool;
+      Tare_g : DInt;        // مرجع تصفير الميزان (وزن خام التقاطه أمر صفر) — يُطرح من الوزن دائمًا
+      ZeroReq : Bool;       // طلب تصفير داخلي: يستهلكه FC_BST106 عند إطار صالح ثم يمسحه
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK
@@ -53,7 +55,7 @@ END_DATA_BLOCK
 // واجهة SCADA على DB3 — إزاحات DBB0..107 ثابتة لعقود CW / CHG1 / TKS1
 DATA_BLOCK "DB_SCADA_CW"
 { S7_Optimized_Access := 'FALSE' }
-VERSION : 0.2
+VERSION : 0.3
 NON_RETAIN
    STRUCT
       Signature : Word;
@@ -119,6 +121,12 @@ NON_RETAIN
       DoseLearnErrLow_g : Array[1..10] of DInt;   // DBD592..631: أدنى خطأ طبيعي مقبول للتعلّم لكل خزان (سالب عادة)
       DoseLearnErrHigh_g : Array[1..10] of DInt;  // DBD632..671: أعلى خطأ طبيعي مقبول للتعلّم لكل خزان
       DoseLearnCorrMax_g : Array[1..10] of DInt;  // DBD672..711: حد تصحيح التعلّم الأقصى لكل باتشة (0 = بلا حد إضافي)
+      // امتداد PRC1 (DBB712..726) — أزمنة تفريغ الخلاط وتصفير الميزان؛ يكتبها SCADA من قاعدة بياناته
+      PrcMagic : DWord;              // DBD712: PRC1 — معرّف امتداد إعدادات العملية
+      PrcDumpOpenMs : DInt;           // DBD716: مدة فتح GT_15 بالمللي ثانية
+      PrcDumpCloseMs : DInt;          // DBD720: مدة غلق GT_15 بالمللي ثانية
+      PrcDumpCycles : Int;            // DBW724: عدد دورات التفريغ لكل باتشة
+      PrcZeroReq : Bool;              // DBX726.0: طلب تصفير الميزان يدويًا من SCADA (يمسحه PLC بعد الاستهلاك)
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK

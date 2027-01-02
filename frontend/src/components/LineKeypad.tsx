@@ -137,9 +137,9 @@ export function DockedControls({stateChip,float,children}:{stateChip:ReactNode;f
     </div>
 )}
 
-export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,onStop,armed,stale,pending,hornMuted,overloads,result,tools,stages,children}:{
+export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,onStop,onZero,armed,stale,pending,hornMuted,overloads,result,tools,stages,children}:{
   bounds:RefObject<HTMLDivElement|null>;full:boolean;expand:Action;mode?:number;onMode?:(n:number)=>void;
-  onMute?:Action;onAck?:Action;onStart?:Action;onStop?:Action;
+  onMute?:Action;onAck?:Action;onStart?:Action;onStop?:Action;onZero?:Action;
   armed?:boolean;stale?:boolean;pending?:boolean;hornMuted?:boolean;overloads?:number;result:string;tools?:ReactNode;stages?:ReactNode;children:ReactNode;
 }){
   const [floating,setFloating]=useState(false);
@@ -165,7 +165,7 @@ export function LineKeypad({bounds,full,expand,mode,onMode,onAck,onMute,onStart,
       sysRun={armed && !stale} startAllowed={!pending && !stale} start={onStart} stop={onStop} allowStop={!!onStop}
       manual={()=>onMode?.(1)} auto={()=>onMode?.(2)} ack={onAck} mute={onMute} hornMuted={hornMuted} unackedCount={overloads} stages={stages}/>
     <KeypadGroup title="الميزان">
-      <button disabled className="w-full hmi-btn hmi-btn-sm hmi-btn-neutral"><Scale size={14}/>تصفير الميزان</button>
+      <button type="button" title="تصفير قراءة الميزان (لا يغيّر وزنًا فيزيائيًا في الميزان الفعلي)" disabled={!onZero} onClick={onZero} className="w-full hmi-btn hmi-btn-sm hmi-btn-neutral"><Scale size={14}/>تصفير الميزان</button>
     </KeypadGroup>
     {tools && <KeypadGroup title="بيانات وأدوات الأمر">{tools}</KeypadGroup>}
     {result && <div role="status" className="text-amber-300 text-[12px] font-semibold leading-relaxed"><bdi>{result}</bdi></div>}

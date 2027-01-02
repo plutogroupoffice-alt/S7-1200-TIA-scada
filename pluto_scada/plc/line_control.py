@@ -103,6 +103,15 @@ DOSE_LEARN_CORR_MAX = DOSE_LEARN_ERR_HIGH + 40                   # 672
 DOSE_LEARN_SIZE = DOSE_LEARN_CORR_MAX + 40 - DOSE_LEARN_START    # 124
 DOSE_LEARN_WIRE = struct.Struct('>4s 10i 10i 10i')
 
+# PRC1: operator-entered mixer dump timings + manual weigher-zero request, appended after DTS2 (DBB712..726).
+PROCESS_MAGIC = b'PRC1'
+PROCESS_START = DOSE_LEARN_START + DOSE_LEARN_SIZE            # 712
+PROCESS_DUMP_OPEN = PROCESS_START + 4                         # 716
+PROCESS_DUMP_CLOSE = PROCESS_DUMP_OPEN + 4                    # 720
+PROCESS_DUMP_CYCLES = PROCESS_DUMP_CLOSE + 4                  # 724
+PROCESS_ZERO_BYTE = PROCESS_DUMP_CYCLES + 2                   # 726, bit 0: manual weigher-zero request
+PROCESS_WIRE = struct.Struct('>4s i i h')
+
 
 def decode_dose_learn_settings(data):
     """DTS2 mirror: per-tank learning error window/cap grams (TK1..TK10)."""

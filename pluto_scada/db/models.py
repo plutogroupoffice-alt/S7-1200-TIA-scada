@@ -1981,3 +1981,14 @@ class DoseTankSetting(Base):
     corr_max_g: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     updated_by: Mapped[Optional[str]] = mapped_column(String(80))
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ProcessSetting(Base):
+    __tablename__ = "process_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dump_open_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=20000)
+    dump_close_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
+    dump_cycles: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(80))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

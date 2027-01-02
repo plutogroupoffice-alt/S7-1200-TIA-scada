@@ -10,7 +10,8 @@ import {ChargeDialog} from './ChargeDialog';
 import {S7Synoptic} from './S7Synoptic';
 import {TankSettingsDialog,tankSettingsPath,type TankSetting,type TankReadback,type UpperTankMaterial} from './TankSettingsDialog';
 import {DoseSettingsDialog} from './DoseSettingsDialog';
-import {Play,Square,SlidersHorizontal} from 'lucide-react';
+import {ProcessSettingsDialog} from './ProcessSettingsDialog';
+import {Play,Square,SlidersHorizontal,Timer} from 'lucide-react';
 
 type LineAction='manual'|'auto'|'start'|'charge'|'stop'|'ack'|'mute'|'chargePause'|'chargeResume'|'doseMixStart'|'doseMixStop'|'grindStart'|'grindStop';
 type Props={
@@ -40,6 +41,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const [chargeError,setChargeError]=useState('');
   const [settingsTank,setSettingsTank]=useState<number>();
   const [doseSettingsOpen,setDoseSettingsOpen]=useState(false);
+  const [processSettingsOpen,setProcessSettingsOpen]=useState(false);
   const [tankMaterialNames,setTankMaterialNames]=useState<(string|null)[]>([]);
   async function loadTankNames(signal?:AbortSignal){
     try{
@@ -221,6 +223,19 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       ip,port,rack:rack??0,slot:slot??1,epoch:frame.epoch,sampledAt:frame.sampledAt,expected,setting,
     });
   }
+  async function zeroWeigher(){
+    if(!frame || !freshFrame() || busy.current || stopBusy.current)return;
+    const id=epoch.current;
+    busy.current=true;setPending(true);
+    showDecision('جارٍ تصفير الميزان…');
+    try{
+      await apiPost('/api/plc/s7/weigher-zero',{ip:frame.ip,port:frame.port,rack:frame.rack,slot:frame.slot});
+      if(id!==epoch.current)return;
+      showDecision('تم تصفير الميزان · راجع قراءة الوزن');
+    }catch(e){
+      if(id===epoch.current){const message=e instanceof Error?e.message:String(e);showDecision(message);notify(message,'error')}
+    }finally{busy.current=false;setPending(false)}
+  }
   // ---------- طلب يدوي عبر واجهة CHG1، وليس كتابة مباشرة إلى %Q ----------
   async function submit(output:string,desired:boolean){
     if(!monitor || !image || !frame || !freshFrame() || busy.current || stopBusy.current || output==='%Q5.7')return;
@@ -279,11 +294,13 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
       onClose={()=>{setSettingsTank(undefined);void loadTankNames()}} onStop={canStop?()=>void command('stop'):undefined}/>}
     {doseSettingsOpen && <DoseSettingsDialog allowed={control} learned_g={monitor?.dose?.learned_g} onClose={()=>setDoseSettingsOpen(false)}/>}
+    {processSettingsOpen && <ProcessSettingsDialog allowed={control} onClose={()=>setProcessSettingsOpen(false)}/>}
     <LineKeypad bounds={bounds} mode={monitor?.mode} stale={!!monitor && !live} onMode={modeOk && !stopping?n=>void command(n===1?'manual':'auto'):undefined}
       onStart={modeOk && !!monitor?.mode && !stopping?()=>void command('start'):undefined}
       onStop={canStop && !stopping?()=>void command('stop'):undefined}
       onMute={live && control && chg && !pending && !stopping?()=>void command('mute'):undefined}
       onAck={live && control && chg && !pending && !stopping?()=>void command('ack'):undefined}
+      onZero={live && control && chg && !pending && !stopping?()=>void zeroWeigher():undefined}
       armed={monitor?.armed} pending={pending} hornMuted={monitor?.hornMuted} overloads={monitor?.hornMuted?0:overloads}
       result={decision} full={full} expand={()=>setFull(!full)}
       stages={active?<>
@@ -295,6 +312,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         </div>
         {doseMixHint && <p dir="rtl" className="text-[11px] leading-snug text-amber-300/90">{doseMixHint}</p>}
         <button type="button" className="hmi-btn hmi-btn-neutral w-full" disabled={!control} onClick={()=>setDoseSettingsOpen(true)}><SlidersHorizontal className="w-4 h-4"/>حدود التنسيب والسرعات لكل خزان</button>
+        <button type="button" className="hmi-btn hmi-btn-neutral w-full" disabled={!control} onClick={()=>setProcessSettingsOpen(true)}><Timer className="w-4 h-4"/>أزمنة تفريغ الخلاط</button>
         <fieldset className="space-y-1.5" disabled={pending}>
           <legend className="text-[11px] font-extrabold mb-0.5">وجهة الخام النهائي للطحن</legend>
           <div className="grid grid-cols-2 gap-1.5 grind-pair">
@@ -327,6 +345,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       sampledAt={frame?.sampledAt}
       emergencyAlarm={monitor?.alarm}
       statusSummary={statusSummary}
+      orderCounts={monitor?.orderPlanned!=null && monitor?.orderDone!=null?{planned:monitor.orderPlanned,done:monitor.orderDone}:undefined}
       canToggleTags={canToggleTags}
     />
     </LineKeypad>
