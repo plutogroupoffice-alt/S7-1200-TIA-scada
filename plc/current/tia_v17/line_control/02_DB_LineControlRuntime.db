@@ -16,8 +16,8 @@ BEGIN
 END_DATA_BLOCK
 
 DATA_BLOCK "DB_BST106"
-{ S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+{ S7_Optimized_Access := 'FALSE' }  // قياسي عمدًا: ZeroPtr نوعه POINTER لربط DATA_PTR في OB1، وPOINTER داخل بلوك محسّن يمنع TIA ترجمته
+VERSION : 0.4
 NON_RETAIN
    STRUCT
       EnableRTU : Bool;
