@@ -229,11 +229,22 @@ def projection(db):
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in ("db_read", "db_write"))
 
+    def cw_handle(node):
+        # The CW block is addressed by the SCADA_DB default or the manager's
+        # auto-detected cw_db (renumbered site projects); nothing else may be used.
+        arg = node.args[0]
+        return (isinstance(arg, ast.Name) and arg.id == "SCADA_DB") or (
+            isinstance(arg, ast.Attribute) and arg.attr == "cw_db"
+            and isinstance(arg.value, ast.Name) and arg.value.id == "self")
+
+    probed = set()
+    for method in ast.walk(tree):
+        if isinstance(method, ast.FunctionDef) and method.name == "_detect_cw_db":
+            # Read-only CW/CHG1 signature probe over candidate DB numbers.
+            probed.update(id(n) for n in ast.walk(method))
     for node in db_calls(tree):
-        check(
-            isinstance(node.args[0], ast.Name) and node.args[0].id == "SCADA_DB",
-            "DB access bypasses SCADA_DB",
-        )
+        if id(node) not in probed:
+            check(cw_handle(node), "DB access bypasses SCADA_DB")
     legacy_methods = {'read_snapshot', '_read_block', '_review_word', 'submit_manual'}
     accesses = [(node.func.attr, ast.literal_eval(node.args[1]))
                 for method in ast.walk(tree) if isinstance(method, ast.FunctionDef)
@@ -243,7 +254,7 @@ def projection(db):
     check(
         sorted(accesses)
         == sorted(
-            [("db_read", 0)] * 2
+            [("db_read", 0)] * 3  # _read_block + read_snapshot weight read + its post-detect retry
             + [
                 (op, fields[name]["bit"] // 8)
                 for op, name in [

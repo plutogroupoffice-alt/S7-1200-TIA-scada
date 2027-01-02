@@ -91,9 +91,8 @@ def test_service_persists_in_database_across_loads():
 async def test_save_streams_to_plc_and_persists(s7_line, s7_database):
     from pluto_scada.api import plc_routes as api
 
-    f = s7_line
-    f.controller.plc.cw.DoseSettingsMagic = int.from_bytes(chg.DOSE_SETTINGS_MAGIC, 'big')
-    f.controller.plc.cw.DoseLearnMagic = int.from_bytes(chg.DOSE_LEARN_MAGIC, 'big')
+    f = s7_line  # Fresh PLC: extension magics still zero; the stream initializes them.
+    assert f.controller.plc.cw.DoseSettingsMagic == 0
     result = await api.dose_settings_save(
         api.DoseSettingsRequest(tanks=custom_rows()), f.operator)
     assert result['applied'] is True
@@ -104,6 +103,8 @@ async def test_save_streams_to_plc_and_persists(s7_line, s7_database):
     assert f.controller.plc.cw.DoseLearnErrLow_g[3] == -10000
     assert f.controller.plc.cw.DoseLearnErrHigh_g[3] == 10000
     assert f.controller.plc.cw.DoseLearnCorrMax_g[3] == 0
+    assert f.controller.plc.cw.DoseSettingsMagic == int.from_bytes(chg.DOSE_SETTINGS_MAGIC, 'big')
+    assert f.controller.plc.cw.DoseLearnMagic == int.from_bytes(chg.DOSE_LEARN_MAGIC, 'big')
     assert any(address == chg.DOSE_LEARN_START for address, _ in f.controller.writes)
     assert any(address == chg.DOSE_SETTINGS_START for address, _ in f.controller.writes)
     with s7_database() as db:
@@ -114,7 +115,9 @@ async def test_save_streams_to_plc_and_persists(s7_line, s7_database):
 async def test_save_without_plc_extension_still_persists(s7_line, s7_database):
     from pluto_scada.api import plc_routes as api
 
-    f = s7_line  # DTS1 magic absent (older PLC program)
+    f = s7_line  # Unsupported PLC: extension magics hold foreign values.
+    f.controller.plc.cw.DoseSettingsMagic = 0xDEADBEEF
+    f.controller.plc.cw.DoseLearnMagic = 0xDEADBEEF
     result = await api.dose_settings_save(
         api.DoseSettingsRequest(tanks=custom_rows()), f.operator)
     assert result['applied'] is False

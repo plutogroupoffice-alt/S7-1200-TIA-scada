@@ -698,6 +698,16 @@ class Session:
                 return setting
         raise TimeoutError('لم يتأكد حفظ إعداد الخزان؛ أعد القراءة دون إعادة تلقائية')
 
+    def _extension_magic_ok(self, client, start, magic):
+        # Extension magics (ORD1/DTS1/DTS2/PRC1) are written by SCADA itself; a
+        # fresh DB reads zero there. Zero = supported but not yet initialized ->
+        # the stream payload writes the magic. Any other value = unsupported PLC.
+        try:
+            current = bytes(client.db_read(self.cw_db, start, 4))
+        except Exception:
+            return False
+        return current in (magic, b'\x00\x00\x00\x00')
+
     def write_order(self, planned_batches, targets_g, deadline):
         # ORD1 transfer: planned batches + per-tank gram targets for TK1..TK10.
         if type(planned_batches) is not int or not 1 <= planned_batches <= 32767:
@@ -706,9 +716,9 @@ class Session:
                 type(value) is not int or not 0 <= value <= 500000000 for value in targets_g):
             raise ValueError('أهداف خامات أمر التشغيل غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(self.cw_db, chg.ORDER_START, 4)) != chg.ORDER_MAGIC:
+        if not self._extension_magic_ok(c, chg.ORDER_START, chg.ORDER_MAGIC):
             if not (self._detect_cw_db()
-                    and bytes(c.db_read(self.cw_db, chg.ORDER_START, 4)) == chg.ORDER_MAGIC):
+                    and self._extension_magic_ok(c, chg.ORDER_START, chg.ORDER_MAGIC)):
                 raise SequenceRejected('مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.ORDER_WIRE.pack(chg.ORDER_MAGIC, planned_batches, 0, *targets_g)
@@ -725,7 +735,7 @@ class Session:
         if any(type(value) is not int for value in (dump_open_ms, dump_close_ms, dump_cycles)):
             raise ValueError('أزمنة تفريغ الخلاط غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(self.cw_db, chg.PROCESS_START, 4)) != chg.PROCESS_MAGIC:
+        if not self._extension_magic_ok(c, chg.PROCESS_START, chg.PROCESS_MAGIC):
             raise SequenceRejected('مصادر PLC لا تدعم امتداد أزمنة التفريغ PRC1؛ حدّث مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.PROCESS_WIRE.pack(chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles)
@@ -758,7 +768,7 @@ class Session:
                for group in groups):
             raise ValueError('حدود وسرعات التنسيب غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(self.cw_db, chg.DOSE_SETTINGS_START, 4)) != chg.DOSE_SETTINGS_MAGIC:
+        if not self._extension_magic_ok(c, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_MAGIC):
             raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_SETTINGS_WIRE.pack(chg.DOSE_SETTINGS_MAGIC, *medium_g, *slow_g,
@@ -783,7 +793,7 @@ class Session:
         if not (signed_ok and cap_ok) or any(lo > hi for lo, hi in zip(err_low_g, err_high_g)):
             raise ValueError('حدود تعلم الخطأ غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(self.cw_db, chg.DOSE_LEARN_START, 4)) != chg.DOSE_LEARN_MAGIC:
+        if not self._extension_magic_ok(c, chg.DOSE_LEARN_START, chg.DOSE_LEARN_MAGIC):
             raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS2 لحدود تعلم الخطأ؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_LEARN_WIRE.pack(chg.DOSE_LEARN_MAGIC, *err_low_g, *err_high_g,

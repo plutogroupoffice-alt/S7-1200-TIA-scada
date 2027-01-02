@@ -66,7 +66,7 @@ END_DATA_BLOCK
 // واجهة SCADA على DB3 — إزاحات DBB0..107 ثابتة لعقود CW / CHG1 / TKS1
 DATA_BLOCK "DB_SCADA_CW"
 { S7_Optimized_Access := 'FALSE' }
-VERSION : 0.3
+VERSION : 0.4
 NON_RETAIN
    STRUCT
       Signature : Word;
@@ -102,7 +102,7 @@ NON_RETAIN
       TankMaterialView : Array[1..6] of Int;    // DBW72..82
       DefaultFlightView_g : Array[1..6] of DInt;// DBD84..104
       // امتداد ORD1 (DBB108..155) — أمر تشغيل التنسيب؛ إزاحات DBB0..107 دون تغيير
-      OrderProtocol : DWord;                    // DBD108: ORD1
+      OrderProtocol : DWord := 16#4F524431;     // DBD108: ORD1 (قيمة ابتدائية حتى يعرف SCADA أن الامتداد مدعوم من أول تنزيل)
       OrderPlannedBatches : Int;                // DBW112: باتشات أمر التشغيل المطلوبة
       OrderDoneBatches : Int;                   // DBW114: باتشات مكتملة (يكتبها PLC)
       OrderTarget_g : Array[1..10] of DInt;     // DBD116..155: هدف كل خزان تنسيب بالجرام
@@ -123,17 +123,17 @@ NON_RETAIN
       // امتداد DTS1 (DBB424..587) — حدود وسرعات التنسيب لكل خزان؛ يكتبها SCADA من قاعدة بياناته
       // (محفوظة فيها وتُبثّ لـDB3)، ويقرأها FC_DoseRuntimeBridge فوق الافتراضيات المحلية.
       // إزاحات DBB0..423 دون تغيير. يُفضّل تفعيل Retain لهذه الحقول في محرر الـDB بـTIA.
-      DoseSettingsMagic : DWord;              // DBD424: DTS1 — معرّف الامتداد
+      DoseSettingsMagic : DWord := 16#44545331;  // DBD424: DTS1 — معرّف الامتداد (قيمة ابتدائية)
       DoseSetMedium_g : Array[1..10] of DInt;     // DBD428..467: باقي الوزن للسرعة المتوسطة لكل خزان
       DoseSetSlow_g : Array[1..10] of DInt;       // DBD468..507: باقي الوزن للسرعة البطيئة لكل خزان
       DoseSetFlight_g : Array[1..10] of DInt;     // DBD508..547: الوزن الطاير (القطع المبكر) لكل خزان
       DoseSetTolerance_g : Array[1..10] of DInt;  // DBD548..587: سماحية خطأ الجرعة لكل خزان
-      DoseLearnMagic : DWord;                 // DBD588: DTS2 — معرّف امتداد حدود تعلّم الخطأ
+      DoseLearnMagic : DWord := 16#44545332;    // DBD588: DTS2 — معرّف امتداد حدود تعلّم الخطأ (قيمة ابتدائية)
       DoseLearnErrLow_g : Array[1..10] of DInt;   // DBD592..631: أدنى خطأ طبيعي مقبول للتعلّم لكل خزان (سالب عادة)
       DoseLearnErrHigh_g : Array[1..10] of DInt;  // DBD632..671: أعلى خطأ طبيعي مقبول للتعلّم لكل خزان
       DoseLearnCorrMax_g : Array[1..10] of DInt;  // DBD672..711: حد تصحيح التعلّم الأقصى لكل باتشة (0 = بلا حد إضافي)
       // امتداد PRC1 (DBB712..726) — أزمنة تفريغ الخلاط وتصفير الميزان؛ يكتبها SCADA من قاعدة بياناته
-      PrcMagic : DWord;              // DBD712: PRC1 — معرّف امتداد إعدادات العملية
+      PrcMagic : DWord := 16#50524331;  // DBD712: PRC1 — معرّف امتداد إعدادات العملية (قيمة ابتدائية)
       PrcDumpOpenMs : DInt;           // DBD716: مدة فتح GT_15 بالمللي ثانية
       PrcDumpCloseMs : DInt;          // DBD720: مدة غلق GT_15 بالمللي ثانية
       PrcDumpCycles : Int;            // DBW724: عدد دورات التفريغ لكل باتشة

@@ -345,7 +345,7 @@ def test_no_switch_or_writes_without_cw_signature(db3_available):
 def test_source_layout_and_malformed_extension_cannot_enable_control():
     import re
     db = line_sources()['02_DB_LineControlRuntime.db'].split('DATA_BLOCK "DB_SCADA_CW"')[1].split('END_STRUCT')[0]
-    fields = re.findall(r'^\s+(\w+) : (?:Array\[1\.\.(\d+)\] of )?(\w+);', db, re.M)
+    fields = re.findall(r'^\s+(\w+) : (?:Array\[1\.\.(\d+)\] of )?(\w+)(?:\s*:=.*?)?;', db, re.M)
     offset = 0
     positions = {}
     addresses = {}
@@ -756,20 +756,25 @@ def test_line_command_resyncs_orphaned_pending_packet(monkeypatch):
 @pytest.mark.asyncio
 async def test_process_settings_persist_and_stream_prc1(s7_line):
     f = s7_line
+    # Fresh PLC: PRC1 magic still zero -> the stream initializes it and applies.
+    assert f.plc.cw.PrcMagic == 0
     result = await api.process_settings_save(
         api.ProcessSettingsRequest(dump_open_ms=25000, dump_close_ms=12000, dump_cycles=4), f.operator)
-    assert result['applied'] is False  # PLC program without PRC1 yet: saved, re-streamed at dose start
+    assert result['applied'] is True
     assert result['settings']['dump_cycles'] == 4
+    assert f.plc.cw.PrcMagic == int.from_bytes(b'PRC1', 'big')
+    assert f.plc.cw.PrcDumpOpenMs == 25000 and f.plc.cw.PrcDumpCloseMs == 12000
+    assert f.plc.cw.PrcDumpCycles == 4
     saved = await api.process_settings_get(f.operator)
     assert saved['settings']['dump_open_ms'] == 25000
-    # A PLC already carrying PRC1 accepts the stream and the bridge copies it.
-    f.plc.cw.PrcMagic = int.from_bytes(b'PRC1', 'big')
+    # An unsupported PLC (foreign magic) still persists locally without applying.
+    f.plc.cw.PrcMagic = 0xDEADBEEF
     result = await api.process_settings_save(
         api.ProcessSettingsRequest(dump_open_ms=30000, dump_close_ms=9000, dump_cycles=2), f.operator)
-    assert result['applied'] is True
-    assert f.plc.cw.PrcDumpOpenMs == 30000 and f.plc.cw.PrcDumpCloseMs == 9000
-    assert f.plc.cw.PrcDumpCycles == 2
-    assert f.plc.process_cfg.MixerDumpOpenTime == 30000 and f.plc.process_cfg.MixerDumpCycles == 2
+    assert result['applied'] is False
+    assert f.plc.cw.PrcDumpOpenMs == 25000  # untouched: never written to unsupported PLC
+    saved = await api.process_settings_get(f.operator)
+    assert saved['settings']['dump_open_ms'] == 30000 and saved['settings']['dump_cycles'] == 2
     with pytest.raises(api.HTTPException) as invalid:
         await api.process_settings_save(
             api.ProcessSettingsRequest(dump_open_ms=30000, dump_close_ms=9000, dump_cycles=0), f.operator)
