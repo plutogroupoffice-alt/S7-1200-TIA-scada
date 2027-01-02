@@ -6,7 +6,7 @@ from tools.package_line_control import line_sources, package, FILES
 from tools.plc_tag_names import io_symbols
 
 
-@pytest.mark.parametrize("cycle_name", ["FC_LineControlCycle", "FC_DoseSim"])
+@pytest.mark.parametrize("cycle_name", ["FC_LineControlCycle"])
 def test_manual_needs_start_and_stop_has_priority_over_concurrent_start(cycle_name):
     plc = Scan(cycle_name)
     assert plc.command(5) == plc.command(1) == 1
@@ -86,7 +86,7 @@ def test_charge_pause_freezes_outputs_and_resume_continues_same_route():
     assert not plc.energized and plc.cw.ChargeSelection == 0
 
 
-@pytest.mark.parametrize('cycle_name', ['FC_LineControlCycle', 'FC_DoseSim'])
+@pytest.mark.parametrize('cycle_name', ['FC_LineControlCycle'])
 def test_plc_owns_one_charge_selection_and_db3_only_publishes_it(cycle_name):
     plc = Scan(cycle_name)
     plc.material.TankMaterial[2] = 4
@@ -307,8 +307,6 @@ def test_v17_sources_need_no_imported_io_tags_and_bind_every_mapped_bit_once():
         assert f'"DB_OutputStatus".Trip[{channel}] := {overload_input};' in code
         assert re.search(rf'{re.escape(output)} := [^;]+; // {signal}\s', cycle)
 
-    shim = code.split('FUNCTION "FC_DoseSim" : Void', 1)[1].split('END_FUNCTION', 1)[0]
-    assert shim.split('BEGIN', 1)[1].strip() == '"FC_LineControlCycle"();'
 
 
 def test_cold_start_with_healthy_emergency_input_needs_no_ack():

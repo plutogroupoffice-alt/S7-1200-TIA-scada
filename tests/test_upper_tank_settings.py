@@ -17,7 +17,7 @@ def send(plc, sequence, tank, material, grams):
     return plc.cw.TankSettingsDecision & 255
 
 
-@pytest.mark.parametrize('cycle', ['FC_LineControlCycle', 'FC_DoseSim'])
+@pytest.mark.parametrize('cycle', ['FC_LineControlCycle'])
 def test_saved_setting_is_stored_not_bound_to_hopper_source(cycle):
     plc = Scan(cycle)
     assert plc.cw.TankSettingsProtocol.to_bytes(4, 'big') == tks.MAGIC

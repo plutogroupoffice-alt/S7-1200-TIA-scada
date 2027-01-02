@@ -120,7 +120,6 @@ def db_symbol_rows():
                     'ReviewMode': 'وضع التحكم المقبول حالياً داخل PLC.',
                     'EmergencyState': 'حالة الطوارئ التي يقيّمها PLC.',
                     'SeenHealthy': 'ذاكرة PLC لاستقرار دخل الطوارئ.',
-                    'AckArmed': 'سماح إقرار الطوارئ بعد تحقق الشروط.',
                     'SessionReady': 'علامة تهيئة واجهة التحكم.',
                     'RequestedTK': 'رقم خزان الجرعات المطلوب من SCADA.',
                     'RequestedSpeed': 'سرعة الجرعات المطلوبة التي يتحقق منها PLC.',

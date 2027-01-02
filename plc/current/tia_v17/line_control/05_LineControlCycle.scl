@@ -6,7 +6,6 @@
 //   3. FC_OutputStatusControl   — المالك الوحيد لمخارج F1 (%Q2.0..%Q8.4 + %Q4.2 مفصول)
 //   4. FC_LineControlCycle      — دورة OB1 الكاملة: الميزان → المداخل → المشرف →
 //                                 التنسيب → الاستقبال → الخط اللاحق → المخارج
-//   5. FC_DoseSim               — مدخل OB1 المتوافق مع مشاريع V17 الأقدم
 // ===========================================================================
 
 FUNCTION "FC_LineTrips" : Void
@@ -534,10 +533,3 @@ BEGIN
    "DB_SCADA_CW".MonitorProtocol := DW#16#43484731; // CHG1
 END_FUNCTION
 
-// مدخل OB1 المتوافق مع مشاريع V17 الأقدم — استدعِ أحد الاسمين فقط في OB1.
-FUNCTION "FC_DoseSim" : Void
-{ S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
-BEGIN
-   "FC_LineControlCycle"();
-END_FUNCTION

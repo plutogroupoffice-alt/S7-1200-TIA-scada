@@ -235,7 +235,7 @@ class Scan:
                          DB_BST106=Fields(CurrentWeight_kg=39.62, EnableRTU=True, LinkHealthy=True, DisplayValid=True,
                                             Tare_g=0, ZeroReq=False),
                          DB_BSTPoll=self.poll, FC_BST106=self.decode, FC_DoseRuntimeBridge=lambda: None)
-        for name in ('FC_LineTrips', 'FC_ManualCommandHandler', 'FC_OutputStatusControl', 'FC_LineControlCycle', 'FC_DoseSim'):
+        for name in ('FC_LineTrips', 'FC_ManualCommandHandler', 'FC_OutputStatusControl', 'FC_LineControlCycle'):
             self.tags[name] = Instance(self, name)
         self.tags['DB_LineSupervisor'] = Instance(self, 'FB_LineSupervisor')
         self.tags['DB_ReceivingSequence'] = Instance(self, 'FB_ReceivingSequence')
