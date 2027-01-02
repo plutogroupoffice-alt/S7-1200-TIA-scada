@@ -30,8 +30,9 @@ VERSION : 0.2
       MediumRemain_g : Array[1..10] of DInt;
       SlowRemain_g : Array[1..10] of DInt;
       Flight_g : Array[1..10] of DInt;
+      // حد الخطأ الطبيعي المسموح لكل خزان (يدوي من SCADA عبر DTS1)
       Tolerance_g : Array[1..10] of DInt;
-      // حدود الخطأ الطبيعية وحد تصحيح التعلم لكل خزان (يدوية من SCADA عبر DTS2)
+      // حدود خطأ التعلّم وحد تصحيحه لكل خزان (يدوية من SCADA عبر DTS2)
       LearnErrLow_g : Array[1..10] of DInt;
       LearnErrHigh_g : Array[1..10] of DInt;
       LearnCorrMax_g : Array[1..10] of DInt;

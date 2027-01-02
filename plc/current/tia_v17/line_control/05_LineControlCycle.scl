@@ -374,7 +374,7 @@ BEGIN
       IF "DB_LineControlRuntime".Stimulus.Tolerance_g[#TankIndex] <= 0 THEN
          "DB_LineControlRuntime".Stimulus.Tolerance_g[#TankIndex] := 5000;
       END_IF;
-      // إعدادات الموقع من SCADA (امتداد DTS1 في DB3): حدود وسرعات محفوظة بقاعدة بيانات SCADA
+      // إعدادات الموقع من SCADA (امتداد DTS1 في DB_SCADA_CW): حدود وسرعات محفوظة بقاعدة بيانات SCADA
       // وتُبثّ هنا؛ تتجاوز الافتراضيات أعلاه. Flight يُنسخ كما هو (0 قيمة صالحة).
       IF "DB_SCADA_CW".DoseSettingsMagic = DW#16#44545331 THEN
          IF "DB_SCADA_CW".DoseSetMedium_g[#TankIndex] > 0 THEN
@@ -485,7 +485,7 @@ BEGIN
    "DB_SCADA_CW".ChargeStep := "DB_ReceivingSequence".Step;
    "DB_ProcessLineConfig".DoseMixReq := "DB_LineSupervisor".DoseMixReq;
    "DB_ProcessLineConfig".GrindReq := "DB_LineSupervisor".GrindReq;
-   // إعدادات العملية من SCADA (امتداد PRC1 في DB3): أزمنة تفريغ الخلاط يدوية المشغّل؛
+   // إعدادات العملية من SCADA (امتداد PRC1 في DB_SCADA_CW): أزمنة تفريغ الخلاط يدوية المشغّل؛
    // بلا PRC1 تبقى قيم DB_ProcessLineConfig كما ضُبطت من TIA. طلب التصفير اليدوي لا يُمرَّر
    // إلا والجرعة خاملة (خطوة 0 أو 80) حتى لا يفسد قياسًا جاريًا.
    IF "DB_SCADA_CW".PrcMagic = DW#16#50524331 THEN
