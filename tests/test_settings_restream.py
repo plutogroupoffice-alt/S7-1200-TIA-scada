@@ -13,7 +13,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from pluto_scada.plc.siemens_s7_manager import Profile, Session
+from pluto_scada.plc import line_control as chg
+from pluto_scada.plc.siemens_s7_manager import Profile, SequenceRejected, Session
 from pluto_scada.runtime import scada_runtime
 from pluto_scada.services import dose_settings as dose_svc
 from pluto_scada.services import process_settings as process_svc
@@ -167,3 +168,44 @@ async def test_restream_failure_swallowed_and_epoch_marked(monkeypatch):
     _stub_s7(monkeypatch, epoch=6, calls=calls)  # PLC back: next epoch streams
     await runtime._maybe_stream_extension_settings()
     assert len(calls) == 3
+
+
+class _StubClient:
+    """Minimal snap7 stand-in: DB6-only CW/CHG1 signature, configurable magic."""
+
+    def __init__(self, magic_at_dose_start):
+        self.magic = magic_at_dose_start
+
+    def db_read(self, db, start, size):
+        if start == 0 and size == 12:
+            if db == 6:
+                return b'CW' + b'\x00' * 6 + chg.MAGIC
+            raise IOError('no such DB')
+        if db == 6 and start == chg.DOSE_SETTINGS_START and size == 4:
+            return self.magic
+        raise IOError('bad read')
+
+
+def test_require_extension_redetects_db_despite_probe_throttle():
+    import time
+
+    mgr = Session()
+    mgr.cw_db = 3  # stale default; the real DB_SCADA_CW is DB6
+    mgr._cw_probe_at = time.monotonic()  # throttle would block a normal probe
+    client = _StubClient(b'\x00\x00\x00\x00')
+    mgr.client = client
+    mgr._require_extension(client, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_MAGIC,
+                           'مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
+    assert mgr.cw_db == 6  # self-healed instead of rejecting the stream
+
+
+def test_require_extension_reports_detected_db_and_raw_magic():
+    mgr = Session()
+    mgr.cw_db = 6
+    client = _StubClient(b'\xde\xad\xbe\xef')
+    mgr.client = client
+    with pytest.raises(SequenceRejected) as excinfo:
+        mgr._require_extension(client, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_MAGIC,
+                               'مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
+    message = str(excinfo.value)
+    assert 'DTS1' in message and 'DB6' in message and 'deadbeef' in message

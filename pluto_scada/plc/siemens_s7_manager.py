@@ -92,6 +92,7 @@ class Session:
         # Bumped on every fresh snap7 connection; the runtime re-streams saved
         # DTS1/DTS2/PRC1 extension blocks once per epoch (PLC-restart restore).
         self.connect_epoch = 0
+        self._last_magic_raw = ''
         self._cw_probe_at = 0.0
         self.block_modbus = False
         self.closing = False
@@ -392,12 +393,13 @@ class Session:
                 'watchdog': data[8:12] == b'QBT2', 'lamps': data[8:12] in (b'LMP1', b'LMP2', b'MRK1'), 'dualHorn': data[8:12] in (b'LMP2', b'MRK1', chg.MAGIC), 'marker': data[8:12] == b'MRK1',
                 'lineControl': data[8:12] == chg.MAGIC}
 
-    def _detect_cw_db(self):
+    def _detect_cw_db(self, force=False):
         # Site projects renumber blocks on re-import; DB_SCADA_CW is found by its
         # CW signature + CHG1 protocol magic instead of trusting DB3 blindly.
-        # Throttled: a failed signature re-probes at most once per 10 s.
+        # Throttled: a failed signature re-probes at most once per 10 s, unless
+        # a write path forces one probe (operator-initiated, so bounded).
         now = time.monotonic()
-        if self.client is None or now - self._cw_probe_at < 10:
+        if self.client is None or (not force and now - self._cw_probe_at < 10):
             return False
         self._cw_probe_at = now
         for db in range(1, 33):
@@ -709,8 +711,21 @@ class Session:
         try:
             current = bytes(client.db_read(self.cw_db, start, 4))
         except Exception:
+            self._last_magic_raw = 'read-error'
             return False
+        self._last_magic_raw = current.hex()
         return current in (magic, b'\x00\x00\x00\x00')
+
+    def _require_extension(self, client, start, magic, message):
+        # A stale cw_db (default DB3 before the first signature probe lands)
+        # reads foreign bytes at the extension offset, so re-probe by force
+        # once before rejecting — mirrors write_order's self-healing path.
+        if self._extension_magic_ok(client, start, magic):
+            return
+        if self._detect_cw_db(force=True) and self._extension_magic_ok(client, start, magic):
+            return
+        raise SequenceRejected(
+            f'{message} (DB{self.cw_db}، السحر المقروء: {self._last_magic_raw or "?"})')
 
     def write_order(self, planned_batches, targets_g, deadline):
         # ORD1 transfer: planned batches + per-tank gram targets for TK1..TK10.
@@ -720,10 +735,8 @@ class Session:
                 type(value) is not int or not 0 <= value <= 500000000 for value in targets_g):
             raise ValueError('أهداف خامات أمر التشغيل غير صالحة')
         c = self._running_client(deadline)
-        if not self._extension_magic_ok(c, chg.ORDER_START, chg.ORDER_MAGIC):
-            if not (self._detect_cw_db()
-                    and self._extension_magic_ok(c, chg.ORDER_START, chg.ORDER_MAGIC)):
-                raise SequenceRejected('مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
+        self._require_extension(c, chg.ORDER_START, chg.ORDER_MAGIC,
+                                'مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.ORDER_WIRE.pack(chg.ORDER_MAGIC, planned_batches, 0, *targets_g)
         c.db_write(self.cw_db, chg.ORDER_START, bytearray(payload))
@@ -739,8 +752,8 @@ class Session:
         if any(type(value) is not int for value in (dump_open_ms, dump_close_ms, dump_cycles)):
             raise ValueError('أزمنة تفريغ الخلاط غير صالحة')
         c = self._running_client(deadline)
-        if not self._extension_magic_ok(c, chg.PROCESS_START, chg.PROCESS_MAGIC):
-            raise SequenceRejected('مصادر PLC لا تدعم امتداد أزمنة التفريغ PRC1؛ حدّث مصادر الخط')
+        self._require_extension(c, chg.PROCESS_START, chg.PROCESS_MAGIC,
+                                'مصادر PLC لا تدعم امتداد أزمنة التفريغ PRC1؛ حدّث مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.PROCESS_WIRE.pack(chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles)
         c.db_write(self.cw_db, chg.PROCESS_START, bytearray(payload))
@@ -772,8 +785,8 @@ class Session:
                for group in groups):
             raise ValueError('حدود وسرعات التنسيب غير صالحة')
         c = self._running_client(deadline)
-        if not self._extension_magic_ok(c, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_MAGIC):
-            raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
+        self._require_extension(c, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_MAGIC,
+                                'مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_SETTINGS_WIRE.pack(chg.DOSE_SETTINGS_MAGIC, *medium_g, *slow_g,
                                               *flight_g, *tolerance_g)
@@ -797,8 +810,8 @@ class Session:
         if not (signed_ok and cap_ok) or any(lo > hi for lo, hi in zip(err_low_g, err_high_g)):
             raise ValueError('حدود تعلم الخطأ غير صالحة')
         c = self._running_client(deadline)
-        if not self._extension_magic_ok(c, chg.DOSE_LEARN_START, chg.DOSE_LEARN_MAGIC):
-            raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS2 لحدود تعلم الخطأ؛ حدّث مصادر DB_SCADA_CW')
+        self._require_extension(c, chg.DOSE_LEARN_START, chg.DOSE_LEARN_MAGIC,
+                                'مصادر PLC لا تدعم امتداد DTS2 لحدود تعلم الخطأ؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_LEARN_WIRE.pack(chg.DOSE_LEARN_MAGIC, *err_low_g, *err_high_g,
                                            *corr_max_g)
