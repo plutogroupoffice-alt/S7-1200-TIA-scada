@@ -106,8 +106,12 @@ async def _read_s7_display():
     try:
         frame = await s7.display_line()
         cache = s7.snapshot_cache
-        if not cache or cache[1] is not frame or s7.closing:
+        if not cache or s7.closing:
             raise TimeoutError('STALE')
+        if cache[1] is not frame:
+            # A newer/concurrent sample landed while this request was waking;
+            # serve the newest cached frame instead of failing it as STALE.
+            frame = cache[1]
         return {**frame, 'ageMs': round((time.monotonic() - cache[0]) * 1000)}
     except TimeoutError as exc:
         raise HTTPException(504, 'STALE') from exc

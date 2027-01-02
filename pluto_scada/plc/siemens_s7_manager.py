@@ -93,7 +93,9 @@ class Session:
         # DTS1/DTS2/PRC1 extension blocks once per epoch (PLC-restart restore).
         self.connect_epoch = 0
         self._last_magic_raw = ''
-        self._cw_probe_at = 0.0
+        self._cw_probe_at = float('-inf')
+        self._display_error = None
+        self._last_monitor_error = None
         self.block_modbus = False
         self.closing = False
         self.snapshot_cache = None
@@ -270,9 +272,17 @@ class Session:
             if isinstance(exc, ControllerNotRunning):
                 self.revoke_line('PLC not in RUN')
             self.invalidate_line()  # Old display samples cannot authorize commands.
-            self._display_status(type(exc).__name__)
+            elapsed_ms = round((time.monotonic() - now) * 1000)
+            self._display_status(
+                f"{type(exc).__name__} after {elapsed_ms}ms: {str(exc)[:200]}",
+                key=f"{type(exc).__name__}:{str(exc)[:200]}")
             raise
-        self._display_status(None if monitor is not None else 'DB3 status unavailable')
+        if monitor is None:
+            detail = getattr(self, '_last_monitor_error', None)
+            status = f'DB{self.cw_db} status unavailable'
+            self._display_status(f'{status} ({detail})' if detail else status)
+        else:
+            self._display_status(None)
         if monitor is None:
             self.invalidate_line()  # A partial frame is display only.
         if self.line_lease is not None:
@@ -292,11 +302,18 @@ class Session:
             self._command_samples.setdefault(sampled_at, now)
         return data
 
-    def _display_status(self, error):
-        if error and not self.display_degraded:
-            log.warning('S7 display degraded: %s', error)
-        elif not error and self.display_degraded:
+    def _display_status(self, error, key=None):
+        # Log once per distinct failure: the displayed text may carry a fresh
+        # elapsed time on every retry, so dedupe on the stable key instead.
+        error = str(error)[:240] if error else None
+        dedupe = str(key)[:240] if key else error
+        if error:
+            if dedupe != getattr(self, '_display_error_key', None):
+                log.warning('S7 display degraded: %s', error)
+        elif self.display_degraded:
             log.info('S7 display readback recovered')
+        self._display_error = error
+        self._display_error_key = dedupe
         self.display_degraded = error is not None
 
     async def confirm_output(self, output, desired, trip, command_epoch):
@@ -421,6 +438,7 @@ class Session:
         self._check_deadline(deadline)
         kg = None
         monitor = None
+        self._last_monitor_error = None
         try:
             # Prefer a single atomic 60-byte DB3 read (CW + CHG1) to halve TCP round-trips
             # and eliminate cross-scan inconsistencies that trigger UI flicker.
@@ -447,7 +465,8 @@ class Session:
                         monitor = {**monitor, 'orderPlanned': planned, 'orderDone': done}
                 except Exception:
                     pass  # Older PLC without ORD1 counts.
-        except Exception:
+        except Exception as exc:
+            self._last_monitor_error = f"{type(exc).__name__}: {str(exc)[:200]}"
             if self._detect_cw_db():
                 return self.monitor_snapshot()
             # Keep valid physical I/O and weight separate from unavailable CHG1 status.
@@ -561,7 +580,13 @@ class Session:
             raise ValueError('Siemens disabled')
         if self.client is None:
             self.client = Client()
-            self.cw_db = SCADA_DB
+            # Preserve a signature-detected DB number across reconnects: resetting
+            # to the DB3 default here made every transient drop replay the probe
+            # (and, inside the 10 s throttle window, left the display PARTIAL
+            # against the wrong DB until the throttle expired). The probe below
+            # still self-heals if the preserved number no longer carries CW/CHG1,
+            # because a fresh connection also resets the probe throttle.
+            self._cw_probe_at = float('-inf')
             for key in (Parameter.PingTimeout, Parameter.SendTimeout, Parameter.RecvTimeout):
                 self.client.set_param(key, 1500)
             self.client.connect(str(p.ip), p.rack, p.slot, p.port)

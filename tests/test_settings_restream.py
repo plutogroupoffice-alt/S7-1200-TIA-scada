@@ -44,9 +44,62 @@ def test_connect_epoch_bumps_only_on_fresh_connection(monkeypatch):
     assert mgr.connect_epoch == 1
     mgr._running_client()  # same live client: no bump
     assert mgr.connect_epoch == 1
+    mgr.cw_db = 6  # signature-detected at the site (DB_SCADA_CW is DB6 there)
+    mgr._cw_probe_at = 123.0  # a probe just ran: the 10 s throttle would block re-detection
     mgr.client = None  # connection dropped (close path)
     mgr._running_client()
     assert mgr.connect_epoch == 2
+    # Reconnect must keep the detected DB and re-arm the probe throttle, not
+    # reset to DB3 and then wait out the throttle against the wrong DB.
+    assert mgr.cw_db == 6
+    assert mgr._cw_probe_at == float('-inf')
+
+
+def test_display_route_serves_newer_cached_frame(monkeypatch):
+    import asyncio
+    import time
+
+    from pluto_scada.api import plc_routes as api
+
+    old = {'sampledAt': 1, 'image': {}}
+    new = {'sampledAt': 2, 'image': {}}
+
+    async def display_line():
+        return old
+
+    stub = SimpleNamespace(
+        profile=SimpleNamespace(enabled=True), display_line=display_line,
+        snapshot_cache=(time.monotonic(), new), closing=False)
+    monkeypatch.setattr(api, 's7', stub)
+    result = asyncio.run(api._read_s7_display())
+    assert result['sampledAt'] == 2 and 'ageMs' in result
+
+
+def test_display_status_logs_each_new_error_once(monkeypatch):
+    from pluto_scada.plc import siemens_s7_manager as mgr_mod
+
+    calls = []
+
+    class _StubLog:
+        def warning(self, fmt, *args):
+            calls.append(fmt % args if args else fmt)
+
+        def info(self, fmt, *args):
+            calls.append(fmt % args if args else fmt)
+
+    monkeypatch.setattr(mgr_mod, 'log', _StubLog())
+    mgr = Session()
+    mgr._display_status('Snap7Exception after 1805ms: timed out',
+                        key='Snap7Exception: timed out')
+    mgr._display_status('Snap7Exception after 1902ms: timed out',
+                        key='Snap7Exception: timed out')  # retry, same failure: quiet
+    mgr._display_status('DB6 status unavailable (ValueError: bad signature)')
+    mgr._display_status(None)
+    assert calls == [
+        'S7 display degraded: Snap7Exception after 1805ms: timed out',
+        'S7 display degraded: DB6 status unavailable (ValueError: bad signature)',
+        'S7 display readback recovered',
+    ]
 
 
 def _db_with_saved_settings():
