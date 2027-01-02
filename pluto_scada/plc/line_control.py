@@ -53,7 +53,8 @@ MAN_MAGIC = b'MAN1'
 MAN_START = DOSE_START + DOSE_SIZE   # 404: ManProtocol DWord
 MAN_SPEED = MAN_START + 4            # 408: ManCmdSpeed Word (1..3, dosing screws only)
 MAN_BITS = MAN_SPEED + 2             # 410: ManCmdOn[1..53] -> DBX410.0..416.4
-MAN_PREV_OFF = MAN_BITS * 8 + 53     # bit 3333 -> DBX416.5: ManCmdPrev[1..53] PLC edge memory (never written externally)
+MAN_PREV_OFF = 418 * 8               # bit 3344 -> DBX418.0: ManCmdPrev[1..53] PLC edge memory (never written externally;
+                                     # TIA word-aligns the array start, leaving DBX416.5..417.7 as padding)
 MAN_CHANNELS = 53
 
 
@@ -64,15 +65,18 @@ def man_bit(channel):
     return MAN_BITS + (channel - 1) // 8, (channel - 1) % 8
 
 
-# DTS1: per-tank dosing limits/speeds appended after MAN1 (DBB424..587); DBB0..423 unchanged.
+# DTS1: per-tank dosing limits/speeds appended after MAN1 (DBB426..589); DBB0..425 unchanged.
+# NOTE: TIA byte-aligns the ManCmdPrev Bool array (starts DBX418.0; DBX416.5..417.7
+# is padding), so DTS1/DTS2/PRC1 sit 2 bytes past the packed layout — verified
+# against a real TIA V17 compile of DB_SCADA_CW (site offsets 426/590/714).
 # SCADA keeps the source of truth in its database and streams the values here;
 # the PLC dose bridge copies them over its site defaults each cycle (magic-gated).
 DOSE_SETTINGS_MAGIC = b'DTS1'
-DOSE_SETTINGS_START = 424
-DOSE_SETTINGS_MEDIUM = DOSE_SETTINGS_START + 4          # 428
-DOSE_SETTINGS_SLOW = DOSE_SETTINGS_MEDIUM + 40          # 468
-DOSE_SETTINGS_FLIGHT = DOSE_SETTINGS_SLOW + 40          # 508
-DOSE_SETTINGS_TOLERANCE = DOSE_SETTINGS_FLIGHT + 40     # 548
+DOSE_SETTINGS_START = 426
+DOSE_SETTINGS_MEDIUM = DOSE_SETTINGS_START + 4          # 430
+DOSE_SETTINGS_SLOW = DOSE_SETTINGS_MEDIUM + 40          # 470
+DOSE_SETTINGS_FLIGHT = DOSE_SETTINGS_SLOW + 40          # 510
+DOSE_SETTINGS_TOLERANCE = DOSE_SETTINGS_FLIGHT + 40     # 550
 DOSE_SETTINGS_SIZE = DOSE_SETTINGS_TOLERANCE + 40 - DOSE_SETTINGS_START  # 164
 DOSE_SETTINGS_WIRE = struct.Struct('>4s 10i 10i 10i 10i')
 
@@ -92,24 +96,24 @@ def decode_dose_settings(data):
     }
 
 
-# DTS2: per-tank manual learning error window + correction cap, appended after DTS1 (DBB588..711).
+# DTS2: per-tank manual learning error window + correction cap, appended after DTS1 (DBB590..713).
 # The PLC dose FB learns only from errors inside [err_low, err_high]; outside values are
 # treated as outliers and ignored. corr_max_g == 0 disables the extra per-batch clamp.
 DOSE_LEARN_MAGIC = b'DTS2'
-DOSE_LEARN_START = DOSE_SETTINGS_START + DOSE_SETTINGS_SIZE      # 588
-DOSE_LEARN_ERR_LOW = DOSE_LEARN_START + 4                        # 592
-DOSE_LEARN_ERR_HIGH = DOSE_LEARN_ERR_LOW + 40                    # 632
-DOSE_LEARN_CORR_MAX = DOSE_LEARN_ERR_HIGH + 40                   # 672
+DOSE_LEARN_START = DOSE_SETTINGS_START + DOSE_SETTINGS_SIZE      # 590
+DOSE_LEARN_ERR_LOW = DOSE_LEARN_START + 4                        # 594
+DOSE_LEARN_ERR_HIGH = DOSE_LEARN_ERR_LOW + 40                    # 634
+DOSE_LEARN_CORR_MAX = DOSE_LEARN_ERR_HIGH + 40                   # 674
 DOSE_LEARN_SIZE = DOSE_LEARN_CORR_MAX + 40 - DOSE_LEARN_START    # 124
 DOSE_LEARN_WIRE = struct.Struct('>4s 10i 10i 10i')
 
-# PRC1: operator-entered mixer dump timings + manual weigher-zero request, appended after DTS2 (DBB712..726).
+# PRC1: operator-entered mixer dump timings + manual weigher-zero request, appended after DTS2 (DBB714..728).
 PROCESS_MAGIC = b'PRC1'
-PROCESS_START = DOSE_LEARN_START + DOSE_LEARN_SIZE            # 712
-PROCESS_DUMP_OPEN = PROCESS_START + 4                         # 716
-PROCESS_DUMP_CLOSE = PROCESS_DUMP_OPEN + 4                    # 720
-PROCESS_DUMP_CYCLES = PROCESS_DUMP_CLOSE + 4                  # 724
-PROCESS_ZERO_BYTE = PROCESS_DUMP_CYCLES + 2                   # 726, bit 0: manual weigher-zero request
+PROCESS_START = DOSE_LEARN_START + DOSE_LEARN_SIZE            # 714
+PROCESS_DUMP_OPEN = PROCESS_START + 4                         # 718
+PROCESS_DUMP_CLOSE = PROCESS_DUMP_OPEN + 4                    # 722
+PROCESS_DUMP_CYCLES = PROCESS_DUMP_CLOSE + 4                  # 726
+PROCESS_ZERO_BYTE = PROCESS_DUMP_CYCLES + 2                   # 728, bit 0: manual weigher-zero request
 PROCESS_WIRE = struct.Struct('>4s i i h')
 
 

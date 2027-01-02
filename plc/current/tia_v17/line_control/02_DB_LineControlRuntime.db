@@ -119,25 +119,25 @@ NON_RETAIN
       ManProtocol : DWord;                 // DBD404: MAN1 — معرّف الامتداد
       ManCmdSpeed : Word;                  // DBW408: سرعة الإنفرتر 1..3 عند بدء بريمة تنسيب بالبت
       ManCmdOn : Array[1..53] of Bool;     // DBX410.0..416.4: بت دائم لكل قناة — يكتبه HMI أو SCADA
-      ManCmdPrev : Array[1..53] of Bool;   // DBX416.5..423.4: ذاكرة حافة PLC فقط — لا يُكتب من الخارج
-      // امتداد DTS1 (DBB424..587) — حدود وسرعات التنسيب لكل خزان؛ يكتبها SCADA من قاعدة بياناته
-      // (محفوظة فيها وتُبثّ لـDB3)، ويقرأها FC_DoseRuntimeBridge فوق الافتراضيات المحلية.
-      // إزاحات DBB0..423 دون تغيير. يُفضّل تفعيل Retain لهذه الحقول في محرر الـDB بـTIA.
-      DoseSettingsMagic : DWord := 16#44545331;  // DBD424: DTS1 — معرّف الامتداد (قيمة ابتدائية)
-      DoseSetMedium_g : Array[1..10] of DInt;     // DBD428..467: باقي الوزن للسرعة المتوسطة لكل خزان
-      DoseSetSlow_g : Array[1..10] of DInt;       // DBD468..507: باقي الوزن للسرعة البطيئة لكل خزان
-      DoseSetFlight_g : Array[1..10] of DInt;     // DBD508..547: الوزن الطاير (القطع المبكر) لكل خزان
-      DoseSetTolerance_g : Array[1..10] of DInt;  // DBD548..587: سماحية خطأ الجرعة لكل خزان
-      DoseLearnMagic : DWord := 16#44545332;    // DBD588: DTS2 — معرّف امتداد حدود تعلّم الخطأ (قيمة ابتدائية)
-      DoseLearnErrLow_g : Array[1..10] of DInt;   // DBD592..631: أدنى خطأ طبيعي مقبول للتعلّم لكل خزان (سالب عادة)
-      DoseLearnErrHigh_g : Array[1..10] of DInt;  // DBD632..671: أعلى خطأ طبيعي مقبول للتعلّم لكل خزان
-      DoseLearnCorrMax_g : Array[1..10] of DInt;  // DBD672..711: حد تصحيح التعلّم الأقصى لكل باتشة (0 = بلا حد إضافي)
-      // امتداد PRC1 (DBB712..726) — أزمنة تفريغ الخلاط وتصفير الميزان؛ يكتبها SCADA من قاعدة بياناته
-      PrcMagic : DWord := 16#50524331;  // DBD712: PRC1 — معرّف امتداد إعدادات العملية (قيمة ابتدائية)
-      PrcDumpOpenMs : DInt;           // DBD716: مدة فتح GT_15 بالمللي ثانية
-      PrcDumpCloseMs : DInt;          // DBD720: مدة غلق GT_15 بالمللي ثانية
-      PrcDumpCycles : Int;            // DBW724: عدد دورات التفريغ لكل باتشة
-      PrcZeroReq : Bool;              // DBX726.0: طلب تصفير الميزان يدويًا من SCADA (يمسحه PLC بعد الاستهلاك)
+      ManCmdPrev : Array[1..53] of Bool;   // DBX418.0..424.4: ذاكرة حافة PLC فقط — لا يُكتب من الخارج (TIA يحاذي بداية المصفوفة إلى 418.0؛ البايتات 416.5..417.7 حشو غير مستخدم)
+      // امتداد DTS1 (DBB426..589) — حدود وسرعات التنسيب لكل خزان؛ يكتبها SCADA من قاعدة بياناته
+      // (محفوظة فيها وتُبثّ إلى هذه الكتلة)، ويقرأها FC_DoseRuntimeBridge فوق الافتراضيات المحلية.
+      // إزاحات DBB0..425 دون تغيير. يُفضّل تفعيل Retain لهذه الحقول في محرر الـDB بـTIA.
+      DoseSettingsMagic : DWord := 16#44545331;  // DBD426: DTS1 — معرّف الامتداد (قيمة ابتدائية)
+      DoseSetMedium_g : Array[1..10] of DInt;     // DBD430..469: باقي الوزن للسرعة المتوسطة لكل خزان
+      DoseSetSlow_g : Array[1..10] of DInt;       // DBD470..509: باقي الوزن للسرعة البطيئة لكل خزان
+      DoseSetFlight_g : Array[1..10] of DInt;     // DBD510..549: الوزن الطاير (القطع المبكر) لكل خزان
+      DoseSetTolerance_g : Array[1..10] of DInt;  // DBD550..589: سماحية خطأ الجرعة لكل خزان
+      DoseLearnMagic : DWord := 16#44545332;    // DBD590: DTS2 — معرّف امتداد حدود تعلّم الخطأ (قيمة ابتدائية)
+      DoseLearnErrLow_g : Array[1..10] of DInt;   // DBD594..633: أدنى خطأ طبيعي مقبول للتعلّم لكل خزان (سالب عادة)
+      DoseLearnErrHigh_g : Array[1..10] of DInt;  // DBD634..673: أعلى خطأ طبيعي مقبول للتعلّم لكل خزان
+      DoseLearnCorrMax_g : Array[1..10] of DInt;  // DBD674..713: حد تصحيح التعلّم الأقصى لكل باتشة (0 = بلا حد إضافي)
+      // امتداد PRC1 (DBB714..728) — أزمنة تفريغ الخلاط وتصفير الميزان؛ يكتبها SCADA من قاعدة بياناته
+      PrcMagic : DWord := 16#50524331;  // DBD714: PRC1 — معرّف امتداد إعدادات العملية (قيمة ابتدائية)
+      PrcDumpOpenMs : DInt;           // DBD718: مدة فتح GT_15 بالمللي ثانية
+      PrcDumpCloseMs : DInt;          // DBD722: مدة غلق GT_15 بالمللي ثانية
+      PrcDumpCycles : Int;            // DBW726: عدد دورات التفريغ لكل باتشة
+      PrcZeroReq : Bool;              // DBX728.0: طلب تصفير الميزان يدويًا من SCADA (يمسحه PLC بعد الاستهلاك)
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK

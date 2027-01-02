@@ -367,7 +367,7 @@ def test_dead_bst_load_blocks_dosing_with_fault_2():
 def test_learning_ignores_outlier_errors_outside_manual_window():
     rig = Rig()
     rows = svc.defaults()
-    rows[0].update(err_low_g=-1000, err_high_g=2000)  # TK1: the ~+3.7 kg first error is an outlier here
+    rows[0].update(err_low_g=-1000, err_high_g=2000, flight_g=0, medium_g=100000, slow_g=20000)  # TK1: the ~+3.7 kg first error is an outlier here
     apply_dts1(rig.sim, rows)
     rig.start_order({1: 150000}, planned=3, arm=True)
     rig.run_order(3)
@@ -381,7 +381,7 @@ def test_learning_ignores_outlier_errors_outside_manual_window():
 def test_learning_correction_limit_clamps_each_batch_step():
     rig = Rig()
     rows = svc.defaults()
-    rows[0].update(corr_max_g=300)  # manual per-batch correction cap for TK1
+    rows[0].update(corr_max_g=300, flight_g=0, medium_g=100000, slow_g=20000)  # manual per-batch correction cap for TK1
     apply_dts1(rig.sim, rows)
     rig.start_order({1: 150000}, planned=3, arm=True)
     rig.run_order(3)
@@ -395,7 +395,7 @@ def test_learning_correction_limit_clamps_each_batch_step():
 def test_learning_commits_even_when_tolerance_faults_batch():
     rig = Rig()
     rows = svc.defaults()  # bridge StableBand default (2000 g) must not block a 300 g tolerance
-    rows[0].update(tolerance_g=300)  # tight tolerance: early attempts fault 12 until flight converges
+    rows[0].update(tolerance_g=300, flight_g=0, medium_g=100000, slow_g=20000)  # tight tolerance: early attempts fault 12 until flight converges
     apply_dts1(rig.sim, rows)
     rig.start_order({1: 150000}, planned=1, arm=True)
     for _attempt in range(10):

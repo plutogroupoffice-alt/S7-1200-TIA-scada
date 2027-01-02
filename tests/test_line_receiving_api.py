@@ -351,7 +351,8 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     addresses = {}
     assert "S7_Optimized_Access := 'FALSE'" in db
     for name, count, dtype in fields:
-        if dtype != 'Bool':
+        if dtype != 'Bool' or count:  # TIA word-aligns Bool array starts (ManCmdPrev -> DBX418.0)
+
             alignment = 32 if dtype == 'DWord' and name in ('LineRequest','LineDecision') else 16
             offset = (offset + alignment-1)//alignment*alignment
         positions[name] = offset//8
