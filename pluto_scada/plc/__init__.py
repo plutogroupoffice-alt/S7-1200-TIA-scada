@@ -1,1 +1,1 @@
-"""PLC communication: Kinco K606-24DR tag catalog, Modbus TCP / RTU-over-TCP driver & diagnostics."""
+"""PLC communication: Siemens S7-1200 line control (control-word bridge, dose/process settings, orders)."""

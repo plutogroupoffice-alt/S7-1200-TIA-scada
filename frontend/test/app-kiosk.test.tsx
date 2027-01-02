@@ -61,33 +61,11 @@ Object.assign(globalThis as any, {
     if (url.includes("/api/system/version")) return json({ version: "2.11.0" });
     if (url.includes("/api/system/access")) return json({ primary_url: null, urls: [], hostname: "x", local_url: "/", lan_ready: false });
     if (url.includes("/api/settings")) return json([]);
-    if (url.includes("/api/plc/state"))
-      return json({
-        operating_mode: "READ_ONLY",
-        connected: true,
-        data_quality: "LIVE",
-        last_poll_utc: null,
-        active_work_order_id: null,
-        active_operator_name: "-",
-        plc: { ip_address: "1.1.1.1", tcp_port: 502, unit_id: 1, protocol: "X", latency_ms: 0, avg_latency_ms: 0, total_polls: 0, failed_polls: 0, reconnect_count: 0, last_error: null },
-        pipeline: { hopper_batch_id: null, mixer_batch_id: null },
-        active_alarms: [{ id: 1, alarm_code: "ALM_L_MIX", category: "EQUIPMENT", description_ar: "أوفرلود خلاط", severity: "CRITICAL", started_at: "2026-01-01T00:00:00", acknowledged: false }],
-        live_trend: [],
-        values: {},
-        unavailable_outputs: [],
-      });
     if (url.includes("/api/live/events")) return new Promise(() => {}); // نبض معلّق
     return json([]);
   },
 });
 win.matchMedia = (globalThis as any).matchMedia;
-
-class FakeWS {
-  onmessage: any = null;
-  onclose: any = null;
-  close() {}
-}
-(globalThis as any).WebSocket = FakeWS;
 
 const React = await import("react");
 const { act } = React;
@@ -107,7 +85,7 @@ test("وضع kiosk: لا شريط جانبي، شريط مصغّر موجود، 
   const html = document.body.innerHTML;
   assert.ok(html.length > 500, "التطبيق لم يُصيّر");
   assert.ok(html.includes("kiosk-bar"), "الشريط المصغّر غير موجود في الكيوسك");
-  assert.ok(html.includes("غير مُقرّ"), "الشريط المصغّر لا يُظهر الإنذارات غير المُقرّة");
+  assert.ok(html.includes("kiosk-clock"), "الشريط المصغّر لا يعرض الساعة");
 
   const aside = document.querySelector("aside.app-sidebar");
   assert.ok(aside, "الشريط الجانبي غير موجود في DOM");

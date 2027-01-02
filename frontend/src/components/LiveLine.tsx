@@ -24,7 +24,7 @@ const noReading:Reading={quality:'DISCONNECTED'};
 
 export default function LiveLine(props:Props){
   // A valid snapshot belongs to this exact CPU endpoint, not just the screen.
-  return <LineStation key={props.endpoint?.siemens?lineKey(props.endpoint):'none'} {...props}/>;
+  return <LineStation key={props.endpoint?lineKey(props.endpoint):'none'} {...props}/>;
 }
 
 function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleTags,setup,notify,onLink}:Props){
@@ -69,7 +69,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     };
   },[full]);
   const busy=useRef(false);
-  const active=endpoint?.siemens;
+  const active=!!endpoint;
   useEffect(()=>{
     if(!active) return;
     const controller=new AbortController();
@@ -95,7 +95,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   },[active,revision]);
   // Hold the last coherent frame; do not turn a missing read into an OFF image.
   useEffect(()=>{
-    if(!endpoint?.siemens)return;
+    if(!endpoint)return;
     function publish(reading:Reading){
       latest.current=reading;
       setReading(reading);
@@ -128,7 +128,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       epoch.current++;
     };
     // The component is keyed by endpoint identity, not the refresh's object identity.
-  },[endpoint?.siemens,endpoint?.ip,endpoint?.port,endpoint?.rack,endpoint?.slot]);
+  },[endpoint?.ip,endpoint?.port,endpoint?.rack,endpoint?.slot]);
   useEffect(()=>{
     onLink?.(quality);
   },[quality,onLink]);
@@ -175,7 +175,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   // ---------- أوامر الخط؛ تحقق حديث قبل الكتابة وقرار التنفيذ داخل PLC ----------
   async function command(action:LineAction,route?:ChargeRoute){
     const isStop=action==='stop';
-    if(!control || !endpoint?.siemens)return;
+    if(!control || !endpoint)return;
     const {ip,port,rack,slot}=endpoint;
     if(isStop){
       if(!canStop || stopBusy.current)return;
@@ -215,7 +215,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
     }
   }
   function saveTank(expected:TankSetting,setting:TankSetting){
-    if(!configureTanks || !settingsTank || !frame || !endpoint?.siemens || !canSaveTank || !freshFrame() || stopBusy.current){
+    if(!configureTanks || !settingsTank || !frame || !endpoint || !canSaveTank || !freshFrame() || stopBusy.current){
       return Promise.reject(new Error('أوقف الخط وانتظر قراءة حديثة قبل حفظ الإعدادات'));
     }
     const {ip,port,rack,slot}=frame;
@@ -288,9 +288,9 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       {!!monitor.tk && <span className="text-amber-300">طلب TK {monitor.tk} — ليس تأكيد دوران</span>}
     </div>}
     {!image && <ConnectionLoss noReading address={active?`${endpoint.ip}:${endpoint.port}`:'Siemens S7-1200'} onNavigatePlcSetup={setup}/>}
-    {chargeOpen && <ChargeDialog allowed={canOrder} image={image} stale={!live} pending={pending} error={chargeError} target={endpoint?.siemens?endpoint:undefined}
+    {chargeOpen && <ChargeDialog allowed={canOrder} image={image} stale={!live} pending={pending} error={chargeError} target={endpoint}
       onClose={()=>showCharge(false)} onConfirm={route=>void command('charge',route)} onStop={canStop?()=>void command('stop'):undefined}/>}
-    {settingsTank && endpoint?.siemens && <TankSettingsDialog key={settingsTank} tank={settingsTank} target={endpoint}
+    {settingsTank && endpoint && <TankSettingsDialog key={settingsTank} tank={settingsTank} target={endpoint}
       editable={!!configureTanks} allowed={canSaveTank} onSave={saveTank}
       onClose={()=>{setSettingsTank(undefined);void loadTankNames()}} onStop={canStop?()=>void command('stop'):undefined}/>}
     {doseSettingsOpen && <DoseSettingsDialog allowed={control} learned_g={monitor?.dose?.learned_g} onClose={()=>setDoseSettingsOpen(false)}/>}

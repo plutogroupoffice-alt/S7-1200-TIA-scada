@@ -1,4 +1,4 @@
-"""Idempotent Database Bootstrapper for Roles, Permissions, PLC Tag Catalog, Equipment, Shifts & Settings."""
+"""Idempotent Database Bootstrapper for Roles, Permissions, Equipment, Shifts & Settings."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 
 from pluto_scada.timeutil import local_now
-from pluto_scada.config import DEFAULT_PLC_IP, DEFAULT_PLC_PORT
 from pluto_scada.db.engine import db_session, run_schema_migrations
 from pluto_scada.db.models import (
     SparePartCategory,
@@ -15,14 +14,11 @@ from pluto_scada.db.models import (
     MaterialCategory,
     Operator,
     Permission,
-    PLCConfiguration,
-    PLCTagMapping,
     Role,
     Shift,
     SystemSetting,
     User,
 )
-from pluto_scada.plc.tag_catalog import load_verified_tag_specs
 from pluto_scada.security import PERMISSIONS, ROLE_DEFINITIONS, hash_password, verify_password
 
 DEFAULT_EQUIPMENT: list[dict] = [
@@ -124,7 +120,7 @@ DEFAULT_SYSTEM_SETTINGS: list[tuple[str, str, str, str]] = [
     ("factory_address", "", "STR", "عنوان المصنع (يظهر في الفواتير والتقارير)"),
     ("factory_phone", "", "STR", "هاتف المصنع"),
     ("factory_tax_id", "", "STR", "البطاقة الضريبية / السجل التجاري"),
-    ("production_line_code", "LINE-1 (Kinco K606-24DR)", "STR", "كود خط الإنتاج الرئيسي"),
+    ("production_line_code", "LINE-1", "STR", "كود خط الإنتاج الرئيسي"),
     ("oil_calibration_documented", "false", "BOOL", "هل تم توثيق واعتماد معامل معايرة مضخة الزيت؟"),
     ("oil_calibration_kg_per_sec", "0.0", "FLOAT", "معامل معايرة تدفق مضخة الزيت الموثق (كجم لكل ثانية تشغيل)"),
     ("oil_density_kg_per_liter", "0.92", "FLOAT", "كثافة الزيت المرجعية لتحويل اللتر إلى كجم"),
@@ -321,78 +317,13 @@ def bootstrap_database() -> None:
             if eq["code"] not in existing_eq:
                 s.add(Equipment(**eq))
 
-        # 7. PLC Configuration (saved locally, defaults to Read-Only Mode for safety!)
-        cfg = s.scalar(select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        if cfg is None:
-            cfg = PLCConfiguration(
-                profile_name="Kinco K606-24DR Ethernet Main",
-                plc_model="Kinco CPU K606-24DR",
-                protocol="MODBUS_TCP",
-                ip_address=DEFAULT_PLC_IP,
-                tcp_port=DEFAULT_PLC_PORT,
-                unit_id=1,
-                timeout_ms=1500,
-                poll_interval_ms=250,
-                vw_holding_base=100,
-                m_coil_base=320,
-                q_coil_base=0,
-                i_input_base=0,
-                word_order_32bit="CDAB",
-                safe_test_vw_offset=600,
-                operating_mode="READ_ONLY",
-                read_only_enforced=True,
-                safe_write_verified=False,
-                initial_setup_completed=False,
-                auto_reconnect=True,
-                is_active=True,
-            )
-            s.add(cfg)
-            s.flush()
-        elif cfg.operating_mode not in ("READ_ONLY", "CONTROL_ENABLED"):
-            cfg.operating_mode = "READ_ONLY"
-            cfg.read_only_enforced = True
-
-        # 8. Sync All 278 Verified PLC Tags from MIXING_LINE_VARS.CSV (شاملة السرينة الثانية)
-        specs = load_verified_tag_specs(
-            vw_base=cfg.vw_holding_base,
-            m_base=cfg.m_coil_base,
-            q_base=cfg.q_coil_base,
-            i_base=cfg.i_input_base,
-        )
-        existing_tags = {t.symbol: t for t in s.scalars(select(PLCTagMapping)).all()}
-        for sp in specs:
-            tm = existing_tags.get(sp.symbol)
-            if tm is None:
-                s.add(
-                    PLCTagMapping(
-                        symbol=sp.symbol,
-                        plc_address=sp.plc_address,
-                        area=sp.area,
-                        data_type=sp.data_type,
-                        modbus_function=sp.modbus_function,
-                        modbus_address=sp.modbus_address,
-                        register_count=sp.register_count,
-                        scale_factor=sp.scale_factor,
-                        unit=sp.unit or None,
-                        access_mode=sp.access_mode,
-                        category=sp.category,
-                        is_critical_command=sp.is_critical_command,
-                        description_ar=sp.description_ar,
-                    )
-                )
-            else:
-                tm.modbus_address = sp.modbus_address
-                tm.modbus_function = sp.modbus_function
-                tm.access_mode = sp.access_mode
-                tm.scale_factor = sp.scale_factor
-
-        # 8b. Realistic starter catalogue (materials, formulas, customers, spare parts).
+        # 7. Realistic starter catalogue (materials, formulas, customers, spare parts).
         #     Seeded once — deleting it later never brings it back.
         from pluto_scada.db.demo_seed import seed_demo_data
 
         seed_demo_data(s)
 
-        # 9. System Settings
+        # 8. System Settings
         existing_settings = {st.key for st in s.scalars(select(SystemSetting)).all()}
         # Placeholders that used to ship as «real» data are cleared: nothing is fabricated.
         for key, placeholder in {

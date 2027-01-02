@@ -81,7 +81,6 @@ def test_kiosk_mode_hides_sidebar_and_keeps_compact_status_bar():
     assert "kiosk-bar" in app and "kiosk-bar" in css
     for need in ("كiosk", ):
         pass
-    assert "غير مُقرّ" in app, "الشريط المصغّر لا يعرض الإنذارات غير المُقرّة"
     assert "kiosk-clock" in app
     assert "pluto-kiosk-mode" in app and ".pluto-kiosk-mode" in css
 
@@ -89,11 +88,12 @@ def test_kiosk_mode_hides_sidebar_and_keeps_compact_status_bar():
 def test_kiosk_status_bar_shows_connection_and_alarms_only():
     app = _read("App.tsx")
     block = app[app.index("kiosk-bar"): app.index("kiosk-bar") + 4000]
-    assert "data_quality" in block or "dq ===" in block, "لا مؤشر اتصال"
-    assert "unackedCount" in block, "لا ملخص للإنذارات الحرجة"
+    # مؤشر الاتصال من جودة قراءة S7 الحية (شاشة F1)، لا من حالة الاتصال القديمة
+    assert "displayS7Quality" in block or "S7 متصل" in block, "لا مؤشر اتصال S7"
     assert "clock" in block, "لا ساعة"
-    # لا يجب أن يحمل الشريط المصغّر أزرار التنقّل الكاملة
-    assert "setWorkstation(\"F5\")" in block  # الانتقال للإنذارات فقط عند الضغط عليها
+    # الشريط المصغّر لا يحمل أزرار تنقّل ولا عدّاد إنذارات معتمداً على حالة الاتصال القديمة
+    assert "unackedCount" not in block
+    assert "setWorkstation(\"F5\")" not in block
 
 
 def test_vertical_and_narrow_screens_have_css_rules():
@@ -138,39 +138,23 @@ def test_cross_window_sync_of_nav_theme_filters_and_logout():
 # 4) قائد واحد للاتصال (لا اتصالات مكرّرة)
 # --------------------------------------------------------------------------- #
 
-def test_single_leader_opens_the_only_websocket():
+def test_no_websocket_link_remains():
     link = _read("useScadaLink.ts")
     app = _read("App.tsx")
-    # App لا يفتح WebSocket بنفسه بعد 2.11.0
-    assert "new WebSocket" not in app, "App ما زال يفتح WebSocket لكل نافذة"
-    assert app.count("new WebSocket") == 0
-    assert link.count("new WebSocket") == 1, "يجب أن يكون هناك مسار واحد لفتح الاتصال"
-    # ولا يبدأ النبض الحيّ إلا القائد
-    assert "startLivePulse" in link
-    assert "leaderRef.current" in link
-    # القائد يبثّ، التابع يستهلك
-    assert 'bus.post("plc-state"' in link
-    assert 'bus.on("plc-state"' in link
-    assert "POLL_MS" in link and "HB_MS" in link
-    assert "LEADER_TIMEOUT_MS" in link, "لا مهلة لاعتبار القائد ميتاً"
-
-
-def test_leader_election_and_takeover_are_implemented():
-    link = _read("useScadaLink.ts")
-    assert 'bus.post("hello"' in link, "لا مطالبة بالقيادة عند فتح نافذة"
-    assert 'bus.post("leader"' in link, "لا إعلان قيادة"
-    assert 'bus.on("heartbeat"' in link, "لا متابعة لنبض القائد"
-    assert "silentFor > LEADER_TIMEOUT_MS" in link, "لا استيلاء على القيادة عند موت القائد"
-    assert 'addEventListener("beforeunload"' in link, "لا تسليم للقيادة عند إغلاق النافذة"
+    # لا WebSocket حالة PLC بعد اليوم: حالة S7 الحية تُقرأ REST من شاشة الخط (F1)،
+    # والرابط المشترك لكل نافذة هو نبض أحداث MES طويل الأمد فقط — بلا قائد ولا تابع.
+    assert "new WebSocket" not in app and "new WebSocket" not in link
+    assert "/ws/scada" not in link and "/api/plc/state" not in link
+    assert "startLivePulse" in link and "stopLivePulse" in link
+    assert "leader" not in link.lower(), "انتخابات القيادة أُزيلت مع مسار WebSocket"
 
 
 def test_tab_hidden_does_not_freeze_live_updates():
-    """الشاشة الجانبية غير المركّزة يجب أن تبقى تُحدَّث — القائد يبثّ لها دائماً."""
+    """الشاشة الجانبية غير المركّزة يجب أن تبقى تُحدَّث بنبض الأحداث الحيّ."""
     link = _read("useScadaLink.ts")
     hook = _read("useLiveRefresh.ts")
-    # التابع لا يوقف الاستقبال عند إخفاء التبويب: لا شرط visibility على bus.on
-    state_handler = link[link.index('bus.on("plc-state"'): link.index('bus.on("plc-state"') + 300]
-    assert "visibilityState" not in state_handler
+    # الرابط لا يعلّق الاستقبال على إخفاء التبويب
+    assert "visibilityState" not in link
     # وعند العودة للتركيز نطلب تحديثاً فورياً
     assert "visibilitychange" in hook and 'window.addEventListener("focus"' in hook
 
@@ -222,13 +206,12 @@ def test_pop_out_button_next_to_every_tab():
 # --------------------------------------------------------------------------- #
 
 def test_no_per_window_polling_or_duplicate_timers():
-    """لا Poll لكل نافذة: الاستطلاع داخل مسار القائد فقط."""
+    """لا استطلاع PLC لكل نافذة: لا WebSocket ولا Poll — النبض الحيّ وحده طويل الأمد."""
     link = _read("useScadaLink.ts")
-    poll_block = link[link.index("const poll ="): link.index("const poll =") + 500]
-    assert "leaderRef.current" in poll_block, "الاستطلاع يعمل خارج القائد"
-    assert link.count("setInterval(poll") == 1
-    # الحالة تُستقبل من القائد بدل طلبها من الخادم
-    assert 'bus.on("plc-state"' in link
+    app = _read("App.tsx")
+    assert "setInterval" not in link
+    assert "/api/plc/state" not in link and "/api/plc/state" not in app
+    assert "startLivePulse" in link
 
 
 def test_live_pulse_guard_test_still_refers_to_real_code():

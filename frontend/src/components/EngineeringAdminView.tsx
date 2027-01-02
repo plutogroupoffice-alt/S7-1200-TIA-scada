@@ -1,4 +1,3 @@
-import ProtocolPanel from "./ProtocolPanel";
 import React, { useEffect, useState } from "react";
 import { BellRing, Building2, Cpu, DatabaseBackup, FileSpreadsheet, FileText, Network, Phone, Printer, Radio, Search, ShieldCheck, Trash2, Wrench } from "lucide-react";
 import {
@@ -76,10 +75,9 @@ export const EngineeringAdminView: React.FC<Props> = ({
       if (hasPerm("report.view")) return "reports";
       return "alarms";
     }
-    if (hasPerm("plc.configure")) return "plc_net";
     if (hasPerm("user.manage")) return "rbac";
     if (hasPerm("system.settings")) return "identity";
-    return "plc_net";
+    return "identity";
   };
 
   const [subTab, setSubTab] = useState<string>(forcedSubTab || defaultSubTab());
@@ -123,43 +121,13 @@ export const EngineeringAdminView: React.FC<Props> = ({
   const [repTo, setRepTo] = useState("");
   const [repPreview, setRepPreview] = useState<any>(null);
 
-  // F6 States
-  const [plcCfg, setPlcCfg] = useState<any>(null);
-  const [liveState, setLiveState] = useState<any>(null);
-  const [commErrors, setCommErrors] = useState<any[]>([]);
-  const [scanPrefix, setScanPrefix] = useState("192.168.0");
-  const [scanPort, setScanPort] = useState("502");
-  const [scanning, setScanning] = useState(false);
-  const [discoveredHosts, setDiscoveredHosts] = useState<any[]>([]);
-  const [diagResult, setDiagResult] = useState<any>(null);
 
   const [users, setUsers] = useState<any[]>([]);
-  /** Factory-declared controller endpoint used by the «ضبط كإفتراضي» action. */
-  const [plcDefault, setPlcDefault] = useState<{ ip_address: string; tcp_port: number } | null>(null);
   const [editErr, setEditErr] = useState<string | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   // 2.9.4 — إنشاء حساب: كان يفشل بصمت (سياسة الكلمة) فيظن الأدمن أن الحساب أُنشئ
   const [createErr, setCreateErr] = useState<string | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
-  /** معايرة طلمبة الزيت: لتر/ثانية + تأخير بدء الرش — يضبطها المهندس فقط */
-  const [oilCfg, setOilCfg] = useState<{
-    oil_pump_lps: string;
-    oil_start_delay_s: string;
-    oil_density_kg_l: string;
-    manual_add_tolerance_kg: string;
-    sample_liters: string;
-    updated_by: string | null;
-    updated_at: string | null;
-  }>({
-    oil_pump_lps: "1.00",
-    oil_start_delay_s: "20",
-    oil_density_kg_l: "0.92",
-    manual_add_tolerance_kg: "2.00",
-    sample_liters: "10",
-    updated_by: null,
-    updated_at: null,
-  });
-  const [oilBusy, setOilBusy] = useState(false);
   const [roles, setRoles] = useState<any[]>([]);
   const [audits, setAudits] = useState<any[]>([]);
   const [auditProof, setAuditProof] = useState<any>(null);
@@ -220,48 +188,11 @@ export const EngineeringAdminView: React.FC<Props> = ({
           }
         }
       } else {
-        const [cfg, errs, stg] = await Promise.all([
-          apiGet("/api/plc/config"),
-          apiGet("/api/plc/comm-errors"),
-          apiGet("/api/settings"),
-        ]);
-        setPlcCfg(cfg);
-        try {
-          setPlcDefault(await apiGet("/api/plc/config/default"));
-        } catch {
-          /* keep the last known default label */
-        }
-        if (hasPerm("scada.view")) {
-          try {
-            setLiveState(await apiGet("/api/plc/state"));
-          } catch {
-            setLiveState(null);
-          }
-        }
-        if (cfg.detected_subnet) setScanPrefix(cfg.detected_subnet);
-        setScanPort(String(cfg.tcp_port || 502));
-        setCommErrors(errs);
+        const stg = await apiGet<any[]>("/api/settings");
         setSettings(stg);
         const sm: Record<string, string> = {};
         stg.forEach((s: any) => (sm[s.key] = s.value));
         setSettingsMap(sm);
-        try {
-          const oil = await apiGet<any>("/api/plc/oil-pump");
-          setOilCfg((prev) => ({
-            oil_pump_lps: String(oil.oil_pump_lps ?? prev.oil_pump_lps),
-            oil_start_delay_s: String(oil.oil_start_delay_s ?? prev.oil_start_delay_s),
-            oil_density_kg_l: String(oil.oil_density_kg_l ?? prev.oil_density_kg_l),
-            manual_add_tolerance_kg: String(
-              oil.manual_add_tolerance_kg ?? prev.manual_add_tolerance_kg
-            ),
-            sample_liters: prev.sample_liters,
-            updated_by: oil.updated_by ?? null,
-            updated_at: oil.updated_at ?? null,
-          }));
-        } catch {
-          /* شاشة المعايرة تعمل بالقيم الافتراضية حتى يصل الاتصال */
-        }
-
         if (hasPerm("system.settings")) {
           setBackups(await apiGet("/api/backups"));
           setStorage(await apiGet("/api/system/storage").catch(() => null));
@@ -713,19 +644,10 @@ export const EngineeringAdminView: React.FC<Props> = ({
   // ===========================================================================
   // F6: PLC ENGINEERING, 277 LIVE TAG MONITOR, RBAC & BACKUPS
   // ===========================================================================
-  const canCfgPlc = hasPerm("plc.configure");
 
   return (
     <div className="space-y-3 text-xs">
       <div className="ui-tabs">
-        {hasPerm("plc.configure") && (
-          <button
-            onClick={() => setSubTab("plc_net")}
-            className={`ui-tab ${subTab === "plc_net" ? "ui-tab-active" : ""}`}
-          >
-            <Network className="w-4 h-4" /> إعداد اتصال وحدة التحكم وماسح الشبكة
-          </button>
-        )}
         {hasPerm("user.manage") && (
           <button
             onClick={() => setSubTab("rbac")}
@@ -748,7 +670,7 @@ export const EngineeringAdminView: React.FC<Props> = ({
             onClick={() => setSubTab("backup")}
             className={`ui-tab ${subTab === "backup" ? "ui-tab-active" : ""}`}
           >
-            <DatabaseBackup className="w-4 h-4" /> إعدادات المصنع ومعايرة الزيت والنسخ الاحتياطي
+            <DatabaseBackup className="w-4 h-4" /> إعدادات المصنع والنسخ الاحتياطي
           </button>
         )}
         {hasPerm("system.settings") && (
@@ -760,404 +682,6 @@ export const EngineeringAdminView: React.FC<Props> = ({
           </button>
         )}
       </div>
-
-      {/* 1. PLC NETWORK COMMISSIONING & LAN SCANNER */}
-      {subTab === "plc_net" && plcCfg && (
-        <div className="space-y-3">
-          <ProtocolPanel allowed={canCfgPlc} control={hasPerm("scada.control")} saveKinco={async()=>{
-            await apiPost("/api/plc/config", plcCfg);
-            reload();
-          }} advanced={<>
-          {/* Authority Mode Selector */}
-          <div className="scada-panel p-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="font-extrabold text-sm">مفتاح صلاحية الاتصال والتحكم بوحدة Kinco PLC</div>
-              <div className="text-slate-400 mt-0.5">
-                الوضع يتبع الاتصال تلقائياً: بمجرد اتصال وحدة التحكم واجتياز فحص الكتابة الآمنة مرة واحدة ينتقل
-                النظام إلى التحكم الكامل، وأي انقطاع في الكابل أو الشبكة يعيده فوراً إلى المراقبة (قراءة فقط).
-                الأزرار أدناه للتحويل اليدوي الاستثنائي فقط (تشغيل/صيانة).
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                disabled={!canCfgPlc}
-                onClick={async () => {
-                  await apiPost("/api/plc/mode", { operating_mode: "READ_ONLY" });
-                  notify("تم تفعيل وضع المراقبة الآمنة فقط (READ-ONLY)", "info");
-                  reload();
-                }}
-                className={`hmi-btn ${plcCfg.operating_mode === "READ_ONLY" ? "hmi-btn-amber" : "hmi-btn-neutral"}`}
-              >
-                READ-ONLY مراقبة آمنة
-              </button>
-              <button
-                disabled={!canCfgPlc}
-                onClick={async () => {
-                  try {
-                    await apiPost("/api/plc/mode", { operating_mode: "CONTROL_ENABLED" });
-                    notify("تم تفعيل وضع التحكم الحي المعتمد (ONLINE CONTROL)", "success");
-                    reload();
-                  } catch (e: any) {
-                    notify(e.message, "error");
-                  }
-                }}
-                className={`hmi-btn ${
-                  plcCfg.operating_mode === "CONTROL_ENABLED" ? "hmi-btn-start" : "hmi-btn-neutral"
-                }`}
-              >
-                ONLINE CONTROL تحكم حي
-              </button>
-            </div>
-          </div>
-
-          {/* Safety sensor polarity (NC / NO) — commissioning of field devices */}
-          {canCfgPlc && (
-            <div className="scada-panel">
-              <div className="scada-panel-header">
-                <span>معايرة حساسات الأمان الميدانية (NC / NO)</span>
-                <span className="font-mono text-[10.5px] text-slate-400">
-                  {liveState?.data_quality === "LIVE" ? "قراءة حية" : "غير متصل"}
-                </span>
-              </div>
-              <div className="p-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                {[
-                  { sym: "CFG_ESTOP_NC", label: "مفتاح الطوارئ العام" },
-                  { sym: "CFG_OV_NC", label: "قواطع الحماية الحرارية" },
-                  { sym: "CFG_GATE_LS", label: "حساسات نهاية مشوار البوابات" },
-                ].map((row) => {
-                  const live = liveState?.data_quality === "LIVE";
-                  const isNC = live ? !!liveState?.values?.[row.sym] : null;
-                  return (
-                    <div
-                      key={row.sym}
-                      className="p-2.5 rounded bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#1E3146]"
-                    >
-                      <div className="font-bold">{row.label}</div>
-                      <div className="font-mono text-[11px] mt-1 mb-2 text-slate-400">
-                        النوع الحالي: {isNC === null ? "---" : isNC ? "NC (مغلق عادة)" : "NO (مفتوح عادة)"}
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          disabled={!live || liveState?.operating_mode !== "CONTROL_ENABLED" || isNC === true}
-                          onClick={async () => {
-                            try {
-                              await apiPost("/api/plc/command", {
-                                symbol: row.sym,
-                                value: true,
-                                confirmed_critical: false,
-                                command_token: `${row.sym}-${Date.now()}`,
-                              });
-                              notify(`تم ضبط ${row.label} على NC`, "success");
-                              reload();
-                            } catch (e: any) {
-                              notify(e.message, "error");
-                            }
-                          }}
-                          className="hmi-btn hmi-btn-neutral py-1 px-2.5 text-[11px]"
-                        >
-                          NC
-                        </button>
-                        <button
-                          disabled={!live || liveState?.operating_mode !== "CONTROL_ENABLED" || isNC === false}
-                          onClick={async () => {
-                            try {
-                              await apiPost("/api/plc/command", {
-                                symbol: row.sym,
-                                value: false,
-                                confirmed_critical: false,
-                                command_token: `${row.sym}-${Date.now()}`,
-                              });
-                              notify(`تم ضبط ${row.label} على NO`, "success");
-                              reload();
-                            } catch (e: any) {
-                              notify(e.message, "error");
-                            }
-                          }}
-                          className="hmi-btn hmi-btn-neutral py-1 px-2.5 text-[11px]"
-                        >
-                          NO
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 1-Click Ethernet Modbus TCP LAN Scanner */}
-          {canCfgPlc && (
-            <div className="scada-panel border-t-2 border-t-amber-400">
-              <div className="scada-panel-header">
-                <span>ماسح الشبكة الصناعية لاكتشاف وحدات الـ PLC المتصلة على السويتش (Ethernet Port 502 Scanner)</span>
-                <Radio className="w-4 h-4 text-amber-400" />
-              </div>
-              <div className="p-3 space-y-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <div>
-                    <label className="block mb-1 text-slate-400">نطاق الشبكة المحلية (Subnet)</label>
-                    <input
-                      dir="ltr"
-                      value={scanPrefix}
-                      onChange={(e) => setScanPrefix(e.target.value)}
-                      className="px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-slate-400">منفذ Modbus TCP</label>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={scanPort}
-                      onChange={(e) => setScanPort(e.target.value)}
-                      className="w-28 px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                  </div>
-                  <button
-                    disabled={scanning}
-                    onClick={async () => {
-                      setScanning(true);
-                      try {
-                        const res = await apiPost("/api/plc/scan-network", {
-                          subnet_prefix: scanPrefix,
-                          tcp_port: Number(scanPort),
-                        });
-                        setDiscoveredHosts(res.discovered || []);
-                        if (!res.discovered?.length) {
-                          notify(`لم يُعثر على وحدات مفتوحة على المنفذ ${scanPort} في النطاق ${res.subnet_prefix}.x`, "info");
-                        }
-                      } catch (e: any) {
-                        notify(e.message, "error");
-                      } finally {
-                        setScanning(false);
-                      }
-                    }}
-                    className="hmi-btn hmi-btn-amber py-2"
-                  >
-                    <Search className="w-4 h-4" />{" "}
-                    {scanning ? "جاري فحص 254 عنوان شبكي..." : "فحص الشبكة واكتشاف وحدات الـ PLC"}
-                  </button>
-                </div>
-
-                {discoveredHosts.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {discoveredHosts.map((h) => (
-                      <div
-                        key={h.ip_address}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded bg-emerald-500/15 border border-emerald-500/40 font-mono"
-                      >
-                        <span className="text-emerald-400 font-bold">
-                          ● {h.ip_address}:{h.tcp_port} ({h.rtt_ms} ms)
-                        </span>
-                        <button
-                          onClick={() => {
-                            setPlcCfg({ ...plcCfg, ip_address: h.ip_address, tcp_port: h.tcp_port });
-                            notify(`تم نسخ العنوان ${h.ip_address} إلى حقول الإعداد`, "success");
-                          }}
-                          className="hmi-btn hmi-btn-navy py-0.5 px-2 text-[11px]"
-                        >
-                          اعتماد هذا العنوان
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          </>}>
-          {(activate,inactive)=>(
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div className="lg:col-span-7 scada-panel">
-              <form onSubmit={e=>{e.preventDefault();activate()}}
-                className="p-3 space-y-3"
-              >
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block mb-1 text-slate-400">عنوان IP للـ PLC</label>
-                    <input
-                      dir="ltr"
-                      value={plcCfg.ip_address}
-                      onChange={(e) => setPlcCfg({ ...plcCfg, ip_address: e.target.value })}
-                      className="w-full px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                    {plcDefault && (
-                      <div className="mt-1 text-[10px] font-mono text-amber-500">
-                        الافتراضي المعتمد: {plcDefault.ip_address}:{plcDefault.tcp_port}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-slate-400">المنفذ TCP Port</label>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={plcCfg.tcp_port}
-                      onChange={(e) => setPlcCfg({ ...plcCfg, tcp_port: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-slate-400">Unit / Slave ID</label>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={plcCfg.unit_id}
-                      onChange={(e) => setPlcCfg({ ...plcCfg, unit_id: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-slate-400">معدل الاستقصاء Poll (ms)</label>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={plcCfg.poll_interval_ms}
-                      onChange={(e) => setPlcCfg({ ...plcCfg, poll_interval_ms: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-slate-400">ترتيب كلمات 32-bit</label>
-                    <select
-                      value={plcCfg.word_order_32bit}
-                      onChange={(e) => setPlcCfg({ ...plcCfg, word_order_32bit: e.target.value })}
-                      className="w-full px-2.5 py-1.5 rounded font-mono bg-slate-100 dark:bg-[#0B131D] border border-slate-300 dark:border-[#283D54]"
-                    >
-                      {["CDAB", "ABCD", "BADC", "DCBA"].map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={!canCfgPlc || inactive}
-                    onClick={async () => {
-                      const res = await apiPost("/api/plc/test-connection", plcCfg);
-                      setDiagResult(res);
-                    }}
-                    className="hmi-btn hmi-btn-neutral"
-                  >
-                    1. فحص الاتصال والقراءة التشخيصية
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canCfgPlc || inactive}
-                    onClick={async () => {
-                      const res = await apiPost("/api/plc/test-safe-write", {});
-                      if (res.ok) {
-                        notify(res.message_ar || "تم اجتياز فحص الكتابة الآمنة على وحدة التحكم بنجاح", "success");
-                        reload();
-                      } else {
-                        notify(res.error || "فشل فحص الكتابة", "error");
-                      }
-                    }}
-                    className="hmi-btn hmi-btn-amber"
-                  >
-                    2. اختبار الكتابة الآمنة على وحدة التحكم
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canCfgPlc || inactive}
-                    onClick={async () => {
-                      try {
-                        const res = await apiPost<any>("/api/plc/config/default", {});
-                        setPlcCfg({ ...plcCfg, ip_address: res.ip_address, tcp_port: res.tcp_port });
-                        notify(res.message_ar, "success");
-                        reload();
-                      } catch (e: any) {
-                        notify(e.message, "error");
-                      }
-                    }}
-                    className="hmi-btn hmi-btn-navy"
-                    title="يعيد عنوان وحدة التحكم إلى العنوان المعتمد في المصنع ويحفظه في قاعدة البيانات"
-                  >
-                    ضبط كإفتراضي {plcDefault ? `(${plcDefault.ip_address})` : ""}
-                  </button>
-                  <button type="submit" disabled={!canCfgPlc} className="hmi-btn hmi-btn-start">
-                    حفظ وتفعيل
-                  </button>
-                </div>
-
-                {diagResult && (
-                  <div
-                    className={`p-2.5 rounded font-mono text-[11px] ${
-                      diagResult.ok ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
-                    }`}
-                  >
-                    {diagResult.ok
-                      ? `تم الاتصال بوحدة التحكم ✓ | زمن الاستجابة: ${diagResult.latency_ms}ms | وزن الميزان الحي: ${diagResult.diagnostics?.live_weight_kg} kg`
-                      : `فشل الاتصال: ${diagResult.error}`}
-                  </div>
-                )}
-              </form>
-            </div>
-
-            <div className="lg:col-span-5 scada-panel overflow-hidden">
-              <div className="scada-panel-header">
-                <span>سجل تشخيص الاتصال الشبكي بوحدة التحكم</span>
-                <button
-                  onClick={async () => {
-                    try {
-                      await apiPost("/api/plc/comm-errors/clear", {});
-                      notify("تم تفريغ سجل أخطاء الاتصال التشخيصي", "success");
-                      reload();
-                    } catch (e: any) {
-                      notify(e.message, "error");
-                    }
-                  }}
-                  className="hmi-btn hmi-btn-neutral py-0.5 px-2"
-                >
-                  تفريغ السجل
-                </button>
-              </div>
-              <div className="p-3 text-[11.5px] border-b border-slate-200 dark:border-[#1E3146]">
-                حالة اعتماد الكتابة الآمنة:{" "}
-                <b className={plcCfg.safe_write_verified ? "text-emerald-400" : "text-amber-400"}>
-                  {plcCfg.safe_write_verified
-                    ? `معتمد (${plcCfg.safe_write_verified_at})`
-                    : "يُجرى تلقائياً عند أول اتصال ناجح — لا حاجة لتدخل يدوي"}
-                </b>
-              </div>
-              <div className="overflow-y-auto max-h-52">
-                <table className="w-full text-[11px]">
-                  <thead className="bg-[#032E47] text-white">
-                    <tr>
-                      <th className="px-2.5 py-1.5 text-right">التوقيت</th>
-                      <th className="px-2.5 py-1.5 text-right">الرسالة</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E3146]">
-                    {commErrors.length ? (
-                      commErrors.map((er, i) => (
-                        <tr key={i}>
-                          <td className="px-2.5 py-1.5 font-mono">{er.time}</td>
-                          <td className="px-2.5 py-1.5 font-mono text-red-400">{er.error}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={2} className="py-6 text-center text-emerald-400 font-bold">
-                          لا توجد أخطاء اتصال مسجلة ✓
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-          )}
-          </ProtocolPanel>
-        </div>
-      )}
-
 
       {/* 3. USERS, PASSWORDS, 8 RBAC ROLES & AUDIT TRAIL */}
       {subTab === "rbac" && hasPerm("user.manage") && (
@@ -1814,130 +1338,9 @@ export const EngineeringAdminView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 4. PLANT SETTINGS, OIL CALIBRATION & SHA-256 DATABASE BACKUP */}
+      {/* 4. PLANT SETTINGS & SHA-256 DATABASE BACKUP */}
       {subTab === "backup" && (
         <div className="space-y-3">
-          {/* ===== معايرة طلمبة الزيت: لتر/ثانية ← ثواني PLC + تأخير بدء الرش ===== */}
-          <div className="scada-panel">
-            <div className="scada-panel-header">
-              <span>معايرة طلمبة الزيت وتأخير بدء الرش (للمهندس فقط)</span>
-              <span className="text-[10.5px] font-normal opacity-80">
-                {oilCfg.updated_at ? `آخر معايرة: ${oilCfg.updated_at} — ${oilCfg.updated_by}` : "لم تُعاير بعد"}
-              </span>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const lps = Number(oilCfg.oil_pump_lps);
-                if (!(lps > 0)) {
-                  notify("معدل الطلمبة يجب أن يكون أكبر من صفر لتر/ثانية", "error");
-                  return;
-                }
-                setOilBusy(true);
-                try {
-                  const res = await apiPost<any>("/api/plc/oil-pump", {
-                    oil_pump_lps: lps,
-                    oil_start_delay_s: Number(oilCfg.oil_start_delay_s || 0),
-                    oil_density_kg_l: Number(oilCfg.oil_density_kg_l || 0.92),
-                    manual_add_tolerance_kg: Number(oilCfg.manual_add_tolerance_kg || 0),
-                    sample_liters: Number(oilCfg.sample_liters || 0),
-                  });
-                  notify(res.message_ar || "تم حفظ المعايرة", "success");
-                  reload();
-                } catch (e2: any) {
-                  notify(e2?.message || "تعذّر حفظ المعايرة", "error");
-                } finally {
-                  setOilBusy(false);
-                }
-              }}
-              className="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-2.5 items-end"
-            >
-              <div>
-                <label className="block mb-1 text-slate-400">معدل الطلمبة (لتر/ثانية)</label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  step="0.01"
-                  min="0.01"
-                  value={oilCfg.oil_pump_lps}
-                  onChange={(e) => setOilCfg({ ...oilCfg, oil_pump_lps: e.target.value })}
-                  className="field-input numeric w-full"
-                  title="من شهادة معايرة الطلمبة: كم لتر تضخ في الثانية"
-                />
-              </div>
-              <div>
-                <label className="block mb-1 text-slate-400">تأخير بدء الرش بعد بدء الخلط (ثانية)</label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  step="1"
-                  min="0"
-                  value={oilCfg.oil_start_delay_s}
-                  onChange={(e) => setOilCfg({ ...oilCfg, oil_start_delay_s: e.target.value })}
-                  className="field-input numeric w-full"
-                />
-              </div>
-              <div>
-                <label className="block mb-1 text-slate-400">كثافة الزيت (كجم/لتر)</label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  step="0.01"
-                  min="0.3"
-                  max="1.5"
-                  value={oilCfg.oil_density_kg_l}
-                  onChange={(e) => setOilCfg({ ...oilCfg, oil_density_kg_l: e.target.value })}
-                  className="field-input numeric w-full"
-                  title="تُستخدم لتحويل كمية الزيت من كيلوجرام إلى لتر"
-                />
-              </div>
-              <div>
-                <label className="block mb-1 text-slate-400">تسامح تحقق الإضافة اليدوية (± كجم)</label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  step="0.1"
-                  min="0"
-                  value={oilCfg.manual_add_tolerance_kg}
-                  onChange={(e) => setOilCfg({ ...oilCfg, manual_add_tolerance_kg: e.target.value })}
-                  className="field-input numeric w-full"
-                  title="إذا خرج الوزن المرصود عن هذا التسامح لا تُعتمد الإضافة اليدوية"
-                />
-              </div>
-              <div>
-                <label className="block mb-1 text-slate-400">كمية تجريبية (لتر)</label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  step="0.1"
-                  min="0"
-                  value={oilCfg.sample_liters}
-                  onChange={(e) => setOilCfg({ ...oilCfg, sample_liters: e.target.value })}
-                  className="field-input numeric w-full"
-                />
-              </div>
-              <div className="md:col-span-2 xl:col-span-5 flex flex-wrap items-center gap-3">
-                <div className="font-mono text-[12px] px-2.5 py-1.5 rounded-lg" style={{ background: "color-mix(in srgb, var(--ok) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--ok) 40%, var(--line))" }}>
-                  {Number(oilCfg.oil_pump_lps) > 0 && Number(oilCfg.sample_liters) > 0 ? (
-                    <>
-                      {Number(oilCfg.sample_liters).toFixed(1)} لتر ←{" "}
-                      <b>{Math.ceil(Number(oilCfg.sample_liters) / Number(oilCfg.oil_pump_lps))}</b> ثانية
-                      يُرسَل إلى PLC
-                    </>
-                  ) : (
-                    "أدخل معدل الطلمبة والكمية التجريبية لرؤية الثواني"
-                  )}
-                </div>
-                <button type="submit" disabled={oilBusy} className="hmi-btn hmi-btn-start py-1.5 px-3">
-                  {oilBusy ? "جارٍ الحفظ…" : "حفظ المعايرة وإرسال المدد إلى PLC"}
-                </button>
-                <span className="text-[10.5px] text-slate-500">
-                  المشغّل لا يعدّل هذه الأرقام — يرى فقط «X لتر وسيستغرق Y ثانية» في تفاصيل أمر الشغل.
-                </span>
-              </div>
-            </form>
-          </div>
-
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="scada-panel">
             <div className="scada-panel-header">إعدادات المصنع العامة والحدود التشغيلية</div>

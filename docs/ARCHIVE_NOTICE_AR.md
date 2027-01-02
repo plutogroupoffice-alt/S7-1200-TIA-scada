@@ -18,7 +18,6 @@
 | `docs/RELEASE_2_10_5_AR.md` | ما تغيّر في الإصدار الحالي (إصلاح مجاميع الجداول) |
 | `docs/RELEASE_2_10_4_AR.md` | شعار بلوتو جروب في صفحة الدخول |
 | `docs/RELEASE_2_10_3_AR.md` | السرينة الثانية `%Q1.0` — تعديلات وحدة التحكم والشاشة |
-| `docs/kinco/KINCO_TWO_SIRENS_PACK_AR.md` | تفصيل حزمة Kinco للسرينتين وحدود التحقق |
 | `docs/ROLE_SCREEN_TREES_FIVE_ROLES_AR.md` | الأدوار الخمسة والشاشات التي يراها كل دور |
 | `docs/TECHNICAL_ARCHITECTURE.md` | المعمارية الطبقات والمسارات |
 | `docs/USER_MANUAL_AR.md` | دليل المستخدم بحسابات الأدوار الخمسة |

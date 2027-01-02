@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from pluto_scada.config import DB_PATH, DEFAULT_PLC_IP, DEFAULT_PLC_PORT
+from pluto_scada.config import DB_PATH
 
 
 class Base(DeclarativeBase):
@@ -100,7 +100,7 @@ def run_schema_migrations(target_engine: Engine | None = None) -> int:
             (2, "Historian pipeline state persistence & simulation segregation indexes"),
             (3, "Admin credential escrow columns (password_vault, password_changed_at) on users"),
             (4, "PLC command event journal indexes"),
-            (5, f"PLC endpoint corrected to the installed controller at {DEFAULT_PLC_IP}:{DEFAULT_PLC_PORT}"),
+            (5, "PLC endpoint correction (legacy Modbus backend, retired)"),
             (6, "Spare parts & maintenance log, sales invoices/payments/returns, additive dosing snapshot"),
             (7, "Work-order technician & issuer, per-batch manual additive data entry, auto document codes"),
             (8, "Manual additive stock posting flags and batch weight data-quality flag"),
@@ -186,16 +186,6 @@ def run_schema_migrations(target_engine: Engine | None = None) -> int:
         ]
         for ver, desc in migrations:
             if ver > cur_ver:
-                if ver == 5:
-                    # One-time correction of the factory placeholder address (192.168.0.250)
-                    # to the controller actually installed on the line.
-                    conn.execute(
-                        text(
-                            "UPDATE plc_configurations SET ip_address = :new_ip, tcp_port = :port "
-                            "WHERE ip_address = '192.168.0.250'"
-                        ),
-                        {"new_ip": DEFAULT_PLC_IP, "port": DEFAULT_PLC_PORT},
-                    )
                 if ver == 6:
                     _ensure_column(conn, "batch_consumption", "dosing_type", "VARCHAR(30)")
                     _ensure_column(

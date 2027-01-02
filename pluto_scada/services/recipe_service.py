@@ -31,7 +31,7 @@ def _normalize_pricing_policy(policy: str | None) -> str:
 
 
 def _validate_and_prepare_items(
-    session: Session, items: list[dict[str, Any]], batch_size_kg: float, *, legacy_kinco: bool = False
+    session: Session, items: list[dict[str, Any]], batch_size_kg: float
 ) -> tuple[float, list[dict[str, Any]]]:
     if not items:
         raise ValueError("يجب أن تحتوي التركيبة على خامة واحدة على الأقل")
@@ -109,15 +109,12 @@ def _validate_and_prepare_items(
         )
 
     # Count effective dosing groups after card overrides, for both create and versioning.
-    for kind, label in (("AUTO_HOPPER", "خامات الخزانات"), ("MANUAL_ADD", "الإضافات اليدوية")):
+    # Hopper materials are mandatory (1..10 bins); manual additives are optional (0..10)
+    # — a hopper-only recipe runs on the dose line with no manual pause at all.
+    for kind, label, lo in (("AUTO_HOPPER", "خامات الخزانات", 1), ("MANUAL_ADD", "الإضافات اليدوية", 0)):
         count = sum(item["dosing_type"] == kind for item in prepared)
-        # Older Kinco clients also save a single hopper without a manual pause.
-        if legacy_kinco and kind == "MANUAL_ADD" and not count and sum(
-            item["dosing_type"] == "AUTO_HOPPER" for item in prepared
-        ) == 1:
-            continue
-        if not 1 <= count <= 10:
-            raise ValueError(f"عدد {label} يجب أن يكون من 1 إلى 10 لكل تركيبة (الحالي: {count})")
+        if not lo <= count <= 10:
+            raise ValueError(f"عدد {label} يجب أن يكون من {lo} إلى 10 لكل تركيبة (الحالي: {count})")
 
     return total_pct, prepared
 
@@ -140,9 +137,8 @@ def create_recipe(
     user_role: str,
     manufacturing_cost_per_ton: float = 0.0,
     pricing_policy: str | None = None,
-    legacy_kinco: bool = False,
 ) -> Recipe:
-    total_pct, prepared = _validate_and_prepare_items(session, items, batch_size_kg, legacy_kinco=legacy_kinco)
+    total_pct, prepared = _validate_and_prepare_items(session, items, batch_size_kg)
 
     # وجود أي سطر زيت/سائل في التركيبة يفعّل ضخ الزيت تلقائياً — حتى لو لم يُرسل الطلب ذلك
     has_oil_items = any(str(i.get("dosing_type") or "").upper() == "OIL_PUMP" for i in prepared)
@@ -228,7 +224,6 @@ def update_recipe_new_version(
     user_role: str,
     manufacturing_cost_per_ton: float | None = None,
     pricing_policy: str | None = None,
-    legacy_kinco: bool = False,
 ) -> Recipe:
     """
     Update recipe by creating a brand-new immutable RecipeVersion (version_no + 1).
@@ -237,7 +232,7 @@ def update_recipe_new_version(
     rec = session.get(Recipe, recipe_id)
     if rec is None:
         raise ValueError("التركيبة المطلوبة غير موجودة")
-    total_pct, prepared = _validate_and_prepare_items(session, items, batch_size_kg, legacy_kinco=legacy_kinco)
+    total_pct, prepared = _validate_and_prepare_items(session, items, batch_size_kg)
     has_oil_items = any(str(i.get("dosing_type") or "").upper() == "OIL_PUMP" for i in prepared)
     # 2.11.2 — نفس قاعدة الإصدار التأسيسي: لا بوابة إضافة يدوية بلا إضافات يدوية (الزيت ليس منها)
     has_manual_items = any(str(i.get("dosing_type") or "").upper() == "MANUAL_ADD" for i in prepared)

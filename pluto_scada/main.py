@@ -6,7 +6,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request
 from sqlalchemy import select
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -179,7 +179,6 @@ def system_runtime(ctx=Depends(get_current_user)):
         "uptime_s": round(max(0.0, time.monotonic() - _SERVER_STARTED_AT), 1),
         "operating_mode": runtime_instance.operating_mode,
         "data_quality": runtime_instance.compute_data_quality(),
-        "ws_clients": len(runtime_instance._ws_clients),
         "db_size_mb": db_size_mb,
         "plant_time": local_now().strftime("%Y-%m-%d %H:%M:%S"),
         "timezone": tz_label(),
@@ -282,55 +281,6 @@ async def disable_static_caching(request: Request, call_next):
     if request.url.path == "/":
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return resp
-
-
-def _ws_authorized(payload: dict) -> bool:
-    """A live-line socket needs an active user, a valid session and `scada.view`."""
-    from pluto_scada.db import engine as db_engine
-    from pluto_scada.db.models import User
-    from pluto_scada.services.session_service import get_session_id
-
-    try:
-        with db_engine.db_session() as s:
-            if str(payload.get("sid") or "") != get_session_id(s):
-                return False
-            user = s.scalar(select(User).where(User.id == int(payload["uid"]), User.is_active.is_(True)))
-            if user is None or user.role is None:
-                return False
-            return "scada.view" in {p.code for p in user.role.permissions}
-    except Exception:
-        get_logger("ws").exception("websocket authorization check failed")
-        return False
-
-
-def _ws_token_from_handshake(ws: WebSocket, query_token: str | None) -> tuple[str | None, str | None]:
-    """Prefer cookie or Sec-WebSocket-Protocol over URL query tokens (avoids URL logging)."""
-    cookie_tok = ws.cookies.get("pluto_token")
-    if cookie_tok:
-        return cookie_tok, None
-    proto_hdr = ws.headers.get("sec-websocket-protocol") or ""
-    for part in proto_hdr.split(","):
-        p = part.strip()
-        if p.startswith("pluto-auth."):
-            return p[len("pluto-auth.") :], p
-    return query_token, None
-
-
-@app.websocket("/ws/scada")
-async def scada_websocket(ws: WebSocket, token: str | None = None):
-    eff_tok, subproto = _ws_token_from_handshake(ws, token)
-    payload = decode_access_token(eff_tok) if eff_tok else None
-    if not payload or not _ws_authorized(payload):
-        await ws.close(code=4401)
-        return
-    await runtime_instance.register_ws(ws, subprotocol=subproto)
-    try:
-        while True:
-            await ws.receive_text()
-    except WebSocketDisconnect:
-        runtime_instance.unregister_ws(ws)
-    except Exception:
-        runtime_instance.unregister_ws(ws)
 
 
 if (WEB_DIR / "assets").exists():

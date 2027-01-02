@@ -42,7 +42,6 @@ from pluto_scada.services.inventory_service import consume_for_completed_batch, 
 from pluto_scada.services.production_service import (
     create_work_order,
     transition_work_order_status,
-    validate_and_dispatch_work_order_to_plc,
     work_order_sheet,
 )
 from pluto_scada.services.recipe_service import (
@@ -533,7 +532,6 @@ def add_recipe(
             manual_add_enabled=req.manual_add_enabled,
             status=req.status,
             items=[i.model_dump() for i in req.items],
-            legacy_kinco=not s7.profile.enabled,
             username=ctx.username,
             user_role=ctx.role_code,
             manufacturing_cost_per_ton=req.manufacturing_cost_per_ton,
@@ -566,7 +564,6 @@ def update_recipe(
             status=req.status,
             version_notes=req.version_notes,
             items=[i.model_dump() for i in req.items],
-            legacy_kinco=not s7.profile.enabled,
             username=ctx.username,
             user_role=ctx.role_code,
             manufacturing_cost_per_ton=req.manufacturing_cost_per_ton,
@@ -1368,29 +1365,6 @@ def change_wo_status(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-
-@router.post("/work-orders/{wo_id}/dispatch")
-async def dispatch_wo_to_plc(
-    wo_id: int,
-    force_redispatch: bool = False,
-    ctx: AuthContext = Depends(require_perm("workorder.dispatch")),
-    session: Session = Depends(get_db),
-):
-    try:
-        if s7.profile.enabled:
-            raise HTTPException(409, 'استخدم تفعيل على الشاشة — إرسال هذا الأمر خاص بخط Kinco')
-        return await validate_and_dispatch_work_order_to_plc(
-            session,
-            work_order_id=wo_id,
-            runtime=runtime_instance,
-            username=ctx.username,
-            user_role=ctx.role_code,
-            force_redispatch=force_redispatch,
-        )
-    except (ValueError, RuntimeError, PermissionError, ConnectionError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
 @router.get("/work-orders-active")
 def get_active_work_order(
     _ctx: AuthContext = Depends(require_any_perm("workorder.view", "batch.view", "scada.view")),
@@ -1478,9 +1452,6 @@ def get_current_batch(
             "active": False,
             "batch": None,
             "reason_ar": "لا توجد باتشة جارية على الخط حالياً",
-            # حالة وقفة الإضافة اليدوية تُرسل حتى بلا باتشة: الشاشة تعرض «لا انتظار»
-            # بدل فراغ، والوزن المرصود لا يُخترع.
-            "manual_add": runtime_instance.get_manual_add_public_state(),
         }
     return {
         "active": True,
@@ -1942,7 +1913,8 @@ def list_equipment(
     _ctx: AuthContext = Depends(require_any_perm("equipment.manage", "scada.view")),
     session: Session = Depends(get_db),
 ):
-    vals = runtime_instance.get_public_state().get("values", {})
+    # Live equipment state is shown on the Siemens synoptic, not this registry list.
+    vals: dict[str, Any] = {}
     rows = session.scalars(select(Equipment).order_by(Equipment.id)).all()
     return [
         {

@@ -7,7 +7,6 @@ starlette==1.10.0
 uvicorn[standard]==0.55.0
 sqlalchemy==2.1.9
 pydantic==2.14.4
-pymodbus==3.16.2
 openpyxl==3.1.5
 reportlab==5.1.2
 arabic-reshaper==3.1.0

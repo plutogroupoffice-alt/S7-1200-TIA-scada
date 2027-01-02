@@ -26,9 +26,9 @@ def items(raw, manual):
                  dosing_type='AUTO_HOPPER' if i<raw else 'MANUAL_ADD') for i in range(raw+manual)]
 
 
-@pytest.mark.parametrize('raw,manual',[(0,1),(1,0),(11,1),(1,11),(11,10),(10,11)])
+@pytest.mark.parametrize('raw,manual',[(0,1),(11,1),(1,11),(11,10),(10,11)])
 def test_invalid_count(db,raw,manual):
-    with pytest.raises(ValueError,match='من 1 إلى 10'):
+    with pytest.raises(ValueError,match='لكل تركيبة'):
         _validate_and_prepare_items(db,items(raw,manual),1000)
 
 
@@ -46,7 +46,7 @@ def test_create_and_revise(db):
     assert len(v2['base_materials'])==len(v2['manual_additives'])==10
     assert sum(i['kg_per_batch'] for i in v2['base_materials'])==490
     assert len(recipe_breakdown(db,rec.id,1)['base_materials'])==1
-    with pytest.raises(ValueError,match='من 1 إلى 10'):
+    with pytest.raises(ValueError,match='لكل تركيبة'):
         update_recipe_new_version(db,recipe_id=rec.id,items=items(10,11),**args)
     assert rec.current_version_no==2
 
@@ -59,13 +59,6 @@ def test_duplicate_and_unbalanced(db):
     with pytest.raises(ValueError,match='100%'):
         _validate_and_prepare_items(db,items(1,2)[:2],500)
 
-
-def test_old_kinco_request_without_manual_pause_does_not_relax_limits(db):
-    _validate_and_prepare_items(db,items(1,0),500,legacy_kinco=True)
-    with pytest.raises(ValueError):
-        _validate_and_prepare_items(db,items(2,0),500,legacy_kinco=True)
-    with pytest.raises(ValueError):
-        _validate_and_prepare_items(db,items(1,11),500,legacy_kinco=True)
 
 
 def test_s7_order_by_material_not_recipe_position(db, monkeypatch):

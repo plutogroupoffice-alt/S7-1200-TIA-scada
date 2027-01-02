@@ -48,7 +48,7 @@
 | `factory_name_en` / `factory_address` / `factory_phone` / `factory_tax_id` | PLUTO FEED MILL… / المنطقة الصناعية — مصر / — / — | ترويسة المستندات والفاتورة الضريبية |
 | `currency_symbol` | ج.م | كل الملبغ والتقارير المالية |
 | `vat_rate` | 0 | نسبة الضريبة الافتراضية على الفواتير |
-| `production_line_code` | LINE-1 (Kinco K606-24DR) | كود الخط في الباتشات والطباعة |
+| `production_line_code` | LINE-1 (وحدة التحكم السابقة) | كود الخط في الباتشات والطباعة |
 | `active_work_order_id` | 1 | أمر التشغيل النشط على الخط |
 | `approved_batch_weight_kg` | — | الوزن المعتمد للباتشة الجارية |
 | `manual_add_min_kg` | 0.5 | أقل زيادة وزن تُعتمد كإضافة يدوية (وإلا تُرفض) |

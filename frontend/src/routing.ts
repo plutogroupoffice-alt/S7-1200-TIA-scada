@@ -59,7 +59,7 @@ export const ROUTES: RouteDef[] = [
   { path: "maintenance", ws: "S16", title: "الصيانة" },
   { path: "oee", ws: "S4", title: "كفاءة الخط" },
   { path: "planning", ws: "S2", title: "تخطيط الإنتاج" },
-  { path: "system", ws: "F6", sub: "plc_net", title: "إدارة النظام" },
+  { path: "system", ws: "F6", title: "إدارة النظام" },
   { path: "records", ws: "S5", title: "السجلات والنسخ" },
 ];
 

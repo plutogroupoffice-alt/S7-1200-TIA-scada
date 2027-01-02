@@ -8,7 +8,6 @@ import {
   PLUTO_GROUP_MARK_URL,
   PLUTO_SALES_PHONE_DISPLAY,
   PLUTO_SALES_PHONE_TEL,
-  PlcPublicState,
   UserProfile,
   apiGet,
   apiPost,
@@ -93,32 +92,6 @@ function PlutoGroupLogo({ size = "md" }: { size?: "md" | "lg" }) {
  * (المبيعات داخل المخازن، قطع الغيار داخل المخازن، التخطيط وOEE داخل الهندسة).
  */
 import type { WorkstationKey } from "./routing";
-
-const DEFAULT_PLC_STATE: PlcPublicState = {
-  operating_mode: "READ_ONLY",
-  connected: false,
-  data_quality: "DISCONNECTED",
-  last_poll_utc: null,
-  active_work_order_id: null,
-  active_operator_name: "-",
-  plc: {
-    ip_address: "192.168.0.252",
-    tcp_port: 502,
-    unit_id: 1,
-    protocol: "MODBUS_TCP",
-    latency_ms: 0,
-    avg_latency_ms: 0,
-    total_polls: 0,
-    failed_polls: 0,
-    reconnect_count: 0,
-    last_error: null,
-  },
-  pipeline: { hopper_batch_id: null, mixer_batch_id: null },
-  active_alarms: [],
-  live_trend: [],
-  values: {},
-  unavailable_outputs: [],
-};
 
 /**
  * Control-room function-key definitions.
@@ -302,7 +275,6 @@ export const WORKSTATION_DEFS: Array<{
     perms: ["plc.configure", "user.manage", "system.settings"],
     hotkey: "F6",
     subItems: [
-      { key: "f6-net", title: "اتصال خط الإنتاج", hint: "اتصال وحدة التحكم وماسح الشبكة", subTab: "plc_net", perm: "plc.configure" },
       { key: "f6-rbac", title: "المستخدمون والصلاحيات", hint: "المستخدمون والأدوار الخمسة وسجل التدقيق", subTab: "rbac", perm: "user.manage" },
       { key: "f6-identity", title: "بيانات المصنع", hint: "بيانات المصنع والترويسة المطبوعة", subTab: "identity", perm: "system.settings" },
       { key: "f6-backup", title: "الإعدادات والنسخ الاحتياطي", hint: "إعدادات المصنع ومعايرة الزيت والنسخ الاحتياطي", subTab: "backup", perm: "system.settings" },
@@ -371,7 +343,6 @@ export const App: React.FC = () => {
   const [navExpanded, setNavExpanded] = useState<Record<string, boolean>>({});
   const [receiptPreset, setReceiptPreset] = useState<Record<string,string>>();
   useEffect(() => { if (workstation !== "S14") setReceiptPreset(undefined); }, [workstation]);
-  const [plcState, setPlcState] = useState<PlcPublicState>(DEFAULT_PLC_STATE);
   // ثيم التطبيق واحد دائماً (ثيم شاشة الخط الحي) — لا فاتح/غامق/حسب النظام بعد اليوم
 
   const [clock, setClock] = useState<string>(() =>
@@ -469,7 +440,7 @@ export const App: React.FC = () => {
       const timeout=window.setTimeout(()=>currentRequest.abort(),3000);
       try {
         const current=await apiRequest<LineEndpoint>('GET','/api/plc/active-endpoint',undefined,currentRequest.signal);
-        if(!currentRequest.signal.aborted && typeof current?.siemens==='boolean')setEndpoint(current);
+        if(!currentRequest.signal.aborted)setEndpoint(current);
       } catch { /* A failed refresh isn't a configuration change. F1 ages its own readings. */ }
       finally{window.clearTimeout(timeout)}
     }
@@ -520,12 +491,8 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // 2.11.0 — اتصال واحد لكل النوافذ: هذه النافذة إمّا القائدة (تملك WebSocket
-  // وPoll) أو تابعة تستقبل الحالة من القائدة عبر windowBus. لا اتصالات مكرّرة.
+  // نبض الأحداث الحية (MES) لكل نافذة — حالة خط S7 تقرأها شاشة الخط الحية (F1)
   const link = useScadaLink(!!user);
-  useEffect(() => {
-    if (link.state) setPlcState(link.state as PlcPublicState);
-  }, [link.state]);
   useEffect(() => {
     setLiveStatus(link.live);
   }, [link.live]);
@@ -829,7 +796,7 @@ export const App: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-[10.5px] font-mono opacity-75">
-              <span>KINCO K606-24DR · MODBUS TCP</span>
+              <span>SIEMENS S7-1200 · S7 PROTOCOL</span>
               <span>LINE-01 CONTROL ROOM</span>
             </div>
           </div>
@@ -963,7 +930,7 @@ export const App: React.FC = () => {
               className="flex items-center justify-between text-[10px] font-mono pt-2"
               style={{ borderTop: "1px solid var(--line)", color: "var(--text-muted)" }}
             >
-              <span>KINCO K606-24DR · MODBUS TCP</span>
+              <span>SIEMENS S7-1200 · S7 PROTOCOL</span>
               <span dir="ltr" title="للتواصل والمبيعات">{PLUTO_CREDIT_LINE}</span>
             </div>
           </div>
@@ -975,9 +942,6 @@ export const App: React.FC = () => {
   // ===========================================================================
   // AUTHENTICATED INDUSTRIAL CONTROL-ROOM WORKSTATION SHELL
   // ===========================================================================
-  const dq = plcState.data_quality;
-  const vals = plcState.values || {};
-  const unackedCount = (plcState.active_alarms || []).filter((a) => !a.acknowledged && a.alarm_code !== 'FLT_ESTOP').length; // إنذار زر الطوارئ شرط تشغيل لا يُقرّ فلا يُحتسب
 
   // كل ما تملكه صلاحياته (الخادم سيفرضها على أي حال). العرض يُوحِّد العنوان
   // حتى لا يظهر نفس البيان مرتين إذا أضيف تعريف مكرر بالخطأ في المستقبل.
@@ -1033,30 +997,20 @@ export const App: React.FC = () => {
             {activeSubTitle ? ` · ${activeSubTitle}` : ""}
           </span>
           <span className="kiosk-spacer" />
+          {workstation === "F1" && (
           <span
             className={`kiosk-chip ${
-              dq === "LIVE" ? "is-ok" : dq === "STALE" || dq === "CACHED" ? "is-warn" : "is-bad"
+              displayS7Quality === "LIVE" ? "is-ok" : displayS7Quality === "STALE" || displayS7Quality === "PARTIAL" ? "is-warn" : "is-bad"
             }`}
-            title={`جودة البيانات: ${dq}${link.leader ? " · هذه النافذة هي التي تحمل الاتصال" : " · النافذة تابعة"}`}
+            title={`جودة بيانات S7: ${displayS7Quality}`}
           >
-            <Radio className="w-3 h-3" />
-            {dq === "LIVE" ? "متصل" : dq === "STALE" || dq === "CACHED" ? "بيانات مؤقتة" : "غير متصل"}
+            <Radio className="w-3.5 h-3.5" />
+            {displayS7Quality === "LIVE" ? "S7 متصل" : displayS7Quality === "STALE" || displayS7Quality === "PARTIAL" ? "S7 · قراءة ناقصة" : "S7 غير متصل"}
           </span>
+          )}
           <span className={`kiosk-chip ${liveStatus === "live" ? "is-ok" : liveStatus === "paused" ? "is-bad" : "is-warn"}`}>
             {liveStatus === "live" ? "لحظي" : liveStatus === "paused" ? "متوقف" : "ربط…"}
           </span>
-          {unackedCount > 0 && (
-            <button
-              className="kiosk-chip is-bad anim-fault-blink"
-              onClick={() => {
-                setWorkstation("F5");
-                setNavSub({ ws: "F5", sub: "alarms" });
-              }}
-              title="إنذارات لم تُقرّ — اضغط للانتقال إلى شاشة الإنذارات"
-            >
-              <AlertOctagon className="w-3 h-3" /> {unackedCount} غير مُقرّ
-            </button>
-          )}
           <span className="kiosk-chip kiosk-clock">{clock}</span>
           <button
             className="kiosk-chip"
@@ -1099,72 +1053,17 @@ export const App: React.FC = () => {
                   {factory.name_ar}
                 </span>
                 {endpoint && (
-                  <span className="font-mono text-[9.5px] text-white/60 shrink-0">· <bdi dir="ltr">{factory.line_code?.split(' (')[0] || 'LINE-1'} ({endpoint.siemens?'Siemens S7-1200':'Kinco K606'})</bdi></span>
+                  <span className="font-mono text-[9.5px] text-white/60 shrink-0">· <bdi dir="ltr">{factory.line_code?.split(' (')[0] || 'LINE-1'} (Siemens S7-1200)</bdi></span>
                 )}
               </div>
             )}
           </div>
 
-          {endpoint?.siemens && <span className="rounded border border-cyan-600 px-2 py-1 font-mono text-xs" dir="ltr">S7 · {endpoint.ip}:{endpoint.port}</span>}
-          {workstation !== "F1" && endpoint && !endpoint.siemens && (hasPerm("scada.view") || hasPerm("plc.configure")) && <div className="hidden md:flex items-center gap-2 text-[11px] font-mono">
-            {/* PLC Link Quality Module */}
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-bold ${
-                dq === "LIVE"
-                  ? "bg-emerald-400/30 border-emerald-300 text-emerald-100"
-                  : dq === "STALE" || dq === "CACHED"
-                  ? "bg-amber-400/30 border-amber-300 text-amber-100"
-                  : "bg-red-400/30 border-red-300 text-red-100"
-              }`}
-            >
-              <Radio className="w-3.5 h-3.5" />
-              {dq === "LIVE" ? "PLC متصل" : dq === "STALE" || dq === "CACHED" ? "PLC بيانات مؤقتة" : "PLC غير متصل"}
-            </span>
-
-            {/* Endpoint + RTT */}
-            <span className="px-2.5 py-1 rounded-full text-white/90" style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.24)" }}>
-              اتصال PLC · {endpoint.ip}:{endpoint.port} · زمن الاستجابة {dq === "LIVE" ? `${plcState.plc?.latency_ms || 0}ms` : "—"}
-            </span>
-
-            {/* Authority Keyswitch */}
-            <span
-              className={`px-2.5 py-1 rounded border font-bold ${
-                plcState.operating_mode === "CONTROL_ENABLED"
-                  ? "bg-emerald-400/30 border-emerald-300 text-emerald-100"
-                  : "bg-amber-400/30 border-amber-300 text-amber-100"
-              }`}
-              title={
-                plcState.mode_reason_ar ||
-                "الوضع يتبع حالة الاتصال تلقائياً: متصل = تحكم كامل، منقطع = مراقبة فقط"
-              }
-            >
-              <Shield className="w-3 h-3 inline mr-1" />
-              {plcState.operating_mode === "CONTROL_ENABLED" ? "تحكم مسموح ●" : "مراقبة فقط ○"}
-            </span>
-
-            {/* Cycle State */}
-            <span className="px-2.5 py-1 rounded-full text-white/90" style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.24)" }}>
-              {dq === "LIVE"
-                ? `${vals.AUTO_MODE ? "تلقائي" : "يدوي"} · ${vals.SYS_RUN ? "يعمل" : "متوقف"} · باتش ${
-                    vals.DONE_BCH_CNT || vals.BATCH_COUNT || 0
-                  }/${vals.REQ_BATCH_SP || 0}`
-                : "في الانتظار"}
-            </span>
-          </div>}
+          {endpoint && <span className="rounded border border-cyan-600 px-2 py-1 font-mono text-xs" dir="ltr">S7 · {endpoint.ip}:{endpoint.port}</span>}
         </div>
 
         {/* Right Controls: Alarm Horn, Clock, Theme, Operator, Logout */}
         <div className="flex items-center gap-2 text-xs">
-          {plcState.active_alarms.length > 0 && permittedWorkstations.some((w) => w.key === "F5") && (
-            <button
-              onClick={() => setWorkstation("F5")}
-              className="hmi-btn hmi-btn-stop py-1 px-2.5 anim-fault-blink font-mono"
-            >
-              <AlertOctagon className="w-3.5 h-3.5" /> ALARMS ({plcState.active_alarms.length}
-              {unackedCount > 0 ? ` / ${unackedCount} UNACK` : ""})
-            </button>
-          )}
-
           {(hasPerm("scada.view") || hasPerm("alarm.view")) && <button
             onClick={() => setHornMuted(!hornMuted)}
             className="p-1.5 rounded-xl text-white/90 transition-colors" style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.24)" }}
@@ -1419,12 +1318,9 @@ export const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             {(hasPerm("scada.view") || hasPerm("plc.configure")) && <span className="ui-chip ui-chip-info min-w-[128px] justify-center whitespace-nowrap transition-colors duration-300">
-              <span className="w-1.5 h-1.5 rounded-full transition-colors duration-300" style={{ background: endpoint?.siemens && workstation==='F1' && displayS7Quality!=='LIVE'?'#fbbf24':'var(--ok)' }} />
-              {endpoint?.siemens ? (workstation==='F1' ? ({LIVE:'S7 متصل',STALE:'S7 · انتظار تحديث',PARTIAL:'S7 · قراءة ناقصة',DISCONNECTED:'S7 · لا توجد قراءة'}[displayS7Quality]) : 'Siemens S7') : plcState.data_quality === "LIVE" ? "الخط متصل" : plcState.data_quality}
+              <span className="w-1.5 h-1.5 rounded-full transition-colors duration-300" style={{ background: workstation==='F1' && displayS7Quality!=='LIVE'?'#fbbf24':'var(--ok)' }} />
+              {workstation==='F1' ? ({LIVE:'S7 متصل',STALE:'S7 · انتظار تحديث',PARTIAL:'S7 · قراءة ناقصة',DISCONNECTED:'S7 · لا توجد قراءة'}[displayS7Quality]) : 'Siemens S7-1200'}
             </span>}
-            <span className="ui-chip" title={link.leader ? "هذه النافذة تحمل الاتصال" : "نافذة تابعة — تستقبل الحالة من النافذة القائدة"}>
-              {link.leader ? "Q" : "T"} · {link.peers + 1}
-            </span>
             <span className="ui-chip">{clock}</span>
             {/* 2.11.0 — فتح الشاشة الحالية في نافذة مستقلة على شاشة أخرى */}
             <button
@@ -1448,12 +1344,12 @@ export const App: React.FC = () => {
         </div>
         {workstation === "F1" && (
           <LiveLine factory={factory} manage={hasPerm("workorder.manage")} dispatch={hasPerm("workorder.view") && (hasPerm("workorder.dispatch") || hasPerm("workorder.manage"))} onLink={setS7Quality} control={hasPerm("scada.control")} configureTanks={hasPerm("plc.configure") || hasPerm("scada.control")} canToggleTags={hasPerm("plc.configure")} notify={notify} endpoint={endpoint}
-            setup={hasPerm("plc.configure") ? () => {setF6SubTab("plc_net"); setWorkstation("F6")} : undefined}
+            setup={hasPerm("plc.configure") ? () => setWorkstation("F6") : undefined}
           />
         )}
         {workstation === "F2" && (
           <ProductionMesView
-            mode="F2_PRODUCTION" siemens={endpoint?.siemens}
+            mode="F2_PRODUCTION"
             forcedSubTab={navSub?.ws === "F2" ? navSub.sub : undefined}
             hasPerm={hasPerm}
             notify={notify}
@@ -1541,7 +1437,6 @@ export const App: React.FC = () => {
           <TodayView
             notify={notify}
             hasPerm={hasPerm}
-            plcState={plcState}
             userName={user.full_name}
             roleCode={user.role_code}
             groupTitle={groupTitle(userGroup)}

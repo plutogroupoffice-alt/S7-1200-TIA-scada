@@ -48,7 +48,7 @@ hiddenimports = [
 ]
 
 # Third-party packages that ship data files or import modules dynamically.
-for _pkg in ("snap7", "uvicorn", "pymodbus", "arabic_reshaper", "bidi", "reportlab", "openpyxl"):
+for _pkg in ("snap7", "uvicorn", "arabic_reshaper", "bidi", "reportlab", "openpyxl"):
     _d, _b, _h = collect_all(_pkg)
     datas += _d
     binaries += _b

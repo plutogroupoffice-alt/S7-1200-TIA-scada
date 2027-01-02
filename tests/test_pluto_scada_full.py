@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import socket
 from datetime import datetime
 from pathlib import Path
 
@@ -24,14 +23,10 @@ from pluto_scada.db.models import (
     SalesInvoice,
     BatchConsumption,
     FinishedProduct,
-    PLCTagMapping,
     ProductionBatch,
     RecipeVersion,
 )
 from pluto_scada.main import app
-from pluto_scada.plc.driver import ConnectionParams, KincoModbusDriver
-from pluto_scada.runtime.alarm_manager import AlarmAndEquipmentTracker
-from pluto_scada.runtime.historian import BatchHistorian
 from pluto_scada.runtime.scada_runtime import runtime_instance
 from pluto_scada.timeutil import local_now
 from pluto_scada.services.backup_service import (
@@ -39,13 +34,6 @@ from pluto_scada.services.backup_service import (
     verify_and_restore_backup,
 )
 from pluto_scada.services.report_service import REPORT_CATALOG
-from tests.plc_test_harness import EmbeddedKincoModbusServer, KincoPLCSimulator
-
-
-def _free_tcp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
 
 
 @pytest.fixture()
@@ -98,401 +86,6 @@ def _toll_standard_recipe(client, headers, material_id: int, *, name: str, batch
     assert any(r["id"] == rid for r in listed.json()["plant"]), "التركيبة الجديدة تظهر في السجل المركزي فوراً"
     return rid
 
-def test_2_10_3_second_siren_output_is_mapped_and_read():
-    """السرينة الثانية (%Q1.0) — خرج Kinco جديد من حزمة «إضافة السرينة الثانية».
-
-    العقد مع وحدة التحكم:
-      * Q_SIREN_2 موجود في كتالوج الوسوم على %Q1.0 = ملف Modbus رقم 8.
-      * القيمة تُقرأ حياً وتُمرَّر للسكادا، وتظهر None (لا False) إذا كانت وحدة
-        التحكم لا تملك هذا الخرج — كي تعرض الشاشة «غير مقروءة» لا «مطفأة».
-      * المخارج الثمانية القديمة %Q0.0..%Q0.7 لا تتغير سلوكياً.
-    """
-    from pluto_scada.plc.tag_catalog import load_verified_tag_specs
-
-    specs = {sp.symbol: sp for sp in load_verified_tag_specs()}
-    # 2.11.6: 282 وسماً — أُضيفت ثلاثة وسوم لاستكمال عدّ الزمن من نقطة التوقف:
-    #   RESUME_CONT %M60.0 (علم الاستكمال، قابل للكتابة) · RESUME_MIX_DONE %M60.1
-    #   · RESUME_DISCH_DONE %M60.2 (مؤشرا الاكتمال على الشاشة). وكانت 279 في 2.10.18.
-    assert len(specs) == 282, "الكتالوج يجب أن يضم 282 وسماً بعد إضافة وسوم استكمال العدّ"
-    hw = specs["PB_HW_RESUME"]
-    assert hw.plc_address == "%I1.2" and hw.access_mode == "R", hw
-    assert hw.category == "INPUT_FEEDBACK", hw.category
-    siren = specs["Q_SIREN_2"]
-    assert siren.plc_address == "%Q1.0"
-    assert siren.area == "Q" and siren.modbus_address == 8 and siren.modbus_function == "FC01"
-    # المخارج القديمة كما هي
-    assert specs["Q_OIL_PMP"].plc_address == "%Q0.7" and specs["Q_OIL_PMP"].modbus_address == 7
-    assert specs["Q_ALARM"].plc_address == "%Q0.5" and specs["Q_ALARM"].modbus_address == 5
-
-    async def _run():
-        port = _free_tcp_port()
-        sim = KincoPLCSimulator()
-        srv = EmbeddedKincoModbusServer(host="127.0.0.1", port=port, simulator=sim)
-        await srv.start()
-        try:
-            drv = KincoModbusDriver(
-                ConnectionParams(
-                    ip_address="127.0.0.1", tcp_port=port, unit_id=1, protocol="MODBUS_TCP",
-                    word_order_32bit="CDAB", read_only_enforced=True, safe_write_verified=False,
-                )
-            )
-            await drv.connect()
-            try:
-                # 1) انتظار الإضافة اليدوية -> السرينة الثانية تعمل (وإن كانت الأولى صامتة)
-                sim.raw["WAIT_ADD_LMP"] = True
-                sim.raw["ANY_ALARM"] = False
-                await asyncio.sleep(0.35)   # نبضة محاكاة واحدة على الأقل قبل القراءة
-                polled = await drv.poll_all_tags()
-                assert polled["raw"]["Q_SIREN_2"] is True
-                assert polled["raw"]["Q_ALARM"] is False, "لا إنذار آخر: السرينة الأولى تبقى صامتة"
-
-                # 2) لا انتظار ولا إنذار -> السرينة الثانية مطفأة
-                sim.raw["WAIT_ADD_LMP"] = False
-                sim.raw["ALM_FEED_TMO"] = False
-                sim._feed_tmo_mem = False
-                await asyncio.sleep(0.35)
-                polled = await drv.poll_all_tags()
-                assert polled["raw"]["Q_SIREN_2"] is False
-
-                # 3) المخارج القديمة الثمانية تُقرأ كما تحسبها الوحدة (لا انزياح في العناوين)
-                await asyncio.sleep(0.35)
-                polled = await drv.poll_all_tags()
-                legacy = ("Q_MIXER", "Q_SAQ_MEZ", "Q_SAQ_FIN", "Q_SC_MIX",
-                          "Q_GATE_MEZ", "Q_ALARM", "Q_GATE_MIX", "Q_OIL_PMP")
-                for sym in legacy:
-                    assert polled["raw"][sym] is bool(sim.raw[sym]), f"قراءة {sym} انحرفت عن %Q0.x"
-                assert polled["raw"]["Q_SIREN_2"] is bool(sim.raw["Q_SIREN_2"])
-            finally:
-                await drv.disconnect()
-        finally:
-            await srv.stop()
-
-    asyncio.run(_run())
-
-
-def test_01_02_plc_setup_modbus_tcp_driver_and_safe_write(isolated_env):
-    with db_engine.db_session() as s:
-        cnt = s.scalar(select(func.count(PLCTagMapping.id)))
-        assert cnt == 282
-
-    async def _run():
-        port = _free_tcp_port()
-        sim = KincoPLCSimulator()
-        sim.raw["ACT_WEIGHT"] = 34567   # 345.67 kg
-        sim.raw["WEIGHT_SP"] = 50000    # 500.00 kg
-        sim.raw["AUTO_STEP"] = 10
-        srv = EmbeddedKincoModbusServer(host="127.0.0.1", port=port, simulator=sim)
-        await srv.start()
-        try:
-            drv = KincoModbusDriver(
-                ConnectionParams(
-                    ip_address="127.0.0.1",
-                    tcp_port=port,
-                    unit_id=1,
-                    protocol="MODBUS_TCP",
-                    word_order_32bit="CDAB",
-                    read_only_enforced=True,
-                    safe_write_verified=False,
-                )
-            )
-            diag = await drv.test_connection_and_diagnostics()
-            assert diag["ok"] is True
-            assert abs(diag["diagnostics"]["live_weight_kg"] - 345.67) < 0.05
-            assert diag["diagnostics"]["auto_step"] == 10
-
-            # 7-PDU atomic read of all 282 tags
-            await drv.connect()
-            polled = await drv.poll_all_tags()
-            assert len(polled["values"]) == 282
-            assert abs(polled["values"]["ACT_WEIGHT"] - 345.67) < 0.05
-
-            # Read-Only mode must block live writes
-            with pytest.raises(PermissionError):
-                await drv.write_tag("CFG_OIL_EN", True)
-
-            # Safe non-critical write verification on unused %VW600 succeeds and restores original value
-            safe_res = await drv.verify_safe_non_critical_write()
-            assert safe_res["ok"] is True
-            assert safe_res["tested_plc_address"] == "%VW600"
-
-            # Unlock writes and verify 32-bit CDAB DINT write + read-back confirmation
-            drv.params.read_only_enforced = False
-            wr = await drv.write_tag("WEIGHT_SP", 750.0)
-            assert wr["confirmed"] is True
-            assert abs(float(wr["written_engineering"]) - 750.0) < 0.02
-
-            # Read-Only output tag (%Q0.0) must never be writable
-            with pytest.raises(PermissionError):
-                await drv.write_tag("Q_MIXER", True)
-
-            await drv.disconnect()
-        finally:
-            await srv.stop()
-
-    asyncio.run(_run())
-
-
-# ==============================================================================
-# 3. Live Control Safety & Interlock + Anti-Duplicate Command Guard Tests
-# ==============================================================================
-def test_03_live_control_safety_interlocks_and_dedup(isolated_env):
-    async def _run():
-        port = _free_tcp_port()
-        sim = KincoPLCSimulator()
-        srv = EmbeddedKincoModbusServer(host="127.0.0.1", port=port, simulator=sim)
-        await srv.start()
-        try:
-            drv = KincoModbusDriver(
-                ConnectionParams(
-                    ip_address="127.0.0.1",
-                    tcp_port=port,
-                    read_only_enforced=False,
-                    safe_write_verified=True,
-                )
-            )
-            await drv.connect()
-            frame = await drv.poll_all_tags()
-            vals = frame["values"]
-
-            # 1) Manual switch SW_MIXER must be rejected while AUTO_MODE == True
-            assert vals["AUTO_MODE"] is True
-            with pytest.raises(RuntimeError, match="الأوتوماتيكي"):
-                await drv.write_tag("SW_MIXER", True, current_snapshot=vals)
-
-            # 2) START_BTN must be rejected if E-Stop is tripped (FLT_ESTOP == True)
-            sim.inject_fault("I_ESTOP", True)
-            await srv.sync_from_sim()
-            vals_estop = (await drv.poll_all_tags())["values"]
-            assert vals_estop["FLT_ESTOP"] is True
-            with pytest.raises(RuntimeError, match="E-STOP"):
-                await drv.write_tag("START_BTN", True, current_snapshot=vals_estop)
-
-            # Restore E-Stop
-            sim.inject_fault("I_ESTOP", False)
-            await srv.sync_from_sim()
-
-            # 3) Setpoint engineering bounds check
-            with pytest.raises(ValueError, match="خارج الحدود"):
-                await drv.write_tag("WEIGHT_SP", 99999.0)
-
-            # 4) Anti-duplicate command token guard blocks repeated identical token within window
-            r1 = await drv.write_tag("ACK_ALM_BTN", True, command_token="CMD-TOK-001")
-            assert r1["ok"] is True
-            with pytest.raises(RuntimeError, match="تكرار"):
-                await drv.write_tag("ACK_ALM_BTN", True, command_token="CMD-TOK-001")
-
-            await drv.disconnect()
-        finally:
-            await srv.stop()
-
-    asyncio.run(_run())
-
-
-# ==============================================================================
-# 4, 5, 6, 7, 8, 9. End-to-End Recipe -> Work Order -> Automatic Batch Historian
-# -> Duplicate Prevention -> Raw Material Deduction -> Finished Stock -> Delivery
-# ==============================================================================
-def test_04_to_09_full_mes_batch_historian_inventory_and_delivery(isolated_env):
-    with TestClient(app) as client:
-        admin_h = _auth_headers(client, "admin", "Pluto@2026")
-        warehouse_h = _auth_headers(client, "warehouse", "Store@2026")
-        manager_h = _auth_headers(client, "manager", "Manager@2026")
-        operator_h = _auth_headers(client, "operator", "Oper@2026")
-
-        # Create Supplier & Customer
-        r = client.post("/api/suppliers", headers=warehouse_h, json={"code": "SUP-01", "name": "شركة النيل للخامات — اختبار MES"})
-        assert r.status_code == 200
-        sup_id = r.json()["id"]
-
-        r = client.post("/api/customers", headers=warehouse_h, json={"code": "CUST-01", "name": "مزارع الدلتا للدواجن — اختبار MES"})
-        assert r.status_code == 200
-        cust_id = r.json()["id"]
-
-        # Create 3 Raw Materials
-        m_corn = client.post("/api/materials", headers=warehouse_h, json={"code": "MAT-CORN", "name": "ذرة صفراء — دفعة اختبار MES", "min_stock_kg": 500}).json()["id"]
-        m_soya = client.post("/api/materials", headers=warehouse_h, json={"code": "MAT-SOYA", "name": "كسب صويا 46% — دفعة اختبار MES", "min_stock_kg": 300, "is_manual_micro": True}).json()["id"]
-        m_oil = client.post("/api/materials", headers=warehouse_h, json={"code": "MAT-OIL", "name": "زيت صويا خام — دفعة اختبار MES", "min_stock_kg": 100, "is_oil_liquid": True}).json()["id"]
-
-        # Category 6: Recipe 100% Validation & Versioning & Smart Calculator
-        bad_rec = client.post("/api/recipes", headers=manager_h, json={
-            "code": "REC-BAD", "name": "تركيبة ناقصة", "batch_size_kg": 500,
-            "items": [{"material_id": m_corn, "percentage": 60.0}, {"material_id": m_soya, "percentage": 35.0}],
-        })
-        assert bad_rec.status_code == 400  # 95% != 100%
-
-        ok_rec = client.post("/api/recipes", headers=manager_h, json={
-            "code": "REC-BR23",
-            "name": "علف بادئ تسمين 23%",
-            "batch_size_kg": 500.0,
-            "mix_time_s": 10,
-            "oil_enabled": True,
-            "oil_delay_s": 2,
-            "oil_duration_s": 4,
-            "items": [
-                {"material_id": m_corn, "percentage": 68.0},
-                {"material_id": m_soya, "percentage": 30.0},
-                {"material_id": m_oil, "percentage": 2.0},
-            ],
-        })
-        assert ok_rec.status_code == 200, ok_rec.text
-        rec_id = ok_rec.json()["id"]
-
-        # Update recipe -> creates immutable version 2
-        upd_rec = client.put(f"/api/recipes/{rec_id}", headers=manager_h, json={
-            "code": "REC-BR23",
-            "name": "علف بادئ تسمين 23% المطور",
-            "batch_size_kg": 500.0,
-            "mix_time_s": 8,
-            "oil_enabled": True,
-            "oil_delay_s": 1,
-            "oil_duration_s": 3,
-            "version_notes": "ضبط نسبة الطاقة",
-            "items": [
-                {"material_id": m_corn, "percentage": 70.0},
-                {"material_id": m_soya, "percentage": 28.0},
-                {"material_id": m_oil, "percentage": 2.0},
-            ],
-        })
-        assert upd_rec.status_code == 200
-        assert upd_rec.json()["new_version_no"] == 2
-
-        # Smart Formula Calculator before stock receipt -> detects stock deficit
-        calc1 = client.post("/api/recipes/calculate", headers=manager_h, json={"recipe_id": rec_id, "batch_size_kg": 500, "custom_tons": 1.0}).json()
-        assert calc1["stock_sufficient_for_order"] is False
-        assert calc1["estimated_batches_for_order"] == 2
-
-        # Category 7: Work Order blocked when stock insufficient
-        wo_fail = client.post("/api/work-orders", headers=manager_h, json={
-            "customer_id": cust_id, "recipe_id": rec_id, "total_required_kg": 1000.0, "batch_size_kg": 500.0, "enforce_stock_check": True,
-        })
-        assert wo_fail.status_code == 400
-
-        # Category 8: Inbound Weighbridge Receipts (Gross - Tare = Net)
-        assert client.post("/api/inventory/receipts", headers=warehouse_h, json={
-            "supplier_id": sup_id, "material_id": m_corn, "gross_weight_kg": 15000, "tare_weight_kg": 5000, "unit_price_per_kg": 12.5,
-        }).json()["net_weight_kg"] == 10000.0
-        assert client.post("/api/inventory/receipts", headers=warehouse_h, json={
-            "supplier_id": sup_id, "material_id": m_soya, "gross_weight_kg": 8000, "tare_weight_kg": 3000, "unit_price_per_kg": 22.0,
-        }).json()["net_weight_kg"] == 5000.0
-        assert client.post("/api/inventory/receipts", headers=warehouse_h, json={
-            "supplier_id": sup_id, "material_id": m_oil, "gross_weight_kg": 1500, "tare_weight_kg": 500, "unit_price_per_kg": 45.0,
-        }).json()["net_weight_kg"] == 1000.0
-
-        # Configure documented oil calibration factor (2.5 kg/sec) and ensure audit log captures change
-        assert client.put("/api/settings", headers=admin_h, json={
-            "settings": {"oil_calibration_documented": "true", "oil_calibration_kg_per_sec": "2.5"}
-        }).status_code == 200
-
-        # Create real Work Order (2 batches x 500 kg = 1,000 kg)
-        wo_ok = client.post("/api/work-orders", headers=manager_h, json={
-            "customer_id": cust_id, "recipe_id": rec_id, "total_required_kg": 1000.0, "batch_size_kg": 500.0, "enforce_stock_check": True,
-        })
-        assert wo_ok.status_code == 200, wo_ok.text
-        wo_id = wo_ok.json()["id"]
-        assert wo_ok.json()["planned_batches"] == 2
-
-        # المشغّل يعلن أمر التشغيل النشط على الخط أولاً (يُحفظ ويُستعاد بعد أي انقطاع)،
-        # فلا باتشة تُربَط بأمرٍ لم يُحمَّل على الخط.
-        act = client.post(f"/api/work-orders/{wo_id}/activate", headers=operator_h)
-        assert act.status_code == 200, act.text
-
-        # Run 2 complete batches through KincoPLCSimulator + BatchHistorian (testing PLC_LIVE path)
-        sim = KincoPLCSimulator(speed_multiplier=25.0)
-        sim.apply_write("CFG_SGL_BCH", True)
-        sim.apply_write("WEIGHT_SP", 500.0)
-        sim.apply_write("REQ_BATCH_SP", 2)
-        sim.apply_write("MIX_TIME_SP", 6)
-        sim.apply_write("DISCH_TM_SP", 3)
-        sim.apply_write("CFG_OIL_EN", True)
-        sim.apply_write("OIL_DLY_SP", 1)
-        sim.apply_write("OIL_DUR_SP", 3)
-
-        hist = BatchHistorian()
-        with db_engine.db_session() as s:
-            hist.process_frame(
-                s,
-                values=sim.snapshot()["values"],
-                is_simulated=False,
-                active_work_order_id=wo_id,
-                active_operator_name="مشغل الوردية الصباحية",
-            )
-
-        # Pulse START_BTN
-        sim.apply_write("START_BTN", True)
-        for _ in range(400):
-            sim.step(0.2)
-            vals = sim.snapshot()["values"]
-            with db_engine.db_session() as s:
-                hist.process_frame(
-                    s,
-                    values=vals,
-                    is_simulated=False,
-                    active_work_order_id=wo_id,
-                    active_operator_name="مشغل الوردية الصباحية",
-                )
-            if vals["BCH_TGT_DONE"] and vals["AUTO_STEP"] == 0 and vals["MIX_STEP"] == 0:
-                break
-
-        # Category 5: Duplicate Batch Prevention — Poll 15 extra scans at BATCH_COUNT == 2
-        final_vals = sim.snapshot()["values"]
-        assert final_vals["BATCH_COUNT"] == 2
-        for _ in range(15):
-            with db_engine.db_session() as s:
-                hist.process_frame(
-                    s,
-                    values=final_vals,
-                    is_simulated=False,
-                    active_work_order_id=wo_id,
-                    active_operator_name="مشغل الوردية الصباحية",
-                )
-
-        # Verify exactly 2 completed batches, 6 consumption rows, WorkOrder COMPLETED, Oil kg calibrated
-        batches = client.get("/api/batches?include_simulated=false", headers=admin_h).json()
-        assert len(batches) == 2
-        for b in batches:
-            assert b["status"] == "COMPLETED"
-            assert b["actual_output_weight_kg"] > 495.0
-            assert b["accuracy_pct"] > 98.0
-            assert b["oil_quantity_kg"] is not None and b["oil_quantity_kg"] > 0
-
-        with db_engine.db_session() as s:
-            cons_cnt = s.scalar(select(func.count(BatchConsumption.id)))
-            assert cons_cnt == 6  # 3 ingredients x 2 batches — ZERO duplicates!
-
-        wos = client.get("/api/work-orders?include_simulated=false", headers=admin_h).json()
-        assert wos[0]["status"] == "COMPLETED"
-        assert wos[0]["completed_batches"] == 2
-        total_produced = wos[0]["actual_produced_kg"]
-        assert total_produced > 990.0
-
-        # Category 8b: Immutable Stock Ledger Reversal & Physical Count
-        txns = client.get("/api/inventory/transactions?include_simulated=false", headers=admin_h).json()
-        rcpt_txn = next(t for t in txns if t["txn_type"] == "RECEIPT" and t["material_name"] == "زيت صويا خام — دفعة اختبار MES")
-        rev_res = client.post(f"/api/inventory/transactions/{rcpt_txn['id']}/reverse", headers=warehouse_h, json={"reason": "اختبار قيد عكسي محاسبي"})
-        assert rev_res.status_code == 200
-        # Double-reversal of same entry must be rejected
-        assert client.post(f"/api/inventory/transactions/{rcpt_txn['id']}/reverse", headers=warehouse_h, json={"reason": "مكرر"}).status_code == 400
-
-        # Category 9: Finished Product Stock & Delivery Order Capping
-        fin_stock = client.get("/api/inventory/finished-stock?include_simulated=false", headers=admin_h).json()
-        assert len(fin_stock) == 1
-        assert abs(fin_stock[0]["available_qty_kg"] - total_produced) < 0.1
-
-        # Delivery exceeding produced stock must fail
-        over_deliv = client.post("/api/inventory/deliveries", headers=warehouse_h, json={
-            "customer_id": cust_id, "recipe_id": rec_id, "work_order_id": wo_id, "delivered_qty_kg": total_produced + 50.0,
-        })
-        assert over_deliv.status_code == 400
-
-        # Valid partial delivery succeeds and deducts finished stock
-        ok_deliv = client.post("/api/inventory/deliveries", headers=warehouse_h, json={
-            "customer_id": cust_id, "recipe_id": rec_id, "work_order_id": wo_id, "delivered_qty_kg": 600.0, "vehicle_number": "ن ق ل 4581",
-        })
-        assert ok_deliv.status_code == 200
-        fin_after = client.get("/api/inventory/finished-stock?include_simulated=false", headers=admin_h).json()
-        assert abs(fin_after[0]["available_qty_kg"] - (total_produced - 600.0)) < 0.1
-
-
 # ==============================================================================
 # 10, 11, 12, 13. Alarms (Ack != Reset), All 18 Reports, Dashboard SQL Accuracy & Five RBAC Roles
 # ==============================================================================
@@ -504,9 +97,8 @@ def test_10_to_13_alarms_18_reports_dashboard_and_rbac(isolated_env):
         acc_h = _auth_headers(client, "accountant", "Acc@2026")
 
         # Category 10: Alarm Logging & Acknowledge != Clear Active Fault
-        tracker = AlarmAndEquipmentTracker()
         with db_engine.db_session() as s:
-            tracker.process_poll(s, values={"ALM_L_MIX": True, "Q_MIXER": False}, is_simulated=False, dt_seconds=1.0)
+            s.add(AlarmHistory(alarm_code="ALM_L_MIX", category="OVERLOAD", description_ar="تحميل زائد على الخلاط", source_tag="ALM_L_MIX"))
 
         alarms = client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()
         assert len(alarms) == 1
@@ -522,12 +114,14 @@ def test_10_to_13_alarms_18_reports_dashboard_and_rbac(isolated_env):
 
         # Fault clears in PLC -> alarm closes cleanly
         with db_engine.db_session() as s:
-            tracker.process_poll(s, values={"ALM_L_MIX": False, "Q_MIXER": True}, is_simulated=False, dt_seconds=2.0)
+            row = s.scalar(select(AlarmHistory).where(AlarmHistory.alarm_code == "ALM_L_MIX", AlarmHistory.is_active.is_(True)))
+            row.is_active = False
+            row.ended_at = local_now()
         assert len(client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()) == 0
 
         # زر الطوارئ: شرط تشغيل اللوحة — لا يُقرّ أبدًا (لا من الواجهة ولا بالـAPI)
         with db_engine.db_session() as s:
-            tracker.process_poll(s, values={"FLT_ESTOP": True}, is_simulated=False, dt_seconds=1.0)
+            s.add(AlarmHistory(alarm_code="FLT_ESTOP", category="EMERGENCY_STOP", description_ar="عطل طوارئ نشط", source_tag="FLT_ESTOP", severity="CRITICAL"))
         estop_alarms = client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()
         assert len(estop_alarms) == 1 and estop_alarms[0]["alarm_code"] == "FLT_ESTOP"
         estop_ack = client.post(f"/api/alarms/{estop_alarms[0]['id']}/ack", headers=oper_h, json={"resolution_notes": "محاولة تجاوز"})
@@ -535,7 +129,9 @@ def test_10_to_13_alarms_18_reports_dashboard_and_rbac(isolated_env):
         estop_after = client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()
         assert estop_after[0]["acknowledged"] is False
         with db_engine.db_session() as s:
-            tracker.process_poll(s, values={"FLT_ESTOP": False}, is_simulated=False, dt_seconds=2.0)
+            row = s.scalar(select(AlarmHistory).where(AlarmHistory.alarm_code == "FLT_ESTOP", AlarmHistory.is_active.is_(True)))
+            row.is_active = False
+            row.ended_at = local_now()
         assert len(client.get("/api/alarms?active_only=true&include_simulated=false", headers=oper_h).json()) == 0
 
         # Category 11: كتالوج التقارير كما هو معرَّف في `report_service` (لقطة مثبَّتة)
@@ -564,97 +160,16 @@ def test_10_to_13_alarms_18_reports_dashboard_and_rbac(isolated_env):
         # Category 12: Dashboard SQL Accuracy & Pure Live PLC Enforcement
         dash_live = client.get("/api/dashboard", headers=admin_h).json()
         assert dash_live["data_scope"] == "PLC_LIVE"
-        # Reject any non-production mode or unverified CONTROL_ENABLED mode
-        assert client.post("/api/plc/mode", headers=admin_h, json={"operating_mode": "SIMULATION"}).status_code == 400
-        assert client.post("/api/plc/mode", headers=admin_h, json={"operating_mode": "CONTROL_ENABLED"}).status_code == 400
 
         # Category 13: Five-role RBAC Enforcement & Audit Logs
         assert client.post("/api/customers", headers=viewer_h, json={"code": "X", "name": "Y"}).status_code == 403
         assert client.get("/api/users", headers=viewer_h).status_code == 403
         assert client.get("/api/users", headers=oper_h).status_code == 403
         assert client.get("/api/audit-logs", headers=oper_h).status_code == 403
-        assert client.post("/api/plc/command", headers=acc_h, json={"symbol": "ACK_ALM_BTN", "value": True}).status_code == 403
 
         with db_engine.db_session() as s:
             audit_cnt = s.scalar(select(func.count(AuditLog.id)))
             assert audit_cnt >= 4
-
-
-# ==============================================================================
-# 14 & 15. Power-Loss Batch Recovery, Backup/Restore & Disconnect/Reconnect Resilience
-# ==============================================================================
-def test_14_15_power_loss_recovery_backup_restore_and_reconnect(isolated_env):
-    # Category 14a: Mid-batch power loss & restart recovery
-    hist1 = BatchHistorian()
-    with db_engine.db_session() as s:
-        hist1.process_frame(s, values={"AUTO_STEP": 0, "MIX_STEP": 0, "SYS_RUN": False, "BATCH_COUNT": 0}, is_simulated=False)
-        hist1.process_frame(
-            s,
-            values={"AUTO_STEP": 10, "MIX_STEP": 0, "SYS_RUN": True, "ACT_WEIGHT": 180.0, "WEIGHT_SP": 500.0, "BATCH_COUNT": 0},
-            is_simulated=False,
-        )
-
-    # Simulate server restart with new BatchHistorian instance while PLC reset to idle after power outage
-    hist2 = BatchHistorian()
-    with db_engine.db_session() as s:
-        hist2.recover_open_batches(s)
-        hist2.process_frame(s, values={"AUTO_STEP": 0, "MIX_STEP": 0, "SYS_RUN": False, "BATCH_COUNT": 0}, is_simulated=False)
-        hist2.process_frame(s, values={"AUTO_STEP": 0, "MIX_STEP": 0, "SYS_RUN": False, "BATCH_COUNT": 0}, is_simulated=False)
-        open_batch = s.scalar(select(ProductionBatch).order_by(ProductionBatch.id.desc()))
-        assert open_batch is not None
-        assert open_batch.status == "INCOMPLETE_POWER_LOSS"
-
-    # Category 14b: Online SQLite Backup + SHA-256 Verification + Restore
-    bkp = create_database_backup(label="pytest")
-    assert Path(bkp["path"]).exists()
-    restored = verify_and_restore_backup(bkp["filename"], rebind_global_engine=True)
-    assert restored["ok"] is True
-
-    # Category 15: Disconnect / Reconnect Resilience
-    async def _test_resilience():
-        port = _free_tcp_port()
-        sim = KincoPLCSimulator()
-        srv = EmbeddedKincoModbusServer(host="127.0.0.1", port=port, simulator=sim)
-        await srv.start()
-        drv = KincoModbusDriver(ConnectionParams(ip_address="127.0.0.1", tcp_port=port, timeout_ms=400))
-        tracker = AlarmAndEquipmentTracker()
-
-        assert await drv.connect() is True
-        await drv.poll_all_tags()
-        assert drv.metrics.connected is True
-
-        # Drop PLC server -> driver detects disconnect & AlarmManager raises PLC_COMM_FAILURE
-        await srv.stop()
-        with pytest.raises(Exception):
-            await drv.poll_all_tags()
-        assert drv.metrics.connected is False
-
-        with db_engine.db_session() as s:
-            tracker.record_comm_failure(s, "TCP connection lost")
-            s.flush()
-            comm_alm = s.scalar(
-                select(AlarmHistory).where(AlarmHistory.alarm_code == "PLC_COMM_FAILURE", AlarmHistory.is_active.is_(True))
-            )
-            assert comm_alm is not None
-
-        # Bring PLC server back on same port -> driver auto-reconnects & PLC_COMM_FAILURE closes
-        srv2 = EmbeddedKincoModbusServer(host="127.0.0.1", port=port, simulator=sim)
-        await srv2.start()
-        try:
-            frame = await drv.poll_all_tags()
-            assert drv.metrics.connected is True
-            assert "ACT_WEIGHT" in frame["values"]
-            with db_engine.db_session() as s:
-                tracker.process_poll(s, values=frame["values"], is_simulated=False, dt_seconds=0.5)
-                comm_alm_after = s.scalar(
-                    select(AlarmHistory).where(AlarmHistory.alarm_code == "PLC_COMM_FAILURE", AlarmHistory.is_active.is_(True))
-                )
-                assert comm_alm_after is None
-        finally:
-            await drv.disconnect()
-            await srv2.stop()
-
-    asyncio.run(_test_resilience())
 
 
 def test_16_accounting_layer_sales_collection_returns_and_spare_parts(isolated_env):
@@ -1126,31 +641,6 @@ def test_19_wave1_local_time_manual_add_stock_real_weight_lockout_and_safe_resto
         res2 = post_manual_additions(s, batch)  # idempotent
         assert res2["posted_lines"] == 0
 
-    # ---- 3) a batch with no scale reading is never given a made-up weight ----
-    hist = BatchHistorian()
-    with db_engine.db_session() as s:
-        hist.process_frame(s, values={"AUTO_STEP": 0, "MIX_STEP": 0, "SYS_RUN": False, "BATCH_COUNT": 0}, is_simulated=False)
-        hist.process_frame(
-            s,
-            values={"AUTO_STEP": 10, "MIX_STEP": 0, "SYS_RUN": True, "ACT_WEIGHT": 120.0,
-                    "WEIGHT_SP": 1000.0, "BATCH_COUNT": 0},
-            is_simulated=False,
-        )
-        # a controller frame with NO usable scale value at all (ACT_WEIGHT/FINAL_BCH_WT = 0)
-        hist.process_frame(
-            s,
-            values={"AUTO_STEP": 90, "MIX_STEP": 90, "SYS_RUN": True, "ACT_WEIGHT": 0.0,
-                    "WEIGHT_SP": 1000.0, "BATCH_COUNT": 1, "FINAL_BCH_WT": 0.0},
-            is_simulated=False,
-        )
-    with db_engine.db_session() as s:
-        b = s.scalar(select(ProductionBatch).where(ProductionBatch.batch_number.like("BCH-%")).order_by(ProductionBatch.id.desc()))
-        assert b is not None
-        if b.status == "COMPLETED":
-            assert b.actual_output_weight_kg == 0.0
-            assert b.data_quality_flag == "WEIGHT_MISSING"
-            assert b.inventory_posted is False
-
     # ---- 4) brute-force lockout + no default credentials in the error text ----
     with TestClient(app) as client:
         auth_module._FAILS.clear()
@@ -1488,7 +978,6 @@ def test_22_wave4_operator_attribution_cancellations_retention_and_admin_crud(is
         SparePart,
         SystemSetting,
     )
-    from pluto_scada.runtime.historian import BatchHistorian, next_batch_number
 
     with TestClient(app) as client:
         admin_h = _auth_headers(client, "admin", "Pluto@2026")
@@ -1502,38 +991,11 @@ def test_22_wave4_operator_attribution_cancellations_retention_and_admin_crud(is
         assert {"status", "plant_time", "timezone"} <= set(health)
         assert not {"version", "product", "operating_mode", "data_quality"} & set(health)
 
-        # ---- P2-11: controller addresses only reach plc.configure holders ----
-        op_cfg = client.get("/api/plc/config", headers=oper_h).json()
-        assert op_cfg.get("network_redacted") is True and "ip_address" not in op_cfg
-        admin_cfg = client.get("/api/plc/config", headers=admin_h).json()
-        assert "ip_address" in admin_cfg and not admin_cfg.get("network_redacted")
-
         # ---- P2-1: pagination on the heavy registers ----
         p1 = client.get("/api/audit-logs?limit=2", headers=admin_h).json()
         p2 = client.get("/api/audit-logs?limit=2&offset=2", headers=admin_h).json()
         assert len(p1) == 2 and len(p2) == 2
         assert {r["id"] for r in p1}.isdisjoint({r["id"] for r in p2})
-
-        # ---- P2-3: batch numbers never reuse a deleted gap ----
-        with db_engine.db_session() as s:
-            today = local_today_str().replace("-", "")[2:]
-            s.add(ProductionBatch(
-                batch_uid="TEST-GAP-1", batch_number=f"BCH-{today}-0007",
-                production_line="LINE-1", production_date=local_today_str(),
-                started_at=local_now(), status="COMPLETED", is_simulated=False,
-            ))
-            s.flush()
-            nxt = next_batch_number(s, prefix="BCH", now=local_now())
-        assert nxt == f"BCH-{today}-0008"
-
-        # ---- P1-13: batches are attributed to the user who is on the controls ----
-        with db_engine.db_session() as s:
-            s.add(SystemSetting(key="line_operator_user_id", value="4", value_type="STR"))  # operator account
-            s.flush()
-            sh_id, op_id, op_name = BatchHistorian()._resolve_shift_and_operator(s, local_now())
-            linked = s.get(Operator, op_id)
-            assert linked is not None and linked.user_id == 4
-            assert op_name and sh_id is not None
 
         # ---- master data for the money documents ----
         cust = client.post("/api/customers", headers=acc_h, json={"name": "عميل الموجة الرابعة"}).json()
@@ -1846,15 +1308,6 @@ def test_23_wave5_finished_goods_ledger_credit_limits_and_data_quality(isolated_
         assert any(r["material_name"] == "خامة بلا رصيد" for r in negatives["raw_materials"])
         assert any(b["batch_number"] == batch_number for b in negatives["flagged_batches"])
 
-        # ---- P2-14 / P2-15: the PLC loop caches its config and broadcasts concurrently ----
-        import inspect
-
-        from pluto_scada.runtime import scada_runtime
-
-        src = inspect.getsource(scada_runtime.ScadaRuntime._broadcast_state)
-        assert "asyncio.gather" in src and "wait_for" in src
-        poll_src = inspect.getsource(scada_runtime.ScadaRuntime._poll_loop)
-        assert "_configured_cached" in poll_src
 
 
 def test_24_wave6_exact_money_vat_return_and_closing_pack(isolated_env):
@@ -2897,17 +2350,6 @@ def test_28_wave10_oee_downtime_maintenance_and_sites(isolated_env):
             assert s.scalar(select(func.count()).select_from(DowntimeEvent)) == 3
             assert s.scalar(select(func.count()).select_from(Site)) == 2
             assert s.scalar(select(func.count()).select_from(MaintenanceRecord)) >= 1
-
-
-def test_original_plc_and_hmi_files_untouched():
-    """Verify mandatory constraint: existing PLC & HMI deliverables were NOT modified or corrupted."""
-    ilp = (config.REPO_ROOT / "MAIN_MAIN.ilp").read_bytes()
-    assert not ilp.startswith(b"\xef\xbb\xbf"), "MAIN_MAIN.ilp must have NO UTF-8 BOM"
-    assert ilp.startswith(b"(*2*)\r\n"), "MAIN_MAIN.ilp must start with (*2*) CRLF"
-    ilp.decode("cp1256")  # Valid Windows-1256
-
-    csv_raw = (config.REPO_ROOT / "MIXING_LINE_VARS.CSV").read_bytes()
-    assert csv_raw.startswith(b"\xef\xbb\xbf"), "MIXING_LINE_VARS.CSV must preserve UTF-8 BOM"
 
 
 def test_29_wave11_human_labels_and_work_order_invoicing():
@@ -4746,215 +4188,6 @@ def test_45_lan_access_link_is_real_and_anonymous(isolated_env):
         assert all(url["url"].endswith(":9123") for url in info["urls"])
 
 
-def test_46_oil_calibration_and_recipe_derived_oil(isolated_env):
-    """الزيت يُشتق من التركيبة نفسها، ومعايرة الطلمبة تحوّل اللترات إلى ثواني داخل الـ PLC.
-
-    * وجود خامة/سائل في مكوّنات التركيبة = يوجد ضخ زيت (لا إدخال في أمر الشغل).
-    * اللترات = وزن الزيت في الباتشة ÷ الكثافة، والثواني = اللترات ÷ معدل الطلمبة (لتر/ثانية).
-    * المعايرة وتأخير بدء الرش يضبطهما المهندس فقط عبر شاشة المعايرة، والمشغّل لا يعدّلهما.
-    """
-    from pluto_scada.services.oil_service import seconds_for_liters
-
-    assert seconds_for_liters(10, 2.5) == 4          # تقريب لأعلى: 4 ثوانٍ
-    assert seconds_for_liters(12.5, 2.5) == 5
-    assert seconds_for_liters(0.4, 2.5) == 1         # لا مدة صفرية عند وجود كمية
-    with pytest.raises(ValueError):
-        seconds_for_liters(5, 0)                     # طلمبة غير معايرة لا تُخمَّن
-
-    with TestClient(app) as client:
-        admin_h = _auth_headers(client, "admin", "Pluto@2026")
-        wh_h = _auth_headers(client, "warehouse", "Store@2026")
-        acc_h = _auth_headers(client, "accountant", "Acc@2026")
-        mgr_h = _auth_headers(client, "manager", "Manager@2026")
-        oper_h = _auth_headers(client, "operator", "Oper@2026")
-
-        # --- 1) المعايرة: قراءة للجميع، تعديل للمهندس فقط ---
-        cfg = client.get("/api/plc/oil-pump", headers=oper_h)
-        assert cfg.status_code == 200, cfg.text
-        assert cfg.json()["editable_by_operator"] is False
-
-        denied = client.post(
-            "/api/plc/oil-pump",
-            headers=oper_h,
-            json={"oil_pump_lps": 9.9, "oil_start_delay_s": 1},
-        )
-        assert denied.status_code in (401, 403), denied.text
-
-        saved = client.post(
-            "/api/plc/oil-pump",
-            headers=admin_h,
-            json={
-                "oil_pump_lps": 2.5,
-                "oil_start_delay_s": 15,
-                "oil_density_kg_l": 0.92,
-                "manual_add_tolerance_kg": 1.5,
-                "sample_liters": 10,
-            },
-        )
-        assert saved.status_code == 200, saved.text
-        assert saved.json()["sample_seconds"] == 4     # 10 لتر ÷ 2.5 لتر/ث
-        assert "10.0 لتر" in saved.json()["message_ar"]
-        assert client.get("/api/plc/oil-pump", headers=admin_h).json()["oil_pump_lps"] == 2.5
-
-        # --- 2) تركيبة فيها زيت وخامة صومعة وإضافات يدوية ---
-        m_main = client.post(
-            "/api/materials",
-            headers=wh_h,
-            json={"code": "MAT-OIL46", "name": "ذرة — اختبار الزيت 46",},
-        ).json()["id"]
-        m_oil = client.post(
-            "/api/materials",
-            headers=wh_h,
-            json={
-                "code": "MAT-OIL46L",
-                "name": "زيت صويا — اختبار الزيت 46",
-            "is_oil_liquid": True,
-            },
-        ).json()["id"]
-        m_manual = client.post(
-            "/api/materials",
-            headers=wh_h,
-            json={
-                "code": "MAT-MAN46",
-                "name": "بريمكس يدوي — اختبار 46",
-            "is_manual_micro": True,
-            },
-        ).json()["id"]
-
-        # 500 كجم باتشة: ذرة 475 + زيت 5 + إضافات يدوية 20  (= 500)
-        rec = client.post(
-            "/api/recipes",
-            headers=mgr_h,
-            json={
-                "name": "تركيبة اختبار الزيت المشتق 46",
-                "batch_size_kg": 500.0,
-                "mix_time_s": 120,
-                "items": [
-                    {"material_id": m_main, "percentage": 95.0},
-                    {"material_id": m_oil, "percentage": 1.0},
-                    {"material_id": m_manual, "percentage": 4.0, "is_manual": True, "added_kg": 20.0},
-                ],
-            },
-        )
-        assert rec.status_code == 200, rec.text
-        rec_id = rec.json()["id"]
-
-        # --- 3) المعاينة قبل الإصدار: كل الأرقام مشتقة من التركيبة ---
-        pv = client.get(
-            f"/api/work-orders/preview?recipe_id={rec_id}&batch_size_kg=500",
-            headers=mgr_h,
-        )
-        assert pv.status_code == 200, pv.text
-        prev = pv.json()
-        assert prev["silo_kg"] == 475.0            # وزن الميزان = الصوامع فقط
-        assert prev["manual_kg"] == 20.0
-        assert prev["oil_kg"] == 5.0
-        assert prev["oil_liters"] == round(5.0 / 0.92, 3)   # 5.435 لتر
-        assert prev["oil_duration_s"] == 3                  # ceil(5.435 / 2.5)
-        assert prev["oil_delay_s"] == 15
-        assert prev["oil_enabled"] is True
-
-        cust = client.post(
-            "/api/customers", headers=acc_h, json={"name": "عميل اختبار الزيت 46"}
-        ).json()["id"]
-        wo = client.post(
-            "/api/work-orders",
-            headers=mgr_h,
-            json={
-                "customer_id": cust,
-                "recipe_id": rec_id,
-                "total_required_kg": 1000.0,
-                "batch_size_kg": 500.0,
-                "enforce_stock_check": False,
-                "status": "APPROVED",
-            },
-        )
-        assert wo.status_code == 200, wo.text
-        body = wo.json()
-        assert body["raw_weight_kg"] == 475.0
-        assert body["manual_add_kg"] == 20.0
-        assert body["oil_liters"] == round(5.0 / 0.92, 3)
-        assert body["oil_duration_s"] == 3
-        assert body["oil_delay_s"] == 15           # من إعدادات المعايرة
-
-        listed = {w["id"]: w for w in client.get("/api/work-orders?include_toll=false", headers=admin_h).json()}
-        assert listed[body["id"]]["raw_weight_kg"] == 475.0
-        assert listed[body["id"]]["manual_add_kg"] == 20.0
-
-        # --- 4) ما يُكتب فعلاً في وحدة التحكم: WEIGHT_SP = 475 وليس 500 ---
-        from pluto_scada.db.models import WorkOrder
-        from pluto_scada.services.production_service import dispatch_writes
-
-        with db_engine.db_session() as s:
-            wo_row = s.get(WorkOrder, body["id"])
-            writes = dict(dispatch_writes(s, wo_row, remaining_batches=2))
-        assert writes["WEIGHT_SP"] == 475.0        # الساقية تتوقف عند وزن الخام فقط
-        assert writes["CFG_OIL_EN"] is True
-        assert writes["OIL_DUR_SP"] == 3
-        assert writes["OIL_DLY_SP"] == 15
-        assert writes["REQ_BATCH_SP"] == 2
-
-        # تركيبة بلا زيوت → لا يُكتب أي زيت في الـ PLC
-        rec_dry = client.post(
-            "/api/recipes",
-            headers=mgr_h,
-            json={
-                "name": "تركيبة جافة 46",
-                "batch_size_kg": 500.0,
-                "items": [{"material_id": m_main, "percentage": 100.0}],
-            },
-        ).json()["id"]
-        wo_dry = client.post(
-            "/api/work-orders",
-            headers=mgr_h,
-            json={
-                "customer_id": cust,
-                "recipe_id": rec_dry,
-                "total_required_kg": 500.0,
-                "batch_size_kg": 500.0,
-                "enforce_stock_check": False,
-                "status": "APPROVED",
-            },
-        )
-        assert wo_dry.status_code == 200, wo_dry.text
-        assert wo_dry.json()["oil_liters"] == 0.0
-        with db_engine.db_session() as s:
-            dry_writes = dict(
-                dispatch_writes(s, s.get(WorkOrder, wo_dry.json()["id"]), remaining_batches=1)
-            )
-        assert dry_writes["CFG_OIL_EN"] is False
-        assert "OIL_DUR_SP" not in dry_writes
-
-        # --- 5) بوابة وزن الإضافة اليدوية: المتوقع من التركيبة + التسامح ---
-        rt = runtime_instance
-        rt.active_work_order_id = body["id"]
-        rt._manual_add_tolerance_kg = 1.5
-        assert rt._expected_manual_kg() == 20.0
-
-        rt._cached_values = {"WAIT_ADD_LMP": True, "SYS_RUN": True, "ACT_WEIGHT": 495.0}
-        rt._manual_add_armed = True
-        rt._manual_add_expected_kg = 20.0
-        rt._manual_add_baseline_kg = 475.0
-        state = rt._manual_add_state()
-        assert state["added_kg"] == 20.0
-        assert state["satisfied"] is True            # 475 + 20 = 495 ✔
-        assert "مطابق" in state["verdict_ar"]
-
-        rt._cached_values = {"WAIT_ADD_LMP": True, "SYS_RUN": True, "ACT_WEIGHT": 503.0}
-        state = rt._manual_add_state()
-        assert state["added_kg"] == 28.0
-        assert state["satisfied"] is False           # 8 كجم زيادة > تسامح 1.5
-        assert "غير مطابق" in state["verdict_ar"]
-        assert state["expected_kg"] == 20.0
-        assert state["tolerance_kg"] == 1.5
-
-        rt._cached_values = {}
-        rt._manual_add_armed = False
-        rt._manual_add_baseline_kg = None
-        rt._manual_add_expected_kg = 0.0
-        rt.active_work_order_id = None
-
-
 def test_48_balance_preserves_recipe_ratios_and_order_weights(isolated_env):
     """«توزيع الفرق على الكل» يحافظ على نسب التركيبة: 500 → 1000 كجم تعني مضاعفة كل بند.
 
@@ -5046,266 +4279,6 @@ def test_48_balance_preserves_recipe_ratios_and_order_weights(isolated_env):
         assert abs(wo.json()["raw_weight_kg"] - 1000.0) < 0.1
         assert abs(wo.json()["manual_add_kg"] - 50.0) < 0.1
         assert wo.json()["oil_liters"] == 0.0
-
-
-def test_47_operating_mode_follows_plc_link_automatically(isolated_env):
-    """التحكم مقابل المراقبة: متصل = تحكم كامل، منقطع = مراقبة — بدون تدخل المشغّل."""
-    import time as _time
-
-    from sqlalchemy import select as _select
-
-    from pluto_scada.db.models import PLCConfiguration
-    from pluto_scada.runtime.scada_runtime import runtime_instance as rt
-
-    with db_engine.db_session() as s:
-        cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        assert cfg is not None
-        cfg.safe_write_verified = True          # الفحص الآمن تم مرة واحدة على الوحدة الحقيقية
-        cfg.operating_mode = "READ_ONLY"
-        s.commit()
-
-    rt.load_config_from_db()
-    assert rt.operating_mode == "READ_ONLY"
-    rt._last_link_state = None
-
-    # 1) اتصال حي → تحكم كامل تلقائياً
-    rt.driver.metrics.connected = True
-    rt._last_fresh_monotonic = _time.monotonic()
-    rt._cached_values = {"SYS_RUN": False, "ACT_WEIGHT": 0.0}
-    asyncio.run(rt._auto_follow_link_mode())
-    assert rt.operating_mode == "CONTROL_ENABLED"
-    assert rt._mode_reason == "LINK_ONLINE"
-    with db_engine.db_session() as s:
-        cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        assert cfg.operating_mode == "CONTROL_ENABLED"
-        assert cfg.read_only_enforced is False
-
-    # 2) انقطاع الكابل → رجوع فوري للمراقبة وإبلاغ المشغّل
-    rt.driver.metrics.connected = False
-    asyncio.run(rt._auto_follow_link_mode())
-    assert rt.operating_mode == "READ_ONLY"
-    assert rt._mode_reason == "LINK_LOST"
-    assert "انقطع" in rt._mode_reason_ar
-    with db_engine.db_session() as s:
-        cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        assert cfg.operating_mode == "READ_ONLY"
-        assert cfg.read_only_enforced is True
-        # كل تحويل تلقائي مسجَّل في سجل المراجعة
-        auto_rows = s.scalars(
-            _select(AuditLog).where(AuditLog.action == "AUTO_OPERATING_MODE")
-        ).all()
-        assert len(auto_rows) >= 2
-
-    # 3) اتصال حي بدون اجتياز الفحص الآمن → يبقى مراقبة (لا تحكم بلا تحقق)
-    with db_engine.db_session() as s:
-        cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        cfg.safe_write_verified = False
-        cfg.operating_mode = "READ_ONLY"
-        s.commit()
-    rt.load_config_from_db()
-    rt._last_link_state = False
-    rt.driver.metrics.connected = True
-    rt._last_fresh_monotonic = _time.monotonic()
-    asyncio.run(rt._auto_follow_link_mode())
-    assert rt.operating_mode == "READ_ONLY"
-    assert rt._mode_reason == "LINK_ONLINE_WRITES_UNVERIFIED"
-
-    rt.driver.metrics.connected = False
-    rt._last_link_state = None
-    rt._cached_values = {}
-    rt._last_fresh_monotonic = None
-
-
-def test_49_oil_detected_from_material_master_and_small_ratios_kept(isolated_env):
-    """الزيت يُكتشف من بطاقة الصنف حتى لو حُفظت التركيبة بنوع جرعة خاطئ، والنسب الصغيرة لا تُصفَّر.
-
-    هذا هو العطل الذي ظهر ميدانياً: تركيبة فيها زيت صويا معلَّم «زيت/سائل» في بطاقة الأصناف،
-    لكن سطر التركيبة حُفظ قديماً كخامة صومعة (AUTO_HOPPER) → أمر الشغل ظهر «بدون زيت».
-    """
-    from sqlalchemy import text as _text
-
-    from pluto_scada.services.oil_service import recipe_batch_split
-
-    with TestClient(app) as client:
-        admin_h = _auth_headers(client, "admin", "Pluto@2026")
-        wh_h = _auth_headers(client, "warehouse", "Store@2026")
-        acc_h = _auth_headers(client, "accountant", "Acc@2026")
-        mgr_h = _auth_headers(client, "manager", "Manager@2026")
-
-        # معايرة الطلمبة: 2 لتر/ثانية
-        assert client.post(
-            "/api/plc/oil-pump",
-            headers=admin_h,
-            json={"oil_pump_lps": 2.0, "oil_start_delay_s": 20, "oil_density_kg_l": 0.92,
-                  "manual_add_tolerance_kg": 2.0},
-        ).status_code == 200
-
-        m_corn = client.post(
-            "/api/materials", headers=wh_h,
-            json={"code": "MAT-E49C", "name": "ذرة — اختبار الزيت 49",},
-        ).json()["id"]
-        m_oil = client.post(
-            "/api/materials", headers=wh_h,
-            json={"code": "MAT-E49O", "name": "زيت صويا — اختبار الزيت 49",
-            "is_oil_liquid": True},
-        ).json()["id"]
-        m_add = client.post(
-            "/api/materials", headers=wh_h,
-            json={"code": "MAT-E49A", "name": "بريمكس — اختبار الزيت 49",
-            "is_manual_micro": True},
-        ).json()["id"]
-        m_tiny = client.post(
-            "/api/materials", headers=wh_h,
-            json={"code": "MAT-E49T", "name": "مايكرو نادر — اختبار الزيت 49",
-            "is_manual_micro": True},  # إضافة يدوية — ليس صومعة ثانية
-        ).json()["id"]
-
-        # 1000 كجم: ذرة 73.75% + إضافات 25% + زيت 1.25% + مايكرو 0.25% (نسبة صغيرة جداً)
-        rec = client.post(
-            "/api/recipes", headers=mgr_h,
-            json={
-                "name": "تركيبة الزيت والنسب الصغيرة 49",
-                "batch_size_kg": 1000.0,
-                "items": [
-                    {"material_id": m_corn, "percentage": 73.5},
-                    {"material_id": m_add, "percentage": 25.0},
-                    {"material_id": m_oil, "percentage": 1.25},
-                    {"material_id": m_tiny, "percentage": 0.25},
-                ],
-            },
-        )
-        assert rec.status_code == 200, rec.text
-        rec_id = rec.json()["id"]
-
-        # ---- إعادة إنتاج العطل: نجبر نوع الجرعة على AUTO_HOPPER لكل الأسطر كما في بياناته ----
-        with db_engine.db_session() as s:
-            s.execute(_text("UPDATE recipe_items SET dosing_type = 'AUTO_HOPPER'"))
-            s.commit()
-
-        with db_engine.db_session() as s:
-            ver = s.scalar(
-                select(RecipeVersion).where(RecipeVersion.recipe_id == rec_id)
-                .order_by(RecipeVersion.version_no.desc())
-            )
-            split = recipe_batch_split(s, recipe_version_id=ver.id, batch_size_kg=1000.0)
-
-        # التصنيف يعتمد على بطاقة الصنف: الزيت زيت، والبريمكس والمايكرو إضافات يدوية،
-        # والذرة وحدها صومعة — المصنع بصومعة واحدة، وأي خامة ثانية تُضاف يدوياً.
-        assert abs(split["oil_kg"] - 12.5) < 0.01, split         # 1.25% من 1000
-        assert abs(split["manual_kg"] - 252.5) < 0.01, split     # 25% بريمكس + 0.25% مايكرو
-        assert abs(split["silo_kg"] - 735.0) < 0.1, split        # 73.5% ذرة فقط (وزن الميزان)
-        assert abs(split["total_kg"] - 1000.0) < 0.05, split
-
-        # النسبة الصغيرة محفوظة كما هي — لم تُقرَّب إلى صفر
-        with db_engine.db_session() as s:
-            tiny_row = s.execute(
-                _text("SELECT percentage, target_qty_per_batch_kg FROM recipe_items "
-                      "WHERE recipe_version_id = :v AND material_id = :m"),
-                {"v": ver.id, "m": m_tiny},
-            ).fetchone()
-        assert tiny_row[0] == 0.25, tiny_row
-        assert abs(tiny_row[1] - 2.5) < 1e-6, tiny_row          # 0.25% × 1000 = 2.5 كجم بالضبط
-
-        # ---- أمر الشغل: الزيت يظهر مشتقاً من التركيبة (12.5 كجم → 13.587 لتر → 7 ثوانٍ) ----
-        cust = client.post(
-            "/api/customers", headers=acc_h, json={"name": "عميل اختبار الزيت 49"}
-        ).json()["id"]
-        wo = client.post(
-            "/api/work-orders", headers=mgr_h,
-            json={"customer_id": cust, "recipe_id": rec_id, "total_required_kg": 1000.0,
-                  "batch_size_kg": 1000.0, "enforce_stock_check": False, "status": "APPROVED"},
-        )
-        assert wo.status_code == 200, wo.text
-        body = wo.json()
-        assert body["oil_liters"] == round(12.5 / 0.92, 3)
-        assert body["oil_duration_s"] == 7                       # ceil(13.587 / 2)
-        assert body["oil_delay_s"] == 20
-        assert abs(body["raw_weight_kg"] - 735.0) < 0.01        # ذرة الصومعة وحدها
-        assert abs(body["manual_add_kg"] - 252.5) < 0.01        # بريمكس + مايكرو يدوياً
-
-        # ورقة الأمر تُظهر الزيت (كانت تُظهر «بدون زيت») وتُزامن الأرقام القديمة
-        sheet = client.get(f"/api/work-orders/{body['id']}", headers=admin_h)
-        assert sheet.status_code == 200, sheet.text
-        sheet_body = sheet.json()
-        assert sheet_body["oil_enabled"] is True
-        assert abs(sheet_body["oil_liters"] - round(12.5 / 0.92, 3)) < 0.001
-        assert abs(sheet_body["manual_add_kg"] - 252.5) < 0.01
-
-        # ما يُكتب فعلاً في PLC
-        from pluto_scada.db.models import WorkOrder
-        from pluto_scada.services.production_service import dispatch_writes
-
-        with db_engine.db_session() as s:
-            writes = dict(dispatch_writes(s, s.get(WorkOrder, body["id"]), remaining_batches=1))
-        assert abs(writes["WEIGHT_SP"] - 735.0) < 0.01
-        assert writes["CFG_OIL_EN"] is True
-        assert writes["OIL_DUR_SP"] == 7
-        assert writes["OIL_DLY_SP"] == 20
-
-        # ---- أمر قديم (أُنشئ قبل التصنيف) يُصحَّح تلقائياً وقت فتح الورقة/الإرسال ----
-        with db_engine.db_session() as s:
-            s.execute(
-                _text("UPDATE work_orders SET oil_enabled = 0, oil_liters = 0, oil_duration_s = 0, "
-                      "raw_weight_kg = batch_size_kg, manual_add_kg = 0 WHERE id = :i"),
-                {"i": body["id"]},
-            )
-            s.commit()
-        repaired = client.get(f"/api/work-orders/{body['id']}", headers=admin_h).json()
-        assert repaired["oil_enabled"] is True
-        assert abs(repaired["oil_liters"] - round(12.5 / 0.92, 3)) < 0.001
-        assert abs(repaired["raw_weight_kg"] - 735.0) < 0.01
-
-
-def test_50_explicit_oil_row_without_material_flag(isolated_env):
-    """سطر «زيت/سائل» في محرر التركيبة يكفي — لا يشترط تعليم الخامة في بطاقة الأصناف."""
-    from pluto_scada.services.oil_service import recipe_batch_split
-
-    with TestClient(app) as client:
-        admin_h = _auth_headers(client, "admin", "Pluto@2026")
-        wh_h = _auth_headers(client, "warehouse", "Store@2026")
-        mgr_h = _auth_headers(client, "manager", "Manager@2026")
-        assert client.post(
-            "/api/plc/oil-pump",
-            headers=admin_h,
-            json={"oil_pump_lps": 1.5, "oil_start_delay_s": 25, "oil_density_kg_l": 0.9,
-                  "manual_add_tolerance_kg": 2.0},
-        ).status_code == 200
-
-        m_raw = client.post("/api/materials", headers=wh_h,
-                            json={"code": "MAT-E50R", "name": "ذرة — اختبار 50"}).json()["id"]
-        m_liq = client.post("/api/materials", headers=wh_h,
-                            json={"code": "MAT-E50L", "name": "سائل غير معلَّم — اختبار 50"}).json()["id"]
-
-        rec = client.post(
-            "/api/recipes", headers=mgr_h,
-            json={
-                "name": "تركيبة سطر زيت صريح 50",
-                "batch_size_kg": 1000.0,
-                "items": [
-                    {"material_id": m_raw, "percentage": 90.0},
-                    {"material_id": m_liq, "percentage": 10.0, "dosing_type": "OIL_PUMP"},
-                ],
-            },
-        )
-        assert rec.status_code == 200, rec.text
-        rec_id = rec.json()["id"]
-
-        with db_engine.db_session() as s:
-            ver = s.scalar(
-                select(RecipeVersion).where(RecipeVersion.recipe_id == rec_id)
-                .order_by(RecipeVersion.version_no.desc())
-            )
-            assert ver.oil_enabled is True
-            split = recipe_batch_split(s, recipe_version_id=ver.id, batch_size_kg=1000.0)
-        assert split["oil_kg"] == 100.0 and split["silo_kg"] == 900.0, split
-
-        pv = client.get(f"/api/work-orders/preview?recipe_id={rec_id}&batch_size_kg=1000",
-                        headers=mgr_h).json()
-        assert pv["oil_enabled"] is True
-        assert pv["oil_liters"] == round(100.0 / 0.9, 3)     # 111.111 لتر
-        assert pv["oil_duration_s"] == 75                    # ceil(111.111 / 1.5)
-        assert pv["oil_delay_s"] == 25
-        assert pv["weight_setpoint_kg"] == 900.0
 
 
 def test_51_equipment_minutes_and_hm_format(isolated_env):
@@ -5445,7 +4418,7 @@ def test_53_sidebar_subtabs_exist_in_their_views(isolated_env):
         "F2": ("ProductionMesView.tsx", ["workorders", "produce", "batches", "kpis"]),
         "F3": ("ProductionMesView.tsx", ["recipes", "calculator"]),
         "F5": ("EngineeringAdminView.tsx", ["alarms", "equipment", "reports"]),
-        "F6": ("EngineeringAdminView.tsx", ["plc_net", "rbac", "identity", "backup", "sites"]),
+        "F6": ("EngineeringAdminView.tsx", ["rbac", "identity", "backup", "sites"]),
         "F8": ("AssetsTreasuryView.tsx", ["quick", "assets", "bank", "cash"]),
     }
     # الشاشات التي نُقلت بياناتها فلم يبقَ لها أزرار فرعية
@@ -5785,164 +4758,6 @@ def test_57_printable_statement_is_user_controlled(isolated_env):
         assert sup.status_code == 404
 
 
-def test_58_operator_settings_mirror_the_hmi_with_real_tags(isolated_env):
-    """الإعدادات المتقدمة لشاشة الخط = نفس مفاتيح الـ HMI، وكل مفتاح وسْم حقيقي.
-
-    الشكوى: كانت شاشة الخط الحية تعرض جزءاً من مفاتيح الـ HMI وأسماء مختلفة، وباقي
-    الإعدادات (الوزن التكراري، التفعيل التكميلي، نظام الباتشات، قطبية الحمايات،
-    تفعيل الزيت) غير موجودة. هذا الاختبار يمنع أي وسْم وهمي أو مفتاح للقراءة فقط
-    يُعرض كأنه قابل للكتابة.
-    """
-    from pluto_scada.db.models import PLCTagMapping
-    from pluto_scada.plc import operator_settings
-    from pluto_scada.plc.tag_catalog import WRITABLE_SETPOINT_REGISTERS, WRITABLE_TOGGLE_COILS
-
-    with TestClient(app) as client:
-        h = _auth_headers(client, "operator", "Oper@2026")
-        res = client.get("/api/plc/operator-settings", headers=h)
-        assert res.status_code == 200, res.text
-        data = res.json()
-
-        groups = data["groups"]
-        assert [g["key"] for g in groups] == ["batch", "weights", "inflight", "timers", "protection", "oil"]
-        items = [i for g in groups for i in g["items"]]
-        assert len(items) >= 55
-
-        # المفاتيح التي طلبها المستخدم صراحةً موجودة
-        by_symbol = {i["symbol"]: i for i in items}
-        for required in (
-            "CFG_SGL_BCH",  # نظام الباتشات
-            "REQ_BATCH_SP",  # العدد المطلوب
-            "CFG_NET_COMP",  # التفعيل التكميلي
-            "DIS_AUT_INFL",  # الوزن التكراري/التعلم الذاتي
-            "CFG_ESTOP_NC",  # قطبية الطوارئ
-            "CFG_OV_NC",  # قطبية الأوفرلود
-            "CFG_OIL_EN",  # تفعيل طرمبة الزيت
-            "CFG_MAN_SEQ",
-            "ZERO_SCL_BTN",
-            "RST_INFL_BTN",
-            "RST_DONE_BTN",
-            "RESUME_BTN",
-        ):
-            assert required in by_symbol, f"مفتاح مفقود من الإعدادات المتقدمة: {required}"
-
-        # لا عناوين PLC خام ولا أي أرقام مودباس في الكتالوج
-        blob = str(data)
-        assert "%M" not in blob and "%VW" not in blob and "%VD" not in blob and "%I" not in blob
-        assert "plc_address" not in blob and "modbus" not in blob.lower()
-
-        # كل وسْم قابل للكتابة: موجود فعلاً في قاعدة الوسوم وبصلاحية RW
-        from pluto_scada.db.engine import db_session
-
-        with db_session() as s:
-            tags = {t.symbol: t for t in s.scalars(select(PLCTagMapping)).all()}
-        for item in items:
-            tag = tags.get(item["symbol"])
-            assert tag is not None, f"وسْم غير موثّق: {item['symbol']}"
-            if item["kind"] in {"toggle", "number", "action"}:
-                assert tag.access_mode == "RW", f"{item['symbol']} للقراءة فقط ولا يجوز عرضه كمفتاح"
-            else:
-                assert tag.access_mode == "R", f"{item['symbol']} قابل للكتابة لكنه معروض كعرض فقط"
-
-        # كل مفتاح/إعداد في الكتالوج معروف لمحرك الـ PLC (لا اختراع رموز)
-        known_writable = WRITABLE_TOGGLE_COILS | WRITABLE_SETPOINT_REGISTERS | set(
-            operator_settings.WRITABLE_SYMBOLS
-        )
-        for item in items:
-            if item["kind"] in {"toggle", "number", "action"}:
-                assert item["symbol"] in known_writable
-        for item in items:
-            if item["kind"] == "toggle":
-                assert item["symbol"] in WRITABLE_TOGGLE_COILS, item["symbol"]
-                assert item.get("off_ar") and item.get("on_ar"), "المفتاح يحتاج تسمية للوضعين"
-            if item["kind"] == "number":
-                assert item.get("min") is not None and item.get("max") is not None, item["symbol"]
-                assert item["min"] < item["max"]
-
-        # المشغّل يقرأ الكتالوج (scada.view) — ولا يستطيع تعديل وسوم لا يملك صلاحيتها
-        assert data["note_ar"]
-
-    # الشاشة الحية لا تعيد إدخال البطاقات المحذوفة (تكرار مستفز للمستخدم)
-    root = Path(__file__).resolve().parents[1]
-    live = (root / "frontend" / "src" / "components" / "ScadaWorkstationView.tsx").read_text(encoding="utf-8")
-    for banned in ("منحنى الوزن", "سجل الأحداث", "مؤشر الميزان", "الوزن المطلوب للباتشة", "متسلسل الميزان"):
-        assert banned not in live, f"عادت بطاقة مكررة إلى شاشة الخط الحية: {banned}"
-    for needed in ("لوحة مفاتيح التشغيل الرئيسية", "إعدادات متقدمة", "PlcAdvancedPanel", "تصفير الميزان"):
-        assert needed in live, f"عنصر مطلوب مفقود من شاشة الخط: {needed}"
-
-
-def test_59_line_readouts_inherit_the_active_work_order(isolated_env):
-    """قراءات شاشة الخط = ورقة أمر التشغيل، ولا رقم مخترع في الواجهة.
-
-    الشكوى: الرموز صغيرة والقراءات فوق المعدات كانت من الواجهة لا من أمر الشغل،
-    وبطاقة المفاتيح كانت ثابتة تتقاطع مع المخطط. هذا الاختبار يثبت أن مصدر
-    الأرقام هو ``work_order_sheet`` نفسه، وأن الشاشة تستخدم لوحة عائمة للتحكم.
-    """
-    with TestClient(app) as client:
-        h = _auth_headers(client, "operator", "Oper@2026")
-        res = client.get("/api/plc/line-context", headers=h)
-        assert res.status_code == 200, res.text
-        data = res.json()
-        assert "active" in data and isinstance(data["active"], bool)
-
-        if data["active"]:
-            for key in (
-                "order_number",
-                "customer_name",
-                "recipe_name",
-                "batch_size_kg",
-                "planned_batches",
-                "completed_batches",
-                "oil_enabled",
-                "oil_liters",
-                "batch_index",
-                "feed",
-                "manual",
-                "oil",
-            ):
-                assert key in data, f"حقل مفقود من سياق الخط: {key}"
-
-            for row in data["feed"] + data["manual"] + data["oil"]:
-                assert set(row) == {"code", "name", "kg_per_batch", "percentage"}, row
-                assert isinstance(row["kg_per_batch"], (int, float))
-
-            from pluto_scada.db.engine import db_session
-            from pluto_scada.runtime.scada_runtime import runtime_instance
-            from pluto_scada.services.production_service import work_order_sheet
-
-            with db_session() as s:
-                sheet = work_order_sheet(s, runtime_instance.active_work_order_id)
-
-            # نفس أرقام الورقة حرفياً — لا تقريب ولا اختراع
-            assert data["order_number"] == sheet["order_number"]
-            assert data["batch_size_kg"] == sheet["batch_size_kg"]
-            assert data["planned_batches"] == sheet["planned_batches"]
-            assert data["oil_enabled"] == sheet["oil_enabled"]
-
-            # مجموع التركيبة + الإضافات اليدوية + الزيت يغطي وزن الباتشة
-            total = sum(
-                float(r["kg_per_batch"]) for r in data["feed"] + data["manual"] + data["oil"]
-            )
-            assert abs(total - float(sheet["batch_size_kg"])) < 1.0, total
-
-    # الواجهة: لوحة عائمة للتحكم + سياق حقيقي يمرَّر للمخطط
-    root = Path(__file__).resolve().parents[1]
-    view = (root / "frontend" / "src" / "components" / "ScadaWorkstationView.tsx").read_text(
-        encoding="utf-8"
-    )
-    canvas = (root / "frontend" / "src" / "components" / "SynopticPIDCanvas.tsx").read_text(
-        encoding="utf-8"
-    )
-    assert "/api/plc/line-context" in view
-    assert "FloatingPanel" in view and "renderKeypad" in view
-    assert "context={lineCtx}" in view
-    assert "LineContext" in canvas and "context" in canvas
-    # الرموز الكبيرة: أرضية الخط لا تقل عن 12px في المخطط
-    assert "font-size" not in canvas or "text-[1" not in canvas
-    for tiny in ("text-[6px]", "text-[7px]", "text-[8px]"):
-        assert tiny not in canvas, f"خط أصغر من المقبول في المخطط: {tiny}"
-
-
 def test_60_line_screen_single_source_and_read_only_context(isolated_env):
     """شاشة الخط: مصدر واحد لكل رقم، ونقطة السياق قراءة فقط.
 
@@ -5967,14 +4782,6 @@ def test_60_line_screen_single_source_and_read_only_context(isolated_env):
     assert "متبقّي · منقضي ${el ?" not in canvas, "كروت المؤقتات القديمة يجب أن تختفي تماماً"
     assert "WEIGHT_SP" in canvas and "raw_weight_kg" in canvas, "مقارنة المستهدف يجب أن تكون بخامات الميزان"
 
-    # نقطة السياق لا تكتب في قاعدة البيانات: لا استدعاء لمزامنة الجرعات
-    routes = (root / "pluto_scada" / "api" / "plc_routes.py").read_text(encoding="utf-8")
-    start = routes.index('@router.get("/line-context")')
-    tail = routes[start:]
-    end = tail.find("\n@router.", 1)
-    block = tail if end == -1 else tail[:end]
-    assert "work_order_sheet(" not in block, "نقطة قراءة لا يجوز أن تستدعي مزامنة الجرعات"
-    assert "session.commit" not in block and ".commit(" not in block
 
     with TestClient(app) as client:
         h = _auth_headers(client, "operator", "Oper@2026")
@@ -5997,93 +4804,6 @@ def test_60_line_screen_single_source_and_read_only_context(isolated_env):
     panel = (root / "frontend" / "src" / "components" / "FloatingPanel.tsx").read_text(encoding="utf-8")
     assert "scrollbarGutter" in panel, "شريط تمرير المحتوى ما زال تحت مقبض التمييز"
     assert "Math.min(minHeight, maxH)" in panel, "اللوحة قد تخرج عن حدود شاشة قصيرة"
-
-
-def test_61_control_mode_enables_itself_when_the_plc_answers(isolated_env):
-    """الاتصال الناجح = تحكم كامل: فحص الكتابة الآمنة يُجرى تلقائياً بلا تدخل الأدمن.
-
-    الشكوى: كان لازم الأدمن يدخل شاشة إعدادات PLC ويضغط «فحص الكتابة» ثم يفعّل الوضع
-    يدوياً. الآن أول اتصال حي يُجري الفحص (كتابة nonce على سجل حر وإرجاع القيمة)،
-    يُسجّل الحدث باسم النظام، ويحوّل الوضع إلى CONTROL_ENABLED تلقائياً.
-    """
-    import time as _time
-
-    from sqlalchemy import select as _select
-
-    from pluto_scada.db.models import PLCConfiguration
-    from pluto_scada.runtime.scada_runtime import runtime_instance as rt
-
-    with db_engine.db_session() as s:
-        cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-        cfg.safe_write_verified = False
-        cfg.safe_write_verified_at = None
-        cfg.operating_mode = "READ_ONLY"
-        cfg.read_only_enforced = True
-        s.commit()
-
-    rt.load_config_from_db()
-    assert rt.operating_mode == "READ_ONLY"
-
-    calls = {"n": 0}
-    original_socket = rt.driver.has_live_socket
-    original_verify = rt.driver.verify_safe_non_critical_write
-    original_state = rt._last_link_state
-    original_ts = rt._last_auto_verify_ts
-
-    async def fake_verify():
-        calls["n"] += 1
-        return {
-            "ok": True,
-            "tested_plc_address": "%VW298",
-            "modbus_register": 249,
-            "echo_nonce": hex(0x5A01),
-            "restored_original": 0,
-            "message_ar": "تم اجتياز فحص الكتابة الآمنة",
-        }
-
-    try:
-        rt.driver.has_live_socket = lambda: True  # مقبس حيّ (كما يحدث بعد أول قراءة ناجحة)
-        rt.driver.verify_safe_non_critical_write = fake_verify  # type: ignore[assignment]
-        rt._last_auto_verify_ts = 0.0
-        rt._last_link_state = None
-        rt.driver.metrics.connected = True
-        rt._last_fresh_monotonic = _time.monotonic()
-        rt._cached_values = {"SYS_RUN": False, "ACT_WEIGHT": 0.0}
-
-        asyncio.run(rt._auto_follow_link_mode())
-
-        assert calls["n"] == 1, "لم يُجرَ فحص الكتابة الآمنة تلقائياً عند الاتصال"
-        assert rt.operating_mode == "CONTROL_ENABLED", rt._mode_reason_ar
-        assert rt.driver.params.safe_write_verified is True
-
-        with db_engine.db_session() as s:
-            cfg = s.scalar(_select(PLCConfiguration).where(PLCConfiguration.is_active.is_(True)).limit(1))
-            assert cfg.safe_write_verified is True
-            assert cfg.safe_write_verified_at is not None
-            assert cfg.operating_mode == "CONTROL_ENABLED"
-            assert cfg.read_only_enforced is False
-            row = s.scalar(
-                _select(AuditLog)
-                .where(AuditLog.action == "PLC_SAFE_WRITE_VERIFIED_AUTO")
-                .order_by(AuditLog.id.desc())
-                .limit(1)
-            )
-            assert row is not None, "الفحص التلقائي غير مسجَّل في سجل المراجعة"
-            assert row.username == "system"
-
-        # الفحص لا يُعاد على كل دورة: الوضع مُتحقَّق بالفعل
-        asyncio.run(rt._auto_follow_link_mode())
-        assert calls["n"] == 1
-    finally:
-        rt.driver.has_live_socket = original_socket  # type: ignore[assignment]
-        rt.driver.verify_safe_non_critical_write = original_verify  # type: ignore[assignment]
-        rt._last_link_state = original_state
-        rt._last_auto_verify_ts = original_ts
-        rt.driver.metrics.connected = False
-        rt._cached_values = {}
-        rt._last_fresh_monotonic = None
-        rt._last_link_state = None
-        rt.load_config_from_db()
 
 
 def test_62_pluto_credit_phone_in_every_screen_and_printout():

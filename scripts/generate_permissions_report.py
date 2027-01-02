@@ -189,7 +189,7 @@ def build() -> Path:
     para(doc, "دليل صلاحيات المستخدمين ونطاق الرؤية والطباعة", size=18, bold=True, color=NAVY, space_after=2)
     para(
         doc,
-        "وثيقة مرجعية تشغيلية · نظام PLUTO SCADA & MES · خط الخلط والتنسيب LINE-01 (Kinco K606-24DR)",
+        "وثيقة مرجعية تشغيلية · نظام PLUTO SCADA & MES · خط الخلط والتنسيب LINE-01 (Siemens S7-1200)",
         size=9.5,
         color=GREY,
     )

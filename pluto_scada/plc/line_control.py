@@ -46,7 +46,7 @@ DOSE_WIRE = struct.Struct('>4s i 10i 10i 10i 10i 10i 10i')
 
 # MAN1: shared HMI/SCADA manual commands appended after DOS1 (DBB404..423); DBB0..403 unchanged.
 # One maintained bit per %Q channel (1..53): rising edge = start, falling edge = stop.
-# The Kinco HMI and SCADA write the same bits; PLC FC_ManualCommandHandler applies the
+# The HMI panel and SCADA write the same bits; PLC FC_ManualCommandHandler applies the
 # packet validations (ManualReady, trip, single TK owner, speed 1..3). Display color on
 # both panels follows the actual %Q image, never the command bit.
 MAN_MAGIC = b'MAN1'

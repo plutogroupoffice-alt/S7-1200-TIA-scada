@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import secrets
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,7 +13,22 @@ from sqlalchemy.orm import Session
 
 from pluto_scada.timeutil import local_now
 from pluto_scada.db.models import Customer, Recipe, RecipeVersion, WorkOrder
-from pluto_scada.plc.tag_catalog import SETPOINT_LIMITS
+# Setpoint engineering limits (لو, hi) in kg / seconds as applicable per symbol.
+SETPOINT_LIMITS: dict[str, tuple[float, float]] = {
+    "WEIGHT_SP": (5.0, 2000.0),
+    "MIN_WT_SP": (1.0, 500.0),
+    "MAX_CAP_SP": (50.0, 5000.0),
+    "EMPTY_WT_SP": (0.1, 50.0),
+    "TOL_WT_SP": (0.05, 50.0),
+    "MAX_OVER_SP": (0.1, 200.0),
+    "MIX_TIME_SP": (5, 3600),
+    "DISCH_TM_SP": (3, 1800),
+    "REQ_BATCH_SP": (1, 1000),
+    "OIL_DLY_SP": (0, 1800),
+    "OIL_DUR_SP": (1, 1800),
+    "SCALE_MUL_SP": (1, 100),
+    "SC_CLR_T_SP": (10, 600),
+}
 from pluto_scada.services.audit_service import log_audit
 from pluto_scada.db.models import utcnow
 
@@ -315,197 +329,6 @@ def sync_work_order_dosing(session: Session, wo: WorkOrder) -> dict[str, Any]:
         wo.oil_duration_s = int(plan["oil_duration_s"] or 0)
         wo.oil_delay_s = int(plan["oil_delay_s"] or 0)
     return plan
-
-
-def dispatch_writes(session: Session, wo: WorkOrder, *, remaining_batches: int) -> list[tuple[str, Any]]:
-    """
-    القيم التي يُكتبها أمر الشغل داخل وحدة التحكم — مصدر واحد للحقيقة.
-
-    * ``WEIGHT_SP`` = **وزن الميزان المطلوب = خامات الصوامع فقط** (مثال: ذرة 500 كجم)،
-      وليس وزن الباتشة الكامل، لأن الإضافات اليدوية تُضاف بعد توقف الساقية والزيت يُضخ في الخلاط.
-    * ``OIL_DUR_SP`` = ثواني ضخ الزيت المحسوبة من التركيبة (لترات ÷ معدل الطلمبة المعاير).
-    * ``OIL_DLY_SP`` = تأخير بدء الرش بعد بدء الخلط من إعدادات المعايرة.
-    * ``CFG_OIL_EN`` = وجود زيت/سائل في التركيبة نفسه.
-    """
-    raw = float(wo.raw_weight_kg or 0.0)
-    manual = float(getattr(wo, "manual_add_kg", 0.0) or 0.0)
-    try:
-        # المصدر الأول والأخير: إصدار التركيبة (يصحّح أي تصنيف تغيّر بعد إصدار الأمر)
-        plan = sync_work_order_dosing(session, wo)
-        if plan:
-            raw = float(plan["silo_kg"])
-            manual = float(plan["manual_kg"])
-    except Exception:
-        if raw <= 0:
-            raw = max(0.0, float(wo.batch_size_kg) - manual)
-    raw = round(max(0.0, raw), 3)
-    writes: list[tuple[str, Any]] = [
-        ("WEIGHT_SP", raw),
-        ("REQ_BATCH_SP", int(remaining_batches)),
-        ("CFG_SGL_BCH", True),
-        ("MIX_TIME_SP", int(wo.mix_time_s)),
-        ("CFG_OIL_EN", bool(wo.oil_enabled) and float(wo.oil_liters or 0.0) > 0),
-    ]
-    if wo.oil_enabled and float(wo.oil_liters or 0.0) > 0:
-        writes.append(("OIL_DLY_SP", max(0, int(wo.oil_delay_s))))
-        writes.append(("OIL_DUR_SP", max(1, int(wo.oil_duration_s))))
-    # 2.11.2 — التشخيص الذي كان غائباً: «الأسكادا لم ترسل أمر الزيت» أشهر شكوى على
-    # الخط، وسببها في الشاشة لا في الـ PLC. نُسجّل سبب عدم الكتابة صراحةً في السجل
-    # بدل صمت يُفسَّر كعطل. الأسباب الثلاثة الواقعية:
-    #   • لا خامة زيت/سائل في التركيبة ⇒ `oil_kg` = 0 ⇒ لا لترات ولا مدة.
-    #   • طولبة غير معايَرة (لتر/ثانية = 0) ⇒ `seconds_for_liters` ترفع خطأً عند
-    #     الإصدار، لكن أمراً قديماً محفوظاً بمدة 0 لا يُكتب.
-    #   • جرعة تساوي صفر ثانية بعد التقريب.
-    try:
-        if not bool(wo.oil_enabled):
-            _logger.info(
-                "OIL SKIP %s: لا خامة زيت/سائل في التركيبة — لا ضخ ولا وقت انتظار",
-                wo.order_number,
-            )
-        elif float(wo.oil_liters or 0.0) <= 0:
-            _logger.info("OIL SKIP %s: الوزن المُشتق للزيت صفر ⇒ لا لترات", wo.order_number)
-        elif int(wo.oil_duration_s or 0) <= 0:
-            _logger.warning(
-                "OIL SKIP %s: مدة الضخ المحسوبة صفر (لترات=%.3f) — راجع معايرة الطلمبة",
-                wo.order_number,
-                float(wo.oil_liters or 0.0),
-            )
-    except Exception:  # pragma: no cover - تشخيص لا يعطّل الإرسال
-        pass
-    return writes
-
-
-async def validate_and_dispatch_work_order_to_plc(
-    session: Session,
-    *,
-    work_order_id: int,
-    runtime: Any,
-    username: str,
-    user_role: str,
-    force_redispatch: bool = False,
-) -> dict[str, Any]:
-    """
-    Independent PLC Validation & Handshake Dispatch Layer:
-    1. Checks WO status, Recipe 100% integrity & Setpoint Limits
-    2. Checks anti-duplicate dispatch guard
-    3. Checks PLC connection & line idle readiness (SYS_RUN == False, no active faults)
-    4. Writes setpoints, resets order batch counter, verifies read-back, and logs result
-    """
-    wo = session.get(WorkOrder, work_order_id)
-    if wo is None:
-        raise ValueError("أمر التشغيل غير موجود")
-    if wo.status in ("DRAFT", "CANCELLED", "COMPLETED"):
-        raise ValueError(f"لا يمكن إرسال أمر تشغيل بحالة {wo.status} إلى الـ PLC — اعتمد الأمر أولاً")
-    if wo.plc_dispatched and not force_redispatch:
-        raise RuntimeError(f"تم إرسال أمر التشغيل {wo.order_number} مسبقاً إلى الـ PLC — تم منع الإرسال المكرر")
-
-    ver = session.get(RecipeVersion, wo.recipe_version_id)
-    if ver is None or abs(ver.total_percentage - 100.0) > 0.05:
-        raise ValueError("تركيبة أمر التشغيل غير مكتملة النسب (100%)")
-
-    if runtime.operating_mode != "CONTROL_ENABLED":
-        raise PermissionError("النظام في وضع المراقبة فقط (READ_ONLY) — فعّل وضع التحكم الحي بعد فحص الاتصال أولاً")
-
-    state = runtime.get_public_state()
-    if state["data_quality"] != "LIVE":
-        raise ConnectionError("الاتصال بالـ PLC غير نشط أو القراءات متقادمة — تحقق من اتصال الشبكة بالـ PLC قبل تحميل الأمر")
-
-    vals = state["values"]
-    if vals.get("SYS_RUN"):
-        raise RuntimeError("الخط في حالة تشغيل حالياً (SYS_RUN=1) — أوقف الخط أولاً قبل تحميل طلبية جديدة")
-    if vals.get("MIX_HAS_BCH") or vals.get("DUMP_IN_PROG"):
-        # 2.11.3 — الرفض صحيح لكنه كان طريقاً مسدوداً: المشغّل لا يعرف كيف يفرّغ.
-        # النص الآن يقول الطريق بالحرف، ووحدة التحكم هي من يحرّر الذاكرة (لا الساسكادا).
-        raise RuntimeError(
-            "توجد شحنة عالقة داخل الخلاط — لا تُمسح الذاكرة برمجياً لأن الشحنة مادية. "
-            "أفرغها من «تفريغ الشحنة العالقة»: إيقاف الخط ← الوضع يدوي ← تشغيل الساقية والبريمة "
-            "وفتح بوابة التفريغ 5 ثوانٍ على الأقل ثم إغلاقها، وعندها تُعلن وحدة التحكم الفراغ "
-            "وتُقبل الطلبية الجديدة. الطلبية القديمة لا تُستأنف."
-        )
-    if vals.get("ANY_OV_FLT") or vals.get("FLT_ESTOP"):
-        raise RuntimeError("يوجد عطل طوارئ أو أوفرلود نشط باللوحة — أصلح العطل أولاً")
-
-    remaining_batches = max(1, int(wo.planned_batches - wo.completed_batches))
-
-    # مزامنة الجرعات مع التركيبة قبل الكتابة (زيت/إضافات/وزن ميزان)
-    sync_work_order_dosing(session, wo)
-
-    # Execute verified writes with read-back confirmation
-    writes = dispatch_writes(session, wo, remaining_batches=remaining_batches)
-    results = []
-    for sym, val in writes:
-        res = await runtime.execute_write(
-            symbol=sym,
-            value=val,
-            username=username,
-            user_role=user_role,
-            command_token=f"WO-{wo.id}-{sym}-{secrets.token_hex(3)}",
-        )
-        if not res.get("confirmed", True):
-            raise RuntimeError(f"فشل تأكيد قراءة القيمة المرسلة على السجل {sym} في الـ PLC")
-        results.append(res)
-
-    # Reset PLC order done counter (%M72.2 RST_DONE_BTN) so PLC executes exact remaining_batches
-    await runtime.execute_write(
-        symbol="RST_DONE_BTN",
-        value=True,
-        username=username,
-        user_role=user_role,
-        command_token=f"WO-{wo.id}-RSTDONE-{secrets.token_hex(3)}",
-    )
-
-    now = local_now()
-    wo.plc_dispatched = True
-    wo.plc_dispatched_at = now
-    wo.plc_dispatch_token = secrets.token_hex(8)
-    # تجميد سياق الإرسال على أمر الشغل: كل باتشة تُنتج لاحقاً تُنسخ هذا السياق
-    # (الرمز + الوقت + الباتشات المتبقية + القيم المكتوبة على الـ PLC) فتبقى سلسلة
-    # الأمر ← الإرسال ← الباتشة قابلة للتدقيق حتى لو تعدّدت الأوامر على الخط.
-    wo.plc_dispatch_context = json.dumps(
-        {
-            "dispatch_token": wo.plc_dispatch_token,
-            "dispatched_at": now.isoformat(),
-            "dispatched_by": username,
-            "remaining_batches": remaining_batches,
-            "batch_size_kg": wo.batch_size_kg,
-            "plc_writes": {sym: val for sym, val in writes} | {"RST_DONE_BTN": True},
-        },
-        ensure_ascii=False,
-    )
-    wo.status = "RUNNING"
-    if not wo.actual_start_at:
-        wo.actual_start_at = now
-
-    # Bind active work order inside runtime historian context
-    runtime.set_active_work_order(wo.id)
-
-    log_audit(
-        session,
-        username=username,
-        user_role=user_role,
-        action="DISPATCH_WORK_ORDER_TO_PLC",
-        entity_type="WorkOrder",
-        entity_id=wo.order_number,
-        new_value={
-            "batch_size_kg": wo.batch_size_kg,
-            "remaining_batches": remaining_batches,
-            "mix_time_s": wo.mix_time_s,
-            "oil_enabled": wo.oil_enabled,
-            "oil_delay_s": wo.oil_delay_s,
-            "oil_duration_s": wo.oil_duration_s,
-            "confirmed_tags": len(results),
-        },
-        source="PLC_DISPATCH_LAYER",
-    )
-    return {
-        "ok": True,
-        "order_number": wo.order_number,
-        "status": wo.status,
-        "dispatched_batches": remaining_batches,
-        "batch_size_kg": wo.batch_size_kg,
-        "confirmed_writes": results,
-    }
-
 
 def work_order_sheet(session: Session, work_order_id: int) -> dict[str, Any]:
     """Everything the line needs to know about one work order, in one payload:

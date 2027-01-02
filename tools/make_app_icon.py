@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parent.parent  # مستودع kinco
+ROOT = Path(__file__).resolve().parent.parent  # مستودع المشروع
 PUBLIC = ROOT / "frontend" / "public"
 WEB = ROOT / "pluto_scada" / "web_ui"
 SRC = PUBLIC / "pluto-group-logo.png"

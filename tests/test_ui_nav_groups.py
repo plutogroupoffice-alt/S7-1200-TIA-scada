@@ -110,7 +110,10 @@ def test_one_destination_per_migrated_domain() -> None:
 
 def test_line_is_independent_of_production_and_maintenance_forms() -> None:
     src = _app()
-    line = src.split('workstation === "F1" &&', 1)[1].split('workstation ===', 1)[0]
+    live_idx = src.index("<LiveLine")
+    seg_start = src.rfind('workstation === "F1"', 0, live_idx)
+    seg_end = src.find('workstation ===', live_idx)
+    line = src[seg_start:seg_end]
     assert "<LiveLine" in line and "<ProductionMesView" not in line and "HubView" not in line
     assert 'goto("S10")' not in (ROOT / "frontend/src/components/TodayView.tsx").read_text()
 

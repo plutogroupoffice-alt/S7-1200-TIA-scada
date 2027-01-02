@@ -545,7 +545,6 @@ def command_sites(src):
     ]:
         check(code.count(cmd) == 1, "duplicate/missing command " + cmd)
     check("/api/plc/s7/line-heartbeat" not in code, "F1 must not own CHG1 renewal")
-    # The Kinco workstation and its API comments use a separate address space.
     line_code = "\n".join(
         (src / "components" / file).read_text()
         for file in (

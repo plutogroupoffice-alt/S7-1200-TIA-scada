@@ -9,19 +9,21 @@
 
 تم تصميم النظام وفق فصل صارم للمسؤوليات لضمان الاعتمادية الصناعية وقابلية التوسع لإضافة خطوط إنتاج مستقبلية (`Production_Line_2`, `Pelleting_Line`, ...):
 
-1. **PLC Communication Driver (`pluto_scada/plc/driver.py`, `tag_catalog.py`)**:
-   - يدعم بروتوكولي `Modbus TCP` و`Modbus RTU over TCP` عبر `PyModbus 3.x` غير المتزامن (`AsyncModbusTcpClient`)، مع ماسح شبكة صناعي لاكتشاف وحدات الـ PLC تلقائياً على الشبكة المحلية (`POST /api/plc/scan-network`).
-   - يقرأ الـ `278` متغيراً الموثقة في `MIXING_LINE_VARS.CSV` عبر **7 طلبات قراءة مجمّعة (Atomic Block PDUs)**، ويقرأ السرينة الثانية `%Q1.0` بطلب تاسع **اختياري** لا يُسقط الإطار إن لم يكن الخرج موجوداً لضمان عدم تجزئة متغيرات الـ 32-bit (`DINT`/`REAL`) بترتيب الكلمات الصناعي لـ Kinco (`CDAB` افتراضياً مع قابلية الضبط).
-   - يتضمن حماية منع تكرار الأوامر (`Anti-Duplicate Command Token Guard`)، والتحقق العكسي بعد الكتابة (`Read-Back Verification`)، واختبار الكتابة غير الحرجة (`%VW600`) قبل فتح صلاحية التحكم الحي (`CONTROL_ENABLED`).
-2. **SCADA Runtime Engine (`pluto_scada/runtime/scada_runtime.py`)**:
-   - يدير حلقة الاستقصاء الدورية (`Polling Loop`)، وإعادة الاتصال التلقائي، ومؤشر جودة البيانات الصريح (`LIVE`, `STALE`, `CACHED`, `DISCONNECTED`)، ومنحنى الوزن اللحظي المتحرك (`Live Trend`)، وبث الحالة الفورية عبر `WebSocket (/ws/scada)`، والنسخ الاحتياطي الدوري كل ساعة.
-3. **Central Alarm & Equipment Tracker (`pluto_scada/runtime/alarm_manager.py`)**:
-   - يراقب إنذارات الـ PLC الـ `13` بالإضافة إلى إنذار انقطاع الاتصال وإنذار نقص مخزون الخامات، ويحسب ساعات التشغيل الفعلية لكل معدة (`operating_seconds_live` منفصلة تماماً عن `operating_seconds_sim`).
-4. **Automatic Batch Historian (`pluto_scada/runtime/historian.py`)**:
-   - يواكب البنية المتوازية الحقيقية لبرنامج الـ PLC (`AUTO_STEP` للميزان بالتوازي مع `MIX_STEP` للخلاط).
-   - يلتقط جميع الأحداث (`Weighing Started`, `Scale Zero Verified`, `Target Reached`, `Weighing Completed`, `Discharge Started`, `Mixing Started`, `Oil Dosing Completed`, `Batch Completed`, `Batch Aborted`) مع استرجاع الباتشات المفتوحة عند انقطاع الكهرباء (`Power-Loss Recovery`).
+1. **PLC Communication — Siemens S7-1200** (`pluto_scada/plc/siemens_s7_manager.py`, `line_control.py`, `tank_settings.py`):
+   - جسر كلمة التحكم `DB_SCADA_CW` برقم بلوك يُكتشف تلقائياً بمسبار توقيع عند كل اتصال — لا تُنفَّذ أي كتابة قبل ثبوت التوقيع.
+   - بروتوكول CHG1: طلب/قرار/إيقاف/نبضة قلب بإيجار مشغّل متجدّد؛ انتهاء الإيجار أو صلاحية المشغّل يوقف تجديد الإيجار والأوامر.
+   - كتل ممتدة ببصمات سحرية داخل الحمولة نفسها (أوامر ORD1، جرعات DOS1، حدود تنسيب DTS1، تعلّم DTS2، إعدادات عملية PRC1، أوامر يدوية MAN1، خامات خزانات TKS1) مع تحقق قراءة راجعة صارم قبل اعتماد أي قيمة.
+2. **SCADA Runtime** (`pluto_scada/runtime/scada_runtime.py`):
+   - يحفظ أمر التشغيل النشط عبر إعادة التشغيل وانقطاع الكهرباء، ويقود حلقة تجديد إيجار خط S7، والنسخ الاحتياطي المجدول كل ساعة، وأرشفة/تقليم السجل التشغيلي القديم شهرياً.
+   - سلامة الإتاحة تُقرأ من جودة قراءات S7 في شاشة الخط الحية (`LIVE`/`STALE`/`PARTIAL`/`DISCONNECTED`) — لا أرقام مختلقة عند الانقطاع.
+3. **Alarm & Equipment Registry** (MES — `AlarmHistory`, Equipment):
+   - سجل إنذارات ببداية ونهاية وإقرار بملاحظة؛ إنذار زر الطوارئ شرط تشغيل للوحة لا يُقرّ أبداً.
+   - سجل معدات بصيانة وقائية بفواصل معبّر عنها بالدقائق وساعات تشغيل مخزّنة منفصلة لكل معدة.
+4. **Production Records from Line Events**:
+   - الباتشات تُسجَّل من أحداث خط S7 الحقيقية وأوامر التشغيل، مع منع الوزن المختلق: باتشة بلا قراءة ميزان صالحة تبقى بلا وزن مُعلن وتُوسم `WEIGHT_MISSING`.
+   - أمر التشغيل النشط يُستأنف بعد أي إعادة تشغيل من الإعدادات المحفوظة في قاعدة البيانات.
 5. **Production & Work Order Engine (`pluto_scada/services/production_service.py`, `recipe_service.py`)**:
-   - يدير دورة حياة التركيبات بإصدارات غير قابلة للتلاعب (`Immutable RecipeVersion`) مع فرض مجموع النسب `100.00%`، وحاسبة الخلطات والتكاليف الذكية (`1 / 10 / 100` باتشة أو بالطن)، وتحميل أوامر التشغيل المؤمّن إلى الـ PLC.
+   - يدير دورة حياة التركيبات بإصدارات غير قابلة للتلاعب (`Immutable RecipeVersion`) مع فرض مجموع النسب `100.00%`، وحاسبة الخلطات والتكاليف الذكية (`1 / 10 / 100` باتشة أو بالطن)، وإرسال أوامر التشغيل إلى خط S7-1200 بحمولات موقّعة بالبصمات مع تأكيد قراءة راجعة.
 6. **Warehouse & Ledger Engine (`pluto_scada/services/inventory_service.py`)**:
    - يدير استلامات الخامات (القائم/الفارغ/الصافي)، والخصم الآلي للخامات والإضافة الآلية لمخزن المنتج التام فور اكتمال كل باتشة فعلية بدون أي تكرار، والقيود العكسية المحاسبية (`Reversing Transactions`)، وأذون التسليم المقيدة بالمتاح.
 7. **Analytics & 18-Report Engine (`pluto_scada/services/analytics_service.py`, `report_service.py`)**:
@@ -29,11 +31,12 @@
 8. **Database & Backup Layer (`pluto_scada/db/engine.py`, `models.py`, `bootstrap.py`, `services/backup_service.py`)**:
    - محرك `SQLite` بوضع `WAL (Write-Ahead Logging)` وفرض المفاتيح الأجنبية `FOREIGN KEYS = ON`، يضم **31 جدولاً علائقياً مطبّعاً**، مع نسخ احتياطي حي عبر `sqlite3.Connection.backup()` وفحص سلامة `SHA-256` و`PRAGMA integrity_check`.
 9. **API & Industrial Web UI (`pluto_scada/api/*.py`, `pluto_scada/web/*`)**:
-   - واجهة `REST + WebSocket` محمية بنظام صلاحيات `RBAC` من **٥ أدوار وظيفية** وسجل مراجعة `Audit_Logs`، مع واجهة ويب صناعية تعمل `100% Offline` داخل الشبكة المحلية للمصنع دون أي اعتماد على الإنترنت الخارجي.
+   - واجهة `REST` محمية بنظام صلاحيات `RBAC` من **٥ أدوار وظيفية** وسجل مراجعة `Audit_Logs`، مع واجهة ويب صناعية تعمل `100% Offline` داخل الشبكة المحلية للمصنع دون أي اعتماد على الإنترنت الخارجي.
 
 ---
 
-## 2. عدم التعارض مع شاشة Kinco GL100 HMI
+## 2. التعايش مع شاشة المشغّل (HMI) عبر MAN1
 
-- يعمل النظام كعميل `Modbus TCP Master` مستقل عبر منفذ الشبكة (`TCP 502`) بينما تعمل شاشة `Kinco GL100` بالتوازي.
-- لا يكتب نظام `PLUTO SCADA` في متغيرات التشغيل إلا عند ضغط المشغل الصريح وتأكيده، وتُحفظ أوامر الأزرار اللحظية كنبضات قصيرة (`350ms`) مطابقة تماماً لسلوك شاشة `GL100`.
+- الـSCADA وشاشة المشغّل تكتبان البتّ نفسه في واجهة الأوامر اليدوية المشتركة MAN1 داخل `DB_SCADA_CW`؛ والـPLC وحده (تحقّق الحزم + مالك المخارج) يطبّق الشروط ويملك الخوارج %Q.
+- لون المعدة في الشاشتين يتبع صورة الخرج الفعلية لا بتّ الأمر: البتّ نيّة أمر، والخرج هو الحقيقة.
+- لا يكتب نظام `PLUTO SCADA` في المخارج مباشرة أبداً؛ كل أمر يمرّ عبر حزم CHG1/MAN1 ببصمة وقراءة راجعة وإيجار خط نشط.

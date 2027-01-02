@@ -187,7 +187,7 @@ class Bench:
         self.scan()
 
     def man_command(self, channel, on, speed=None):
-        # Kinco/SCADA maintained MAN1 write; caller runs scan() like a PLC cycle.
+        # HMI/SCADA maintained MAN1 write; caller runs scan() like a PLC cycle.
         if speed is not None:
             self.man_speed = speed
         self.man_bits[channel] = on

@@ -27,18 +27,11 @@ from pluto_scada.services.oil_service import dosing_bucket, recipe_batch_split
 def _reset_runtime_state():
     """`scada_runtime` كائن واحد للعملية كلها: تنظيف حالته بعد كل اختبار.
 
-    بدون هذا التركيب تتسرّب حالة «وقفة إضافة يدوية» المُصطنعة إلى اختبارات لاحقة
-    في ملفات أخرى (رأت `waiting=True` في اختبار لا علاقة له بالموضوع).
+    بدون هذا التركيب تتسرّب حالة أمر التشغيل النشط إلى اختبارات لاحقة في ملفات أخرى.
     """
     from pluto_scada.runtime.scada_runtime import runtime_instance as rt
 
     def _clear() -> None:
-        rt._manual_add_armed = False
-        rt._manual_add_baseline_kg = None
-        rt._manual_add_expected_kg = 0.0
-        rt._manual_add_last_result = None
-        rt._manual_add_last_detail = None
-        rt._cached_values = {}
         rt.active_work_order_id = None
 
     _clear()
@@ -118,89 +111,6 @@ def test_oil_bucket_wins_over_manual_flag_on_material_card(api):
         mat = s.get(Material, mid)
     bucket = dosing_bucket(type("It", (), {"material": mat, "dosing_type": "MANUAL_ADD"})())
     assert bucket == "oil", "الزيت يجب أن يُصنَّف زيتاً حتى لو وُسم MANUAL_ADD"
-
-
-def test_manual_expected_excludes_oil_even_when_scale_reads_batch_total(api):
-    """المتوقع في وقفة الإضافة = 15 كجم فقط، والزيت 5 كجم لا يدخل الوزن أبداً.
-
-    المشغّل رأى «مطلوب 20 كجم» لأن الميزان وصل 100 كجم (80 خام + 15 إضافة + 5 زيت
-    مرصود على الميزان بطريقة ما) — والزيت لا يُضاف عند الميزان بل في الخلاط.
-    """
-    h = _auth(api)
-    m_raw = _material(api, _wh(api), "MAT-RAW-2112", "خامة صومعة — 80%")
-    m_man = _material(api, _wh(api), "MAT-MAN-2112", "إضافة يدوية — 15%", is_manual_micro=True)
-    m_oil = _material(api, _wh(api), "MAT-OIL-2112", "زيت — 5%", is_oil_liquid=True)
-
-    rec = api.post(
-        "/api/recipes",
-        headers=h,
-        json={
-            "name": "تركيبة 80 + 15 + 5",
-            "batch_size_kg": 100.0,
-            "mix_time_s": 60,
-            "items": [
-                {"material_id": m_raw, "percentage": 80.0},
-                {"material_id": m_man, "percentage": 15.0, "is_manual": True, "added_kg": 15.0},
-                {"material_id": m_oil, "percentage": 5.0},
-            ],
-        },
-    )
-    assert rec.status_code == 200, rec.text
-    body = _order(api, h, rec.json()["id"])
-    assert body["raw_weight_kg"] == 80.0, "وزن الميزان = خامات الصوامع فقط"
-    assert body["manual_add_kg"] == 15.0, "الإضافات اليدوية = 15 كجم فقط (بلا زيت)"
-    assert body["oil_liters"] == pytest.approx(round(5.0 / 0.92, 3), rel=1e-6)
-
-    from pluto_scada.runtime.scada_runtime import runtime_instance
-
-    runtime_instance.active_work_order_id = body["id"]
-    assert runtime_instance._expected_manual_kg() == 15.0, "الزيت دخل في المتوقع اليدوي"
-
-    # لو قرأ الميزان وزن الباتشة الكامل 100 كجم فالإضافة المرصودة 20 كجم:
-    # يجب أن تُرفض لأن المطلوب 15 — الزيت ليس إضافة يدوية.
-    runtime_instance._cached_values = {"WAIT_ADD_LMP": True, "SYS_RUN": True, "ACT_WEIGHT": 100.0}
-    runtime_instance._manual_add_armed = True
-    runtime_instance._manual_add_expected_kg = 15.0
-    runtime_instance._manual_add_baseline_kg = 80.0
-    st = runtime_instance._manual_add_state()
-    assert st["added_kg"] == 20.0
-    assert st["expected_kg"] == 15.0
-    assert st["satisfied"] is False, "20 كجم (فيهم الزيت) لا تُقبل بدل 15 كجم إضافات"
-
-
-def test_oil_only_recipe_does_not_open_manual_pause(api):
-    """تركيبة بلا إضافات يدوية: لا تُفتح وقفة إضافة، ولا يُطالب المشغّل بتأكيد وزن."""
-    h = _auth(api)
-    m_raw = _material(api, _wh(api), "MAT-RAW-ONLY", "خامة صومعة — 95%")
-    m_oil = _material(api, _wh(api), "MAT-OIL-ONLY", "زيت — 5%", is_oil_liquid=True)
-    rec = api.post(
-        "/api/recipes",
-        headers=h,
-        json={
-            "name": "تركيبة زيت بلا إضافات",
-            "batch_size_kg": 100.0,
-            "mix_time_s": 60,
-            "items": [
-                {"material_id": m_raw, "percentage": 95.0},
-                {"material_id": m_oil, "percentage": 5.0},
-            ],
-        },
-    )
-    assert rec.status_code == 200, rec.text
-    rid = rec.json()["id"]
-    body = _order(api, h, rid)
-    assert body["manual_add_kg"] == 0.0
-    assert body["oil_liters"] > 0
-
-    from pluto_scada.db.models import WorkOrder
-    from pluto_scada.services.production_service import dispatch_writes
-
-    with db_engine.db_session() as s:
-        writes = dict(dispatch_writes(s, s.get(WorkOrder, body["id"]), remaining_batches=1))
-    assert writes["WEIGHT_SP"] == 95.0
-    # الخط لا ينتظر إضافة يدوية: البوابة تُفتح بالأمر لا بالمصادفة
-    assert writes.get("CFG_MAN_ADD_EN") is not True, "لا يجب تفعيل بوابة الإضافة لتركيبة بلا إضافات"
-    assert writes["CFG_OIL_EN"] is True
 
 
 def test_split_groups_are_exclusive_and_sum_to_batch(api):
@@ -324,101 +234,3 @@ def test_editing_recipe_keeps_oil_out_of_manual_pause(api):
     assert body["manual_add_kg"] == 15.0, "الزيت عاد إلى وزن الإضافات اليدوية"
     assert body["raw_weight_kg"] == 80.0
 
-
-def test_work_order_without_manual_additives_carries_zero_manual_weight(api):
-    """أمر تركيبة «خام + زيت»: وزن الإضافات صفر، واليدوي لا يُطالب بشيء، والزيت يُضخ وحده."""
-    h = _auth(api)
-    m_raw = _material(api, _wh(api), "MAT-RAW-Z0", "خام صومعة — زيت فقط")
-    m_oil = _material(api, _wh(api), "MAT-OIL-Z0", "زيت — زيت فقط", is_oil_liquid=True)
-    rid = api.post(
-        "/api/recipes",
-        headers=h,
-        json={
-            "name": "خام + زيت بلا إضافات",
-            "batch_size_kg": 100.0,
-            "mix_time_s": 60,
-            "manual_add_enabled": True,   # يُرسله النموذج؛ يجب ألا يُفتح بلا إضافات
-            "items": [
-                {"material_id": m_raw, "percentage": 95.0},
-                {"material_id": m_oil, "percentage": 5.0},
-            ],
-        },
-    ).json()["id"]
-    body = _order(api, h, rid)
-    assert body["manual_add_kg"] == 0.0
-    assert body["oil_liters"] > 0
-
-    from pluto_scada.db.models import WorkOrder
-    from pluto_scada.services.production_service import dispatch_writes
-
-    with db_engine.db_session() as s:
-        wo = s.get(WorkOrder, body["id"])
-        assert wo.manual_add_enabled is False, "أمر بلا إضافات يدوية لا يُفعّل بوابتها"
-        writes = dict(dispatch_writes(s, wo, remaining_batches=1))
-    assert writes["WEIGHT_SP"] == 95.0, "وزن الميزان يجب أن يكون الخام فقط"
-    assert writes["CFG_OIL_EN"] is True
-    assert writes["OIL_DUR_SP"] >= 1
-
-
-def test_manual_pause_status_reports_recipe_expected_even_before_pause(api):
-    """الشاشة ترى «المتوقع من التركيبة» قبل فتح الوقفة — فلا تُفاجأ برقم عندها."""
-    from pluto_scada.runtime.scada_runtime import runtime_instance as rt
-
-    h = _auth(api)
-    m_raw = _material(api, _wh(api), "MAT-RAW-STAT", "خام صومعة — حالة")
-    m_man = _material(api, _wh(api), "MAT-MAN-STAT", "إضافة يدوية — حالة", is_manual_micro=True)
-    rid = api.post(
-        "/api/recipes",
-        headers=h,
-        json={
-            "name": "تركيبة حالة الوقفة",
-            "batch_size_kg": 100.0,
-            "mix_time_s": 60,
-            "items": [
-                {"material_id": m_raw, "percentage": 85.0},
-                {"material_id": m_man, "percentage": 15.0, "is_manual": True},
-            ],
-        },
-    ).json()["id"]
-    body = _order(api, h, rid)
-    rt.active_work_order_id = body["id"]
-
-    got = api.get("/api/plc/manual-add/status", headers=h)
-    assert got.status_code == 200, got.text
-    ma = got.json()["manual_add"]
-    assert ma is not None
-    assert ma["expected_recipe_kg"] == 15.0, "الشاشة لا تعرف وزن الإضافات المطلوب قبل الوقفة"
-
-
-def test_oil_only_order_flags_pause_without_manual_additives(api):
-    """تركيبة زيت فقط: المتوقع من التركيبة صفر — إشارة الشاشة لوقفٍ بلا إضافات."""
-    from pluto_scada.runtime.scada_runtime import runtime_instance as rt
-
-    h = _auth(api)
-    m_raw = _material(api, _wh(api), "MAT-RAW-WARN", "خام صومعة — تحذير")
-    m_oil = _material(api, _wh(api), "MAT-OIL-WARN", "زيت — تحذير", is_oil_liquid=True)
-    rid = api.post(
-        "/api/recipes",
-        headers=h,
-        json={
-            "name": "تركيبة زيت — تحذير الوقفة",
-            "batch_size_kg": 100.0,
-            "mix_time_s": 60,
-            "items": [
-                {"material_id": m_raw, "percentage": 95.0},
-                {"material_id": m_oil, "percentage": 5.0},
-            ],
-        },
-    ).json()["id"]
-    body = _order(api, h, rid)
-    rt.active_work_order_id = body["id"]
-
-    ma = api.get("/api/plc/manual-add/status", headers=h).json()["manual_add"]
-    assert ma["expected_recipe_kg"] == 0.0
-    # والزيت ما زال مكتوباً للـ PLC رغم أن اليدوي صفر
-    from pluto_scada.db.models import WorkOrder
-    from pluto_scada.services.production_service import dispatch_writes
-
-    with db_engine.db_session() as s:
-        writes = dict(dispatch_writes(s, s.get(WorkOrder, body["id"]), remaining_batches=1))
-    assert writes["CFG_OIL_EN"] is True and writes["OIL_DUR_SP"] >= 1

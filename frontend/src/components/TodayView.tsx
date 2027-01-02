@@ -16,7 +16,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiGet } from "../api";
-import type { PlcPublicState } from "../api";
 import { fmtInt, fmtMoney } from "../format";
 
 /**
@@ -33,7 +32,6 @@ import { fmtInt, fmtMoney } from "../format";
 interface Props {
   notify: (msg: string, kind?: "success" | "error" | "info") => void;
   hasPerm: (code: string) => boolean;
-  plcState: PlcPublicState;
   userName?: string;
   roleCode: string;
   /** مجموعات المستخدم: لتوجيهه إلى شاشته الأولى */
@@ -105,13 +103,14 @@ export const HelpButton: React.FC<{ text: string; className?: string }> = ({ tex
   );
 };
 
-export const TodayView: React.FC<Props> = ({ notify, hasPerm, plcState, userName, roleCode, groupTitle, goto, openStatement }) => {
+export const TodayView: React.FC<Props> = ({ notify, hasPerm, userName, roleCode, groupTitle, goto, openStatement }) => {
   const isAccountant = roleCode === "accountant";
   const isOperator = roleCode === "operator";
   const isWarehouse = roleCode === "warehouse";
   const isManager = roleCode === "manager";
   const isGuidedRole = isAccountant || isOperator || isWarehouse || isManager;
   const [activeWo, setActiveWo] = useState<any | null>(null);
+  const [activeAlarms, setActiveAlarms] = useState(0);
   const [creditInvoices, setCreditInvoices] = useState<any[] | null>(null);
   const [openPos, setOpenPos] = useState<any[] | null>(null);
   const [parties, setParties] = useState<Array<{ id: number; name: string; kind: string; code?: string }>>([]);
@@ -124,6 +123,14 @@ export const TodayView: React.FC<Props> = ({ notify, hasPerm, plcState, userName
         setActiveWo(res?.active ? res.work_order : null);
       } catch {
         setActiveWo(null);
+      }
+    }
+    if (hasPerm("alarm.view") || hasPerm("scada.view")) {
+      try {
+        const al = await apiGet<any[]>("/api/mes/alarms?active_only=true");
+        setActiveAlarms(al.length);
+      } catch {
+        setActiveAlarms(0);
       }
     }
     if (hasPerm("sales.manage")) {
@@ -173,7 +180,7 @@ export const TodayView: React.FC<Props> = ({ notify, hasPerm, plcState, userName
     return Number.isFinite(sum) ? sum : null;
   }, [creditInvoices]);
 
-  const alarms = plcState.active_alarms?.length || 0;
+  const alarms = activeAlarms;
 
   const cards: Card[] = [];
   if (!isAccountant && (hasPerm("scada.view") || hasPerm("workorder.view"))) {

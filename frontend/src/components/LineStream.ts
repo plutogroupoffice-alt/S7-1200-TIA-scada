@@ -4,7 +4,7 @@ import type {ImageBits} from './S7Synoptic';
 export const LINE_FRESH_MS=1800;
 const POLL_MS=250, RETRY_MS=500;
 export type LineTarget={ip:string;port:number;rack?:number|null;slot?:number|null};
-export type LineEndpoint=LineTarget&{siemens:boolean};
+export type LineEndpoint=LineTarget;
 export type LineQuality='LIVE'|'STALE'|'PARTIAL'|'DISCONNECTED';
 export type ChargeRoute={tank:number; source:1|4; grind:boolean};
 // DOS1 live dosing readback from PLC (grams per dosing tank 1..10).

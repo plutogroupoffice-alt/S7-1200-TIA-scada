@@ -22,7 +22,6 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from pluto_scada.timeutil import local_now
-from pluto_scada.config import DEFAULT_PLC_IP
 from pluto_scada.db.engine import Base
 
 
@@ -721,55 +720,6 @@ class DeliveryItem(Base):
 
     delivery_order: Mapped["DeliveryOrder"] = relationship("DeliveryOrder", back_populates="items")
     recipe: Mapped["Recipe"] = relationship("Recipe", lazy="selectin")
-
-
-# 25. PLC_Configurations (Saved locally & restored automatically on startup)
-class PLCConfiguration(Base):
-    __tablename__ = "plc_configurations"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    profile_name: Mapped[str] = mapped_column(String(80), default="Kinco K606-24DR Main Line", nullable=False)
-    plc_model: Mapped[str] = mapped_column(String(80), default="Kinco CPU K606-24DR", nullable=False)
-    protocol: Mapped[str] = mapped_column(String(30), default="MODBUS_TCP", nullable=False)  # MODBUS_TCP, MODBUS_RTU_OVER_TCP
-    ip_address: Mapped[str] = mapped_column(String(60), default=DEFAULT_PLC_IP, nullable=False)
-    tcp_port: Mapped[int] = mapped_column(Integer, default=502, nullable=False)
-    unit_id: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    timeout_ms: Mapped[int] = mapped_column(Integer, default=1500, nullable=False)
-    poll_interval_ms: Mapped[int] = mapped_column(Integer, default=250, nullable=False)
-    vw_holding_base: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
-    m_coil_base: Mapped[int] = mapped_column(Integer, default=320, nullable=False)
-    q_coil_base: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    i_input_base: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    word_order_32bit: Mapped[str] = mapped_column(String(10), default="CDAB", nullable=False)  # CDAB (Kinco LE), ABCD, BADC, DCBA
-    safe_test_vw_offset: Mapped[int] = mapped_column(Integer, default=600, nullable=False)  # Unused %VW600 scratch
-    operating_mode: Mapped[str] = mapped_column(String(25), default="READ_ONLY", nullable=False)  # READ_ONLY, CONTROL_ENABLED, SIMULATION
-    read_only_enforced: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    safe_write_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    safe_write_verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    initial_setup_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    auto_reconnect: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
-
-
-# 26. PLC_Tag_Mapping (All 278 Verified Kinco PLC Tags — شاملة Q_SIREN_2)
-class PLCTagMapping(Base):
-    __tablename__ = "plc_tag_mapping"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    symbol: Mapped[str] = mapped_column(String(60), unique=True, nullable=False, index=True)
-    plc_address: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
-    area: Mapped[str] = mapped_column(String(10), nullable=False)  # I, Q, M, VW, VD
-    data_type: Mapped[str] = mapped_column(String(20), nullable=False)  # BOOL, INT, DINT
-    modbus_function: Mapped[str] = mapped_column(String(20), nullable=False)  # FC01, FC02, FC03
-    modbus_address: Mapped[int] = mapped_column(Integer, nullable=False)
-    register_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    scale_factor: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)  # 0.01 for DINT weights
-    unit: Mapped[Optional[str]] = mapped_column(String(20))
-    access_mode: Mapped[str] = mapped_column(String(10), default="R", nullable=False)  # R, RW
-    category: Mapped[str] = mapped_column(String(40), default="PROCESS", nullable=False)
-    is_critical_command: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    description_ar: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 # 27. Alarm_History

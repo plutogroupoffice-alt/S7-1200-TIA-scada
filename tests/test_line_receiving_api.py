@@ -617,7 +617,8 @@ async def test_display_coalesces_and_yields_the_transport_to_due_renewal_or_stop
         views = [asyncio.create_task(api.line_io(f.operator)) for _ in range(16)]
         await wait_until(lambda: f.line._display_task is not None)
         # Metadata lookup cannot be held hostage by the file/PLC lock.
-        assert (await asyncio.wait_for(api.active_endpoint(f.operator), 1))['siemens']
+        endpoint = await asyncio.wait_for(api.active_endpoint(f.operator), 1)
+        assert endpoint['ip'] == str(f.line.profile.ip) and endpoint['port'] == f.line.profile.port
         renewal = asyncio.create_task(f.line.maintain_line())
         await wait_until(lambda: f.line._renewal_waiting)
         if with_stop:
@@ -707,7 +708,7 @@ async def test_grind_start_destination_argument_reaches_plc(s7_line):
     f.plc.stop()
 
 def test_man1_bits_drive_outputs_through_the_site_handler():
-    # Kinco/SCADA shared maintained bit -> real FC_ManualCommandHandler -> %Q.
+    # HMI/SCADA shared maintained bit -> real FC_ManualCommandHandler -> %Q.
     plc = Scan()
     plc.arm(1)
     plc.cw.ManCmdOn[1] = True

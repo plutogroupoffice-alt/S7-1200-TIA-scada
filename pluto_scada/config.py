@@ -11,20 +11,12 @@ DATA_DIR = Path(os.environ.get("PLUTO_DATA_DIR", str(BASE_DIR / "data")))
 BACKUP_DIR = Path(os.environ.get("PLUTO_BACKUP_DIR", str(BASE_DIR / "backups")))
 LOG_DIR = Path(os.environ.get("PLUTO_LOG_DIR", str(BASE_DIR / "logs")))
 WEB_DIR = BASE_DIR / "web_ui"
-PLC_VARS_CSV = REPO_ROOT / "MIXING_LINE_VARS.CSV"
-HMI_ALARMS_CSV = REPO_ROOT / "HMI_ALARM_LIST.csv"
 
 for _d in (DATA_DIR, BACKUP_DIR, LOG_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = Path(os.environ.get("PLUTO_DB_PATH", str(DATA_DIR / "pluto_factory.db")))
 
-# --------------------------------------------------------------------------- #
-# Factory default PLC endpoint (the physical Kinco K606-24DR on the plant LAN).
-# Used for first-run seeding and for the "ضبط كإفتراضي" restore action.
-# --------------------------------------------------------------------------- #
-DEFAULT_PLC_IP = os.environ.get("PLUTO_PLC_IP", "192.168.0.252")
-DEFAULT_PLC_PORT = int(os.environ.get("PLUTO_PLC_PORT", "502"))
 SECRET_KEY_FILE = DATA_DIR / ".pluto_secret"
 
 

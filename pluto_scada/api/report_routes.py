@@ -152,7 +152,16 @@ def dashboard_kpis(
     _ctx: AuthContext = Depends(require_perm("scada.view")),
     session: Session = Depends(get_db),
 ):
-    live = runtime_instance.get_public_state()
+    quality = runtime_instance.compute_data_quality()
+    live = {
+        "active_work_order_id": runtime_instance.active_work_order_id,
+        "connected": quality == "LIVE",
+        "data_quality": quality,
+        "operating_mode": runtime_instance.operating_mode,
+        # Live PLC tag values are shown on the line screen (F1) from S7 reads;
+        # the dashboard keeps its zero-fake-data policy with an empty value set.
+        "values": {},
+    }
     return get_dashboard_analytics(session, live_state=live, include_simulated=False)
 
 

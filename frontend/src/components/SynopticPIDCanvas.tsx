@@ -756,7 +756,7 @@ export const SynopticPIDCanvas: React.FC<Props> = ({
         {/* Plant Floor Structural Steel Datum Line */}
         <line x1="20" y1="566" x2="1420" y2="566" stroke="#23374D" strokeWidth="3" />
         <text x="32" y="586" fill="#64748B" fontSize="10.5" fontFamily="JetBrains Mono">
-          EL +0.00m PLANT FLOOR LEVEL | KINCO K606-24DR + BST106-M60S | LINE-01 FEED MIXING &amp; DOSING P&amp;ID
+          EL +0.00m PLANT FLOOR LEVEL | SIEMENS S7-1200 + BST106-M60S | LINE-01 FEED MIXING &amp; DOSING P&amp;ID
           {" | "}PLUTO GROUP
         </text>
 

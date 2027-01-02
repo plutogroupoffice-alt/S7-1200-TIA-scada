@@ -1,7 +1,7 @@
 import {SiloSettings} from "./SiloSettings";
 import { MAX_PER_GROUP, recipeCapacity, RecipeCapacity } from "./RecipeCapacity";
 import React, { useEffect, useRef, useState } from "react";
-import { Activity, BarChart3, Boxes, Calculator, CheckCircle, ClipboardCheck, ClipboardList, Download, Factory, FileCheck2, FlaskConical, Layers, Pencil, Plus, Printer, Send, Trash2, X } from "lucide-react";
+import { Activity, BarChart3, Boxes, Calculator, CheckCircle, ClipboardCheck, ClipboardList, Download, Factory, FileCheck2, FlaskConical, Layers, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { activateOrder, apiDelete, apiGet, apiPost, apiPut, getAuthToken } from "../api";
 import { showInAppDocument } from "../inAppDocs";
 import { WorkOrderComposer } from "./WorkOrderComposer";
@@ -10,7 +10,6 @@ import { useLiveRefresh } from "../useLiveRefresh";
 import { numLocale } from "../format";
 
 interface MesProps {
-  siemens?: boolean;
   mode: "F2_PRODUCTION" | "F3_RECIPES";
   hasPerm: (code: string) => boolean;
   notify: (msg: string, kind?: "success" | "error" | "info") => void;
@@ -34,7 +33,7 @@ const POLICY_LABELS_AR: Record<string, string> = {
 };
 
 export const ProductionMesView: React.FC<MesProps> = ({
-  mode, siemens,
+  mode,
   hasPerm,
   notify,
   confirmCmd,
@@ -568,7 +567,7 @@ export const ProductionMesView: React.FC<MesProps> = ({
         {/* SUB-TAB 1: WORK ORDERS */}
         {subTab === "workorders" && (
           <div className="space-y-3">
-            {siemens && hasPerm("workorder.manage") && <SiloSettings/>}
+            {hasPerm("workorder.manage") && <SiloSettings/>}
             {/* مؤشرات سريعة بألوان دلالية — بدل جدول جاف بلا سياق */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               {[
@@ -880,24 +879,6 @@ export const ProductionMesView: React.FC<MesProps> = ({
                                 title="اجعل هذا الأمر هو أمر الشاشة النشط (يُستأنف تلقائياً بعد إعادة التشغيل)"
                               >
                                 <CheckCircle className="w-3.5 h-3.5" /> تفعيل على الشاشة
-                              </button>
-                            )}
-                            {!siemens && !w.is_toll && hasPerm("workorder.dispatch") && w.status !== "COMPLETED" && w.status !== "CANCELLED" && (
-                              <button
-                                onClick={() =>
-                                  confirmCmd(
-                                    `تحميل الأمر ${w.order_number} إلى الـ PLC`,
-                                    "سيتحقق النظام من اتصال الـ PLC وخلو الخط من الأعطال وتوقفه، ثم يرسل الوزن المستهدف وعدد الباتشات وأزمنة الخلط والزيت مع مطابقة القراءة العكسية (Read-Back).",
-                                    async () => {
-                                      await apiPost(`/api/work-orders/${w.id}/dispatch`, {});
-                                      notify(`تم تحميل الأمر ${w.order_number} إلى الـ PLC بنجاح`, "success");
-                                      reloadAll();
-                                    }
-                                  )
-                                }
-                                className="hmi-btn hmi-btn-amber py-1 px-2.5"
-                              >
-                                <Send className="w-3.5 h-3.5" /> تحميل للـ PLC
                               </button>
                             )}
                             </div>
