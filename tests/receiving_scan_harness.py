@@ -233,7 +233,10 @@ class Scan:
         self.tags.update(DB_SCADA_CW=self.cw, DB_OutputStatus=self.status, DB_ReceivingMaterial=self.material,
                          DB_LineControlRuntime=self.dose_runtime, DB_ProcessLineConfig=self.process_cfg,
                          DB_BST106=Fields(CurrentWeight_kg=39.62, EnableRTU=True, LinkHealthy=True, DisplayValid=True,
-                                            Tare_g=0, ZeroReq=False),
+                                            Tare_g=0, ZeroReq=False, ZeroPending=False, ZeroWriteReq=False,
+                                            ZeroWriteDone=False, ZeroWriteFault=False, ZeroRegAddr=40008,
+                                            ZeroCmdWord=42253, ZeroPtr=None, WriteReq=False, WriteDone=False,
+                                            WriteBusy=False, WriteError=False, WriteStatus=0),
                          DB_BSTPoll=self.poll, FC_BST106=self.decode, FC_DoseRuntimeBridge=lambda: None)
         for name in ('FC_LineTrips', 'FC_ManualCommandHandler', 'FC_OutputStatusControl', 'FC_LineControlCycle'):
             self.tags[name] = Instance(self, name)
@@ -242,8 +245,8 @@ class Scan:
         self.tags['DB_ProcessLineSequence'] = Instance(self, 'FB_ProcessLineSequence')
         if real_bst:
             poll = Instance(self, 'FB_BSTPoll', init={'Phase': 0, 'Good': False, 'WasEnabled': False,
-                                                      'Initialized': False, 'PrevDone': False})
-            for timer_name in ('WaitPoll', 'Retry', 'Deadline', 'Age'):
+                                                      'Initialized': False, 'PrevDone': False, 'WritePhase': 0})
+            for timer_name in ('WaitPoll', 'Retry', 'Deadline', 'Age', 'WriteTimer'):
                 setattr(poll, timer_name, Ton(poll, timer_name))
             self.tags['DB_BSTPoll'] = poll
             self.tags['FC_BST106'] = Instance(self, 'FC_BST106')
@@ -253,7 +256,10 @@ class Scan:
                 LoadDone=False, LoadBusy=False, LoadError=False, LoadStatus=0, ReadReq=False,
                 ReadDone=False, ReadBusy=False, ReadError=False, ReadStatus=0, UseFrames=False,
                 PollPhase=0, LastError=0, RawValue=0, Overload=False, InstrumentFault=False,
-                CurrentWeight_kg=0.0, Weight_g=0, FormatVerified=False, Tare_g=0, ZeroReq=False)
+                CurrentWeight_kg=0.0, Weight_g=0, FormatVerified=False, Tare_g=0, ZeroReq=False,
+                ZeroPending=False, ZeroWriteReq=False, ZeroWriteDone=False, ZeroWriteFault=False,
+                ZeroRegAddr=40008, ZeroCmdWord=42253, ZeroPtr=None, WriteReq=False, WriteDone=False,
+                WriteBusy=False, WriteError=False, WriteStatus=0)
         if real_dose:
             dose = Instance(self, 'FB_DoseControl', init={
                 'CurrentStep': 0, 'CurrentBin': 0, 'LatchedFault': 0, 'Armed': False,

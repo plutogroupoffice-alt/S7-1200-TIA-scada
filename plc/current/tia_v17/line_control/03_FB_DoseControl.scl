@@ -404,13 +404,14 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION "FC_BST106" : Void
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+VERSION : 0.4
 VAR_TEMP
     Raw : DInt;
     StatusWord : Word;
 END_VAR
 BEGIN
     "DB_BST106".Fresh := FALSE;
+    "DB_BST106".ZeroPtr := "DB_BST106".ZeroCmdWord;  // مؤشر DATA_PTR لنبضة كتابة التصفير في OB1
     IF NOT "DB_BST106".LinkHealthy THEN
         "DB_BST106".DisplayValid := FALSE;
         "DB_BST106".Valid := FALSE;
@@ -425,10 +426,26 @@ BEGIN
         "DB_BST106".DisplayValid := NOT "DB_BST106".Overload AND NOT "DB_BST106".InstrumentFault
             AND (#Raw >= -150000) AND (#Raw <= 150000);
         IF "DB_BST106".DisplayValid THEN
-            // أمر تصفير: الوزن الخام الحالي يصبح المرجع؛ يُستهلك عند أول إطار صالح العرض فقط
+            // أمر تصفير: يُستهلك عند أول إطار صالح العرض. الأساس نبضة كتابة 16#A50D
+            // في سجل Operation بالعداد نفسه (تصفير قراءته)؛ الطرح المحلي احتياطي فقط
+            // عند غياب عنوان السجل أو فشل النبضة.
             IF "DB_BST106".ZeroReq THEN
-                "DB_BST106".Tare_g := #Raw * 10;
                 "DB_BST106".ZeroReq := FALSE;
+                IF "DB_BST106".ZeroRegAddr <> 0 THEN
+                    "DB_BST106".ZeroPending := TRUE;
+                    "DB_BST106".ZeroWriteReq := TRUE;
+                ELSE
+                    "DB_BST106".Tare_g := #Raw * 10;
+                END_IF;
+            END_IF;
+            IF "DB_BST106".ZeroPending THEN
+                IF "DB_BST106".ZeroWriteDone THEN
+                    "DB_BST106".ZeroPending := FALSE;
+                    "DB_BST106".Tare_g := 0;  // العداد تصفّر ذاتيًا؛ لا طرح محلي فوقه
+                ELSIF "DB_BST106".ZeroWriteFault OR ("DB_BST106".ZeroRegAddr = 0) THEN
+                    "DB_BST106".ZeroPending := FALSE;
+                    "DB_BST106".Tare_g := #Raw * 10;
+                END_IF;
             END_IF;
             "DB_BST106".CurrentWeight_kg := DINT_TO_REAL(#Raw * 10 - "DB_BST106".Tare_g) / 1000.0;
         END_IF;
@@ -451,7 +468,7 @@ END_FUNCTION
 // ===========================================================================
 FUNCTION_BLOCK "FB_BSTPoll"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 VAR
     Phase : Int := 0;
     WaitPoll : IEC_TIMER;
@@ -462,12 +479,21 @@ VAR
     WasEnabled : Bool;
     Initialized : Bool := FALSE;
     PrevDone : Bool;
+    WritePhase : Int := 0;
+    WriteTimer : IEC_TIMER;
 END_VAR
 BEGIN
     IF NOT #Initialized THEN
         "DB_BST106".EnableRTU := TRUE;
         #Initialized := TRUE;
     END_IF;
+    // نبضتا النتيجة تظلان مرتفعتين حتى يستهلكهما FC_BST106 (يمسح ZeroPending)
+    // حتى لو لم يصل إطار صالح في مسحة الاكتمال نفسها.
+    IF NOT "DB_BST106".ZeroPending THEN
+        "DB_BST106".ZeroWriteDone := FALSE;
+        "DB_BST106".ZeroWriteFault := FALSE;
+    END_IF;
+    #WriteTimer.TON(IN := (#WritePhase = 10), PT := T#2s);
     "DB_BST106".LoadReq := FALSE;
     "DB_BST106".ReadReq := FALSE;
     #WaitPoll.TON(IN := (#Phase = 20), PT := T#200ms);
@@ -482,6 +508,12 @@ BEGIN
         END_IF;
         #Good := FALSE;
         #Phase := 0;
+        "DB_BST106".WriteReq := FALSE;
+        #WritePhase := 0;
+        IF "DB_BST106".ZeroWriteReq THEN
+            "DB_BST106".ZeroWriteReq := FALSE;
+            "DB_BST106".ZeroWriteFault := TRUE;
+        END_IF;
     ELSE
         "DB_BST106".UseFrames := TRUE;
         "DB_BST106".NewFrame := FALSE;
@@ -502,7 +534,7 @@ BEGIN
                     #Phase := 20;
                 END_IF;
             20, 40:
-                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy THEN
+                IF (#WaitPoll.Q OR #Retry.Q) AND NOT "DB_BST106".ReadBusy AND (#WritePhase = 0) THEN
                     "DB_BST106".ReadReq := TRUE;
                     #Phase := 30;
                 END_IF;
@@ -524,6 +556,29 @@ BEGIN
                 #Phase := 90;
         END_CASE;
         IF #Phase = 90 THEN #Good := FALSE; END_IF;
+        // نبضة تصفير العداد: كتابة FC06 لقيمة ZeroCmdWord في سجل ZeroRegAddr عبر
+        // MB_MASTER الثاني في OB1 Network 5، مع إيقاف بدء قراءات جديدة أثناءها
+        CASE #WritePhase OF
+            0:
+                IF "DB_BST106".ZeroWriteReq AND NOT "DB_BST106".ReadBusy THEN
+                    "DB_BST106".ZeroWriteDone := FALSE;
+                    "DB_BST106".ZeroWriteFault := FALSE;
+                    "DB_BST106".WriteReq := TRUE;
+                    #WritePhase := 10;
+                END_IF;
+            10:
+                IF "DB_BST106".WriteDone THEN
+                    "DB_BST106".WriteReq := FALSE;
+                    "DB_BST106".ZeroWriteReq := FALSE;
+                    "DB_BST106".ZeroWriteDone := TRUE;
+                    #WritePhase := 0;
+                ELSIF "DB_BST106".WriteError OR #WriteTimer.Q THEN
+                    "DB_BST106".WriteReq := FALSE;
+                    "DB_BST106".ZeroWriteReq := FALSE;
+                    "DB_BST106".ZeroWriteFault := TRUE;
+                    #WritePhase := 0;
+                END_IF;
+        END_CASE;
     END_IF;
 
     #PrevDone := "DB_BST106".ReadDone;
@@ -1189,6 +1244,7 @@ BEGIN
    // لا تُبدأ جرعة النظرة الأمامية أثناء خلط/تفريغ آخر باتشة مخططة: المشرف يصفّر DoseMixReq
    // عند اكتمال المخطط فيقطعها في المنتصف ويترك مادة عالقة في الميزان.
    "DB_LineControlRuntime".Stimulus.StartReq := #DoseActive AND NOT #DoseDoneNow AND NOT #DoseFaulted AND
+      NOT "DB_BST106".ZeroPending AND
       NOT "DB_LineControlRuntime".Stimulus.ResetReq AND ((#BatchStep = 0) OR (#BatchStep >= 2)) AND
       NOT ((#BatchStep >= 2) AND (#PlannedNow > 0) AND
            (("DB_SCADA_CW".OrderDoneBatches + 1) >= #PlannedNow));

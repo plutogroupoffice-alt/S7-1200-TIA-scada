@@ -55,6 +55,12 @@ class Plant:
         self._read_busy = False
         self._read_due = 0
         self._prev_read_req = False
+        self.zero_offset_g = 0.0  # device-side fine-zero offset (Operation 0xA50D)
+        self.write_error = False
+        self.write_never = False
+        self._write_busy = False
+        self._write_due = 0
+        self._prev_write_req = False
 
     def hardware(self):
         bst = self.sim.tags['DB_BST106']
@@ -84,13 +90,31 @@ class Plant:
             self._read_busy = False
             bst.ReadBusy = False
             wobble_g = ((now // DT_MS * 37) % 5 - 2) * 10  # deterministic ±20 g display noise
-            raw = max(0, int(round((self.hopper_g + wobble_g) / 10)))
+            raw = max(0, int(round((self.hopper_g - self.zero_offset_g + wobble_g) / 10)))
             raw32 = raw & 0xFFFFFFFF
             bst.Registers[0] = (raw32 >> 16) & 0xFFFF
             bst.Registers[1] = raw32 & 0xFFFF
             bst.Registers[4] = 0x2000  # status X13 = stable
             bst.ReadDone = True
         self._prev_read_req = bool(bst.ReadReq)
+        # MB write (zero pulse): REQ rising edge starts FC06 to the Operation register.
+        if bst.WriteReq and not self._prev_write_req and not self._write_busy:
+            self._write_busy = True
+            self._write_due = now + 2 * DT_MS
+            bst.WriteBusy = True
+            bst.WriteDone = False
+            bst.WriteError = False
+        if self._write_busy and now >= self._write_due and not self.write_never:
+            self._write_busy = False
+            bst.WriteBusy = False
+            if self.write_error:
+                bst.WriteError = True
+                bst.WriteStatus = 0x8100
+            else:
+                bst.WriteDone = True
+                if bst.ZeroCmdWord == 0xA50D:
+                    self.zero_offset_g = self.hopper_g
+        self._prev_write_req = bool(bst.WriteReq)
 
     def step(self):
         sim = self.sim
@@ -389,3 +413,25 @@ def test_learning_commits_even_when_tolerance_faults_batch():
     assert rig.batches  # ...but per-bin learning committed, so dosing converged
     assert abs(rig.batches[-1]['error'][1]) <= 400
     assert 2400 <= rig.batches[-1]['learned'][1] <= 3900
+
+
+def test_device_zero_pulse_zeroes_counter_and_clears_plc_tare():
+    rig = Rig()
+    bst = rig.sim.tags['DB_BST106']
+    rig.plant.hopper_g = 3000.0  # residual load the device itself must absorb
+    bst.Tare_g = 1500            # stale PLC tare from before
+    bst.ZeroReq = True
+    assert rig.run_until(lambda: not bst.ZeroPending and bst.Tare_g == 0, 10)
+    assert rig.plant.zero_offset_g == 3000.0
+    assert abs(bst.Weight_g) <= 100  # display wobble only
+
+
+def test_device_zero_write_error_falls_back_to_plc_tare():
+    rig = Rig()
+    rig.plant.write_error = True
+    bst = rig.sim.tags['DB_BST106']
+    rig.plant.hopper_g = 3000.0
+    bst.ZeroReq = True
+    assert rig.run_until(lambda: not bst.ZeroPending and bst.Tare_g != 0, 10)
+    assert 2900 <= bst.Tare_g <= 3100
+    assert rig.plant.zero_offset_g == 0.0

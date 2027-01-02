@@ -17,7 +17,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_BST106"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 NON_RETAIN
    STRUCT
       EnableRTU : Bool;
@@ -46,8 +46,20 @@ NON_RETAIN
       Weight_g : DInt;
       CurrentWeight_kg : Real;
       DisplayValid : Bool;
-      Tare_g : DInt;        // مرجع تصفير الميزان (وزن خام التقاطه أمر صفر) — يُطرح من الوزن دائمًا
+      Tare_g : DInt;        // احتياطي محلي فقط: يُطرح عند غياب نبضة تصفير الجهاز أو فشلها
       ZeroReq : Bool;       // طلب تصفير داخلي: يستهلكه FC_BST106 عند إطار صالح ثم يمسحه
+      ZeroPending : Bool;   // نبضة تصفير العداد معلقة حتى يؤكدها FB_BSTPoll أو يفشلها
+      ZeroWriteReq : Bool;  // طلب FC_BST106 إلى FB_BSTPoll بتنفيذ نبضة التصفير
+      ZeroWriteDone : Bool; // نبضة مسحة واحدة من FB_BSTPoll: اكتملت كتابة أمر التصفير
+      ZeroWriteFault : Bool;// نبضة مسحة واحدة: فشلت كتابة أمر التصفير (احتياطي محلي)
+      ZeroRegAddr : Word := 40008;  // سجل Operation في BST106؛ 0 = بلا نبضة جهاز (احتياطي محلي فقط)
+      ZeroCmdWord : Word := 42253;  // 16#A50D = Zero Fine Adjustment (يُصفّر قراءة Gross في العداد نفسه)
+      ZeroPtr : POINTER;      // مؤشر منطقة نبضة الكتابة لربط DATA_PTR في OB1 Network 5
+      WriteReq : Bool;
+      WriteDone : Bool;
+      WriteBusy : Bool;
+      WriteError : Bool;
+      WriteStatus : Word;
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK
