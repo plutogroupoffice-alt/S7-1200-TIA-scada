@@ -20,10 +20,10 @@ def test_f1_io_workbook_matches_the_v17_excel_template(tmp_path):
     assert header == ('Name', 'Path', 'Data Type', 'Logical Address', 'Comment',
                       'Hmi Visible', 'Hmi Accessible', 'Hmi Writeable', 'Typeobject ID', 'Version ID')
 
-    expected = {**io_symbols(), '%I0.0': 'EMERGENCY_STOP_OK'}
-    assert len(rows) == len(expected) == 81
+    expected = {**io_symbols(), '%I0.0': 'EMERGENCY_STOP_OK', '%Q4.2': 'SPARE_Q4_2'}
+    assert len(rows) == len(expected) == 82
     assert {row[3]: row[0] for row in rows} == expected
-    assert '%Q4.2' not in expected and '%I2.7' not in expected
+    assert '%I2.7' not in expected
     for _, table, dtype, _, comment, visible, accessible, writeable, type_id, version in rows:
         assert (table, dtype) == ('F1_IO', 'Bool')
         assert comment

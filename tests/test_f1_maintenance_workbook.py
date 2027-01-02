@@ -40,20 +40,20 @@ def test_maintenance_reference_matches_current_import_without_being_an_import(ma
 
     inputs = sheet_records(maintenance['مداخل I'])
     outputs = sheet_records(maintenance['مخارج Q'])
-    assert (len(inputs), len(outputs)) == (32, 49)
+    assert (len(inputs), len(outputs)) == (32, 50)
     assert all(row['نوع الدخل'].startswith('Bool') and row['عنوان PLC'].startswith('%I') for row in inputs)
     assert all(row['نوع الخرج'].startswith('Bool') and row['عنوان PLC'].startswith('%Q') for row in outputs)
     reference = {row['عنوان PLC']: row['Tag المرجعي'] for row in inputs + outputs}
-    assert len(reference) == 81
-    assert reference == {**io_symbols(), '%I0.0': 'EMERGENCY_STOP_OK'}
-    assert '%I2.7' not in reference and '%Q4.2' not in reference
+    assert len(reference) == 82
+    assert reference == {**io_symbols(), '%I0.0': 'EMERGENCY_STOP_OK', '%Q4.2': 'SPARE_Q4_2'}
+    assert '%I2.7' not in reference
     assert reference['%Q8.4'] == 'Q_SIREN_2'
 
     exported = load_workbook(FIXTURES / 'S7-1200-TIA-PLC-Tags.xlsx', read_only=True)
     try:
         rows = list(exported['PLC Tags'].values)[1:]
         assert {row[3]: row[0] for row in rows} == reference
-        assert len(rows) == 81 and all(row[1:3] == ('F1_IO', 'Bool') and row[7] == 'False' for row in rows)
+        assert len(rows) == 82 and all(row[1:3] == ('F1_IO', 'Bool') and row[7] == 'False' for row in rows)
     finally:
         exported.close()
 
