@@ -166,6 +166,25 @@ async def test_operator_with_line_control_can_save_upper_tank_material(s7_line):
     assert not f.plc.energized and not f.plc.status.Armed
 
 
+
+@pytest.mark.asyncio
+async def test_material_only_save_mirrors_dose_limits_flight(s7_line):
+    # Flight has one source (dose limits DTS1): a material-only save must mirror
+    # the dose-limits flight into the PLC TKS1 reference automatically.
+    from pluto_scada.api import plc_routes as api
+    from pluto_scada.services import dose_settings as dose_svc
+
+    f = s7_line
+    frame = await api.line_io(f.operator)
+    req = api.TankSettingsSave(**f.target, epoch=frame['epoch'], sampledAt=frame['sampledAt'],
+                               expected={'material': 0}, setting={'material': 4})
+    result = await api.save_upper_tank_settings(1, req, f.operator)
+    assert result['material'] == 4
+    assert result['default_flight_g'] == dose_svc.DEFAULT_FLIGHT_G
+    assert f.plc.cw.TankMaterialView[1] == 4
+    assert f.plc.cw.DefaultFlightView_g[1] == dose_svc.DEFAULT_FLIGHT_G
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('mismatch', ['decision', 'readback', 'request'])
 async def test_settings_needs_matching_transaction_and_readback_and_does_not_retry(s7_line, monkeypatch, mismatch):

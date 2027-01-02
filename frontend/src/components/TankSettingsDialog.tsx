@@ -2,19 +2,11 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {apiRequest} from '../api';
 import type {LineTarget} from './LineStream';
 
-export type TankSetting={material:0|1|4;default_flight_g:number};
+export type TankSetting={material:0|1|4;default_flight_g?:number};
 export type TankReadback=TankSetting&{tank:number};
 export const tankSettingsPath=(tank:number)=>`/api/plc/s7/upper-tank-settings/${tank}`;
 export interface MaterialOption{id:number;code:string;name:string;category_name?:string|null}
 export interface UpperTankMaterial{tank:number;material_id:number|null;name:string|null;code:string|null}
-const kg=(grams:number)=>String(grams/1000);
-
-function flightGrams(text:string){
-  const parts=/^(\d{0,3})(?:\.(\d{0,3}))?$/.exec(text);
-  if(!parts || !(parts[1]||parts[2]))return undefined;
-  const grams=Number(parts[1])*1000+Number((parts[2]??'').padEnd(3,'0'));
-  return grams<=100_000?grams:undefined;
-}
 
 export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,onStop}:{
   tank:number;target:LineTarget;editable:boolean;allowed:boolean;
@@ -27,7 +19,6 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   const [revision,reload]=useState(0);
   const [current,setCurrent]=useState<TankSetting>();
   const [material,setMaterial]=useState<TankSetting['material']>(0);
-  const [weight,setWeight]=useState('');
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
   const [saved,setSaved]=useState(false);
@@ -74,17 +65,15 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
       if(controller.signal.aborted)return;
       if(result.tank!==tank)throw new Error('قراءة الإعداد تخص خزانًا آخر');
       const {material,default_flight_g}=result;
-      setCurrent({material,default_flight_g});setMaterial(material);setWeight(kg(default_flight_g));
+      setCurrent({material,default_flight_g});setMaterial(material);
     }).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:String(e))});
     return ()=>controller.abort();
   },[query,tank,revision]);
 
-  const default_g=flightGrams(weight);
-  const changed=!!current && (material!==current.material || default_g!==current.default_flight_g);
-  const canSave=editable && allowed && changed && default_g!==undefined && !pending;
+  const changed=!!current && material!==current.material;
+  const canSave=editable && allowed && changed && !pending;
   function choose(next:TankSetting['material']){
     setMaterial(next);setSaved(false);
-    setWeight(next===current?.material?kg(current.default_flight_g):'');
   }
   async function saveAssignment(){
     if(!assignment||savingAssignment)return;
@@ -100,13 +89,15 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   }
   async function submit(e:FormEvent){
     e.preventDefault();
-    if(!current || default_g===undefined || !canSave || saving.current)return;
+    if(!current || !canSave || saving.current)return;
     saving.current=true;setPending(true);setSaved(false);setError('');
     try{
-      const result=await onSave(current,{material,default_flight_g:default_g});
+      // Flight weight is not edited here: the backend mirrors the dose-limits
+      // value (single source) into the PLC TKS1 reference on save.
+      const result=await onSave({material:current.material},{material});
       if(!mounted.current)return;
-      if(result.tank!==tank || result.material!==material || result.default_flight_g!==default_g)throw new Error('لم تتطابق قراءة إعداد الخزان بعد الحفظ');
-      setCurrent({material,default_flight_g:default_g});setWeight(kg(default_g));setSaved(true);
+      if(result.tank!==tank || result.material!==material)throw new Error('لم تتطابق قراءة إعداد الخزان بعد الحفظ');
+      setCurrent({material:result.material,default_flight_g:result.default_flight_g});setSaved(true);
     }catch(e){
       if(mounted.current){
         // A lost reply does not prove the PLC did not save. Require a re-read.
@@ -117,7 +108,7 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
   return <dialog ref={dialog} dir="rtl" aria-labelledby="tank-settings-title" onCancel={e=>{e.preventDefault();if(!pending)onClose()}}
     className="w-[min(94vw,420px)] max-h-[90vh] overflow-auto rounded-2xl border border-sky-900 bg-[#091624] p-5 text-slate-100 shadow-2xl backdrop:bg-black/75">
     <header className="mb-4 flex items-start justify-between gap-3">
-      <div><h2 id="tank-settings-title" className="font-bold">إعدادات الخزان {tank<=6?'العلوي ':''}{tank}</h2><p className="mt-1 text-xs text-slate-300">تخصيص الشحن والمرجع اليدوي للوزن الطاير</p></div>
+      <div><h2 id="tank-settings-title" className="font-bold">إعدادات الخزان {tank<=6?'العلوي ':''}{tank}</h2><p className="mt-1 text-xs text-slate-300">ربط خامة الخزان — الوزن الطاير يُضبط من «حدود التنسيب والخلط»</p></div>
       <button type="button" onClick={onClose} disabled={pending} className="hmi-btn hmi-btn-neutral hmi-btn-sm">إغلاق</button>
     </header>
     <form onSubmit={submit} className="space-y-3">
@@ -138,7 +129,7 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
         {!editable && <p className="text-xs text-amber-200">للقراءة فقط · يلزم إذن إعداد PLC أو التحكم بالخط للحفظ.</p>}
         {editable && <button type="button" onClick={saveAssignment} disabled={!assignment||savingAssignment||assignmentSaved} className="hmi-btn hmi-btn-neutral w-full">{savingAssignment?'بانتظار حفظ الخامة…':'حفظ خامة الخزان'}</button>}
       </fieldset>
-      {tank>6 && <p role="note" className="text-xs text-slate-300">هذا الخزان من الخزانات الأرضية (7–10): ربط الخامة متاح هنا، ولا يوجد له إعداد مصدر استقبال أو وزن طاير في PLC.</p>}
+      {tank>6 && <p role="note" className="text-xs text-slate-300">هذا الخزان من الخزانات الأرضية (7–10): ربط الخامة متاح هنا فقط؛ الوزن الطاير يُضبط من «حدود التنسيب والخلط».</p>}
       {tank<=6 && !current && !error && <p role="status">جاري قراءة الإعداد من PLC…</p>}
       {current && <fieldset disabled={!editable || !allowed || pending} className="space-y-3">
         <label className="block text-sm">مصدر استقبال PLC
@@ -146,12 +137,9 @@ export function TankSettingsDialog({tank,target,editable,allowed,onClose,onSave,
             <option value={0}>غير مخصّص</option><option value={1}>هوبر استقبال خارجي</option><option value={4}>هوبر استقبال داخلي</option>
           </select>
         </label>
-        <label className="block text-sm">الوزن الطاير الافتراضي (كجم)
-          <input required name="default-flight-kg" type="number" min="0" max="100" step="0.001" dir="ltr" value={weight}
-            onChange={e=>{setWeight(e.target.value);setSaved(false)}} className="mt-1 block w-full rounded border border-slate-700 bg-slate-950 p-2"/>
-        </label>
+        {current.default_flight_g!==undefined && <p className="text-xs text-slate-300">الوزن الطاير المرجعي في PLC حاليًا: {current.default_flight_g/1000} كجم — مصدره «حدود التنسيب والخلط» ويُزامَن تلقائيًا عند الحفظ في حدود التنسيب.</p>}
       </fieldset>}
-      <p className="text-xs text-slate-300">القيمة المحفوظة هنا مرجع يدوي، وليست القيمة المرصودة أو المحسوبة بالتعلّم أثناء الباتشة. طابق الخامة الموجودة قبل تغيير التخصيص.</p>
+      <p className="text-xs text-slate-300">الوزن الطاير يُضبط من مكان واحد فقط: «حدود التنسيب والخلط». مصدر الشحن (بريمة داخلية/خارجية) يُختار عند بدء الشحن. طابق الخامة الموجودة قبل تغيير التخصيص.</p>
       {editable && !allowed && <p className="text-xs text-amber-200">للحفظ: أوقف الخط وأمر التشغيل النشط، وانتظر قراءة حديثة من PLC.</p>}
       {!editable && <p className="text-xs text-amber-200">للقراءة فقط · يلزم إذن إعداد PLC للحفظ.</p>}
       {tank<=6 && error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

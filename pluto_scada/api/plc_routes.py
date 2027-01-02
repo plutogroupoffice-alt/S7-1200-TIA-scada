@@ -2062,14 +2062,16 @@ TankMaterialNumber = Annotated[int, RequestPath(ge=1, le=10)]
 class TankSettingIn(BaseModel):
     model_config = ConfigDict(strict=True, extra='forbid')
     material: int
-    default_flight_g: int
-
-    def setting(self):
-        return tks.TankSetting(self.material, self.default_flight_g)
+    # Flight weight has ONE source: dose limits (DTS1). Omitting it mirrors the
+    # dose-limits value into this TKS1 reference; sending it stays supported.
+    default_flight_g: int | None = None
 
     @model_validator(mode='after')
     def check_setting(self):
-        self.setting()
+        if type(self.material) is not int or self.material not in (0, 1, 4):
+            raise ValueError('نوع الخامة غير صالح')
+        if self.default_flight_g is not None and not 0 <= self.default_flight_g <= tks.MAX_FLIGHT_G:
+            raise ValueError('الوزن الطاير الافتراضي من 0 إلى 100 كجم بدقة جرام')
         return self
 
 
@@ -2113,7 +2115,19 @@ async def save_upper_tank_settings(tank: UpperTankNumber, req: TankSettingsSave,
         if not monitor.get('lineControl') or monitor.get('armed') is not False or monitor.get('charge'):
             raise HTTPException(409, 'أوقف الخط قبل تعديل إعدادات الخزان')
         try:
-            setting = await s7.run(s7.save_tank_setting, tank, req.expected.setting(), req.setting.setting(), deadline)
+            from pluto_scada.services import dose_settings as dose_settings_svc
+
+            with db_session() as db:
+                dose_flight_g = min(dose_settings_svc.load(db)[tank - 1]['flight_g'], tks.MAX_FLIGHT_G)
+            resolved = tks.TankSetting(req.setting.material,
+                                       req.setting.default_flight_g
+                                       if req.setting.default_flight_g is not None else dose_flight_g)
+            if req.expected.default_flight_g is None:
+                current = await s7.run(s7.read_tank_setting, tank, deadline)
+                expected = tks.TankSetting(req.expected.material, current.default_flight_g)
+            else:
+                expected = tks.TankSetting(req.expected.material, req.expected.default_flight_g)
+            setting = await s7.run(s7.save_tank_setting, tank, expected, resolved, deadline)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         except TimeoutError as exc:
@@ -2121,7 +2135,7 @@ async def save_upper_tank_settings(tank: UpperTankNumber, req: TankSettingsSave,
         except Exception as exc:
             raise HTTPException(503, 'تعذر تأكيد إعداد الخزان؛ تحقق من الاتصال ودعم TKS1 ثم أعد القراءة') from exc
     await _record_s7_event('S7_TANK_SETTINGS', 'TKS1', 'INFO', dict(user=ctx.username, tank=tank,
-                           old=req.expected.model_dump(), new=asdict(setting)))
+                           old=asdict(expected), new=asdict(setting)))
     return dict(tank=tank, **asdict(setting))
 
 

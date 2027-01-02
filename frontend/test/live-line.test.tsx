@@ -716,7 +716,7 @@ test('F1 retains an unsent charge selection while old, and recovery does not sub
   }finally{await f.cleanup()}
 });
 
-test('right-clicking an upper tank opens PLC settings and stores only the selected material and manual default', {timeout:7000}, async()=>{
+test('right-clicking an upper tank links material only; flight lives in dose limits', {timeout:7000}, async()=>{
   const requests:{url:string;method:string|undefined;body?:Record<string,unknown>}[]=[];
   let setting={material:1,default_flight_g:2500};
   const f=await mountPollingLine({configureTanks:true,tankFetch:(url,init)=>{
@@ -739,7 +739,8 @@ test('right-clicking an upper tank opens PLC settings and stores only the select
     assert.match(requests[0].url,/^\/api\/plc\/s7\/upper-tank-settings\/4\?ip=192\.168\.0\.1&port=102&rack=0&slot=1$/);
     assert.equal(requests[0].method,'GET');
     const form=doc.querySelector('dialog form')!;
-    assert.match(doc.querySelector('dialog')!.textContent!,/إعدادات الخزان العلوي 4.*ليست القيمة المرصودة أو المحسوبة/);
+    assert.match(doc.querySelector('dialog')!.textContent!,/إعدادات الخزان العلوي 4.*الوزن الطاير يُضبط من/);
+    assert.equal(doc.querySelector('[name="default-flight-kg"]'),null); // No duplicate flight input here.
     const selects=form.querySelectorAll('select');
     assert.equal(selects.length,2);
     const catalogSelect=selects[0] as HTMLSelectElement;
@@ -747,17 +748,10 @@ test('right-clicking an upper tank opens PLC settings and stores only the select
     assert.match(catalogSelect.textContent!,/ذرة صفراء/);
     assert.equal(catalogSelect.value,'7');
     const select=form.querySelectorAll('select')[1] as HTMLSelectElement;
-    const weight=()=>form.querySelector<HTMLInputElement>('[name="default-flight-kg"]')!;
     const submit=()=>form.querySelector<HTMLButtonElement>('[type=submit]')!;
-    assert.equal(select.value,'1');assert.equal(weight().value,'2.5');assert.ok(submit().disabled);
+    assert.equal(select.value,'1');assert.ok(submit().disabled);
     await React.act(async()=>{select.value='4';select.dispatchEvent(new f.w.Event('change',{bubbles:true}))});
-    assert.equal(weight().value,''); // Never copy the old material's weight into the new row.
-    assert.ok(submit().disabled);
-    await React.act(async()=>{
-      Object.getOwnPropertyDescriptor(f.w.HTMLInputElement.prototype,'value')!.set!.call(weight(),'1.375');
-      weight().dispatchEvent(new f.w.Event('input',{bubbles:true}));
-    });
-    assert.equal(submit().disabled,false);
+    assert.equal(submit().disabled,false); // Material-only change: no flight entry needed.
     await f.reply(Response.json({detail:'STALE'},{status:504}));
     assert.ok(submit().disabled);
     assert.equal(requests.length,1);
@@ -767,7 +761,7 @@ test('right-clicking an upper tank opens PLC settings and stores only the select
     assert.equal(requests.length,2);
     assert.deepEqual(requests[1],{method:'PUT',url:'/api/plc/s7/upper-tank-settings/4',body:{
       ip:'192.168.0.1',port:102,rack:0,slot:1,epoch:98,sampledAt:f.sampledAt+1000,
-      expected:{material:1,default_flight_g:2500},setting:{material:4,default_flight_g:1375},
+      expected:{material:1},setting:{material:4},
     }});
     assert.match(form.textContent!,/تم الحفظ وتأكيد قراءة الإعداد/);
     assert.deepEqual(f.writes,[]);
