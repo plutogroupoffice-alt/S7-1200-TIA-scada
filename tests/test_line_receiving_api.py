@@ -304,18 +304,20 @@ async def test_dose_mix_start_transfers_active_work_order(monkeypatch, s7_databa
 
 
 @pytest.mark.parametrize('db3_available', [False, True])
-def test_no_fallback_or_writes_when_db3_is_missing_or_unrelated(db3_available):
+def test_no_switch_or_writes_without_cw_signature(db3_available):
     plc = Controller()
-    # Even with a complete old block at DB100, do not probe or write it.
+    # Even with a complete old block at DB100, never probe or write it. The CW
+    # auto-detection may READ-probe DB1..32 for the CW/CHG1 signature, but with
+    # no signature anywhere it must not switch DB and must never write.
     old_block = plc.db_read(3, 0, 38) + bytes(2) + plc.db_read(3, chg.EXT_START, chg.EXT_SIZE)
 
     def read(db, start, size):
-        if db == 100:
-            return old_block[start:start+size]
-        assert db == 3
-        if not db3_available:
-            raise OSError('DB3 not found')
-        return bytes(size)  # A different DB, without the CW/CHG1 signature.
+        assert db != 100
+        if db == 3:
+            if not db3_available:
+                raise OSError('DB3 not found')
+            return bytes(size)  # A different DB, without the CW/CHG1 signature.
+        return bytes(size)  # Probe candidate: zeros carry no CW/CHG1 signature.
 
     line = Session()
     line.profile = Profile(enabled=True)
@@ -333,7 +335,8 @@ def test_no_fallback_or_writes_when_db3_is_missing_or_unrelated(db3_available):
     ):
         with pytest.raises(ValueError if db3_available else OSError):
             request()
-    assert {call.args[0] for call in client.db_read.call_args_list} == {3}
+    assert line.cw_db == 3  # No CW/CHG1 signature found anywhere: never switch.
+    assert 100 not in {call.args[0] for call in client.db_read.call_args_list}
     client.db_write.assert_not_called()
     client.write_area.assert_not_called()
     line.worker.shutdown()

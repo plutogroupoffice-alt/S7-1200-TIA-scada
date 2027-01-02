@@ -383,6 +383,34 @@ def test_single_db_sample_for_cw_and_mode():
     from unittest.mock import call
     assert line.client.db_read.call_args_list == [call(3,0,60), call(3,156,248), call(3,108,8)]
 
+
+def test_cw_db_auto_detected_by_signature_when_site_renumbered_it():
+    # Site project: DB_SCADA_CW lives at DB6 while DB3 is DB_BST106. The first
+    # snapshot must probe by CW+CHG1 signature, switch to DB6 and decode LIVE.
+    import struct
+
+    line = Line()
+    line.client = MagicMock()
+    line.read_line = lambda **_: {'%Q2.0': False}
+    block = struct.pack('>2sHf4sHH', b'CW', 1, 12.5, b'CHG1', 0, 2) + bytes(22) + bytes(22)  # mode lands at DBW14
+
+    def read(db, offset, length):
+        if db != 6:
+            raise ConnectionError('no such DB')
+        return block[offset:offset + length]
+
+    line.client.db_read.side_effect = read
+    _, kg, state = line.monitor_snapshot()
+    assert line.cw_db == 6
+    assert kg == 12.5 and state is not None and state['lineControl'] and state['mode'] == 2
+    # Steady state: the detected DB is used directly, no DB3 probing anymore.
+    line.client.db_read.reset_mock(side_effect=True)
+    line.client.db_read.side_effect = read
+    _, kg2, state2 = line.monitor_snapshot()
+    assert kg2 == 12.5 and state2['lineControl']
+    first = line.client.db_read.call_args_list[0]
+    assert first.args[0] == 6
+
 def test_hmi_man1_bits_share_q_with_scada_packets():
     bench = Bench()
     on = lambda: [k for k in bench.trips if bench.image[k]]

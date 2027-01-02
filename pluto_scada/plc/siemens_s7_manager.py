@@ -88,6 +88,8 @@ class Session:
         self.lock = asyncio.Lock()
         self.worker = ThreadPoolExecutor(1)
         self.client = None
+        self.cw_db = SCADA_DB
+        self._cw_probe_at = 0.0
         self.block_modbus = False
         self.closing = False
         self.snapshot_cache = None
@@ -330,9 +332,15 @@ class Session:
     def read_snapshot(self):
         image = self.read_line()
         try:
-            return image, self._weight(self.client.db_read(SCADA_DB, 0, 8))
+            kg = self._weight(self.client.db_read(self.cw_db, 0, 8))
         except Exception:
-            return image, None
+            kg = None
+        if kg is None and self._detect_cw_db():
+            try:
+                kg = self._weight(self.client.db_read(self.cw_db, 0, 8))
+            except Exception:
+                kg = None
+        return image, kg
 
     @staticmethod
     def _weight(data):
@@ -342,10 +350,10 @@ class Session:
         return None
 
     def _read_block(self):
-        return self.client.db_read(SCADA_DB, 0, 38)
+        return self.client.db_read(self.cw_db, 0, 38)
 
     def _charge_state(self):
-        return chg.decode_extension(self.client.db_read(SCADA_DB, chg.EXT_START, chg.EXT_SIZE))
+        return chg.decode_extension(self.client.db_read(self.cw_db, chg.EXT_START, chg.EXT_SIZE))
 
     def _complete_monitor(self, data, *, allow_ext_fallback=True):
         state = self._decode_monitor(data[:38])
@@ -362,7 +370,7 @@ class Session:
 
     def monitor_state(self):
         try:
-            data = self.client.db_read(SCADA_DB, 0, chg.EXT_START + chg.EXT_SIZE)
+            data = self.client.db_read(self.cw_db, 0, chg.EXT_START + chg.EXT_SIZE)
         except Exception:
             data = self._read_block()
         return self._complete_monitor(data)
@@ -370,7 +378,7 @@ class Session:
     @staticmethod
     def _decode_monitor(data):
         if len(data) != 38 or data[:2] != b'CW' or data[8:12] not in (b'REQ2', b'QBT1', b'QBT2', b'LMP1', b'LMP2', b'MRK1', chg.MAGIC):
-            raise ValueError(f'راجع DB_SCADA_CW [DB{SCADA_DB}] وتوقيع CW وإصدار الواجهة')
+            raise ValueError('راجع DB_SCADA_CW وتوقيع CW وإصدار الواجهة')
         mode, alarm = struct.unpack('>HH', data[14:18])
         if mode > 2 or alarm > 2:
             raise ValueError('بيانات مراقبة غير صالحة')
@@ -380,6 +388,27 @@ class Session:
         return {'mode': mode, 'alarm': alarm, 'tk': tk, 'speed': speed, 'bench': data[8:12] in (b'QBT1', b'QBT2'),
                 'watchdog': data[8:12] == b'QBT2', 'lamps': data[8:12] in (b'LMP1', b'LMP2', b'MRK1'), 'dualHorn': data[8:12] in (b'LMP2', b'MRK1', chg.MAGIC), 'marker': data[8:12] == b'MRK1',
                 'lineControl': data[8:12] == chg.MAGIC}
+
+    def _detect_cw_db(self):
+        # Site projects renumber blocks on re-import; DB_SCADA_CW is found by its
+        # CW signature + CHG1 protocol magic instead of trusting DB3 blindly.
+        # Throttled: a failed signature re-probes at most once per 10 s.
+        now = time.monotonic()
+        if self.client is None or now - self._cw_probe_at < 10:
+            return False
+        self._cw_probe_at = now
+        for db in range(1, 33):
+            if db == self.cw_db:
+                continue
+            try:
+                head = bytes(self.client.db_read(db, 0, 12))
+            except Exception:
+                continue
+            if len(head) == 12 and head[:2] == b'CW' and head[8:12] == chg.MAGIC:
+                log.info('S7 DB_SCADA_CW auto-detected at DB%d (CW/CHG1 signature); configured default was DB%d', db, self.cw_db)
+                self.cw_db = db
+                return True
+        return False
 
     def monitor_snapshot(self):
         deadline = time.monotonic() + SNAPSHOT_MAX_AGE
@@ -391,7 +420,7 @@ class Session:
             # Prefer a single atomic 60-byte DB3 read (CW + CHG1) to halve TCP round-trips
             # and eliminate cross-scan inconsistencies that trigger UI flicker.
             try:
-                data = self.client.db_read(SCADA_DB, 0, chg.EXT_START + chg.EXT_SIZE)
+                data = self.client.db_read(self.cw_db, 0, chg.EXT_START + chg.EXT_SIZE)
                 atomic_ok = True
             except Exception:
                 data = self._read_block()
@@ -402,19 +431,21 @@ class Session:
             if monitor is not None and time.monotonic() < deadline:
                 try:
                     monitor = {**monitor, 'dose': chg.decode_dose_readback(
-                        self.client.db_read(SCADA_DB, chg.DOSE_START, chg.DOSE_SIZE))}
+                        self.client.db_read(self.cw_db, chg.DOSE_START, chg.DOSE_SIZE))}
                 except Exception:
                     pass  # Older PLC without DOS1: order targets/names still display from SCADA.
             if monitor is not None and time.monotonic() < deadline:
                 try:
-                    raw = self.client.db_read(SCADA_DB, chg.ORDER_START, 8)
+                    raw = self.client.db_read(self.cw_db, chg.ORDER_START, 8)
                     if raw[:4] == chg.ORDER_MAGIC:
                         planned, done = struct.unpack('>hh', raw[4:8])
                         monitor = {**monitor, 'orderPlanned': planned, 'orderDone': done}
                 except Exception:
                     pass  # Older PLC without ORD1 counts.
         except Exception:
-            pass  # Keep valid physical I/O and weight separate from unavailable CHG1 status.
+            if self._detect_cw_db():
+                return self.monitor_snapshot()
+            # Keep valid physical I/O and weight separate from unavailable CHG1 status.
         return image, kg, monitor
 
     def select_review(self, code):
@@ -425,7 +456,7 @@ class Session:
         self._review_word(code)
 
     def _review_word(self, code):
-        self.client.db_write(SCADA_DB, 12, bytearray(struct.pack('>H', code)))
+        self.client.db_write(self.cw_db, 12, bytearray(struct.pack('>H', code)))
 
     def renew_bench(self, output, deadline):
         trip = line_protections()[output]
@@ -489,7 +520,7 @@ class Session:
         if marker:
             self.client.write_area(Area.MK, 0, offset, bytearray(packet))
         else:
-            self.client.db_write(SCADA_DB, 20, bytearray(packet))
+            self.client.db_write(self.cw_db, 20, bytearray(packet))
         for attempt in range(13):
             if attempt:
                 time.sleep(0.02)
@@ -501,7 +532,7 @@ class Session:
                     continue
                 result = result[:3] + bytes([result[3] & 0x7f])
             else:
-                result = self.client.db_read(SCADA_DB, 24, 4)
+                result = self.client.db_read(self.cw_db, 24, 4)
             if result[:3] == packet[:3] and len(result) == 4:
                 if result[3] == packet[3]:
                     return seq, result[3]
@@ -525,6 +556,7 @@ class Session:
             raise ValueError('Siemens disabled')
         if self.client is None:
             self.client = Client()
+            self.cw_db = SCADA_DB
             for key in (Parameter.PingTimeout, Parameter.SendTimeout, Parameter.RecvTimeout):
                 self.client.set_param(key, 1500)
             self.client.connect(str(p.ip), p.rack, p.slot, p.port)
@@ -539,7 +571,12 @@ class Session:
     def _line_block(self, deadline=None):
         # A valid DB number alone does not authorize writing the CHG1 offsets.
         self._check_deadline(deadline)
-        state = self._decode_monitor(self._read_block())
+        try:
+            state = self._decode_monitor(self._read_block())
+        except ValueError:
+            if not self._detect_cw_db():
+                raise
+            state = self._decode_monitor(self._read_block())
         if not state.get('lineControl'):
             raise SequenceRejected('يلزم تثبيت مصادر PLC بإصدار CHG1')
         self._check_deadline(deadline)
@@ -576,14 +613,14 @@ class Session:
         sequence = (state['decision'] >> 16) % 65535 + 1
         packet = struct.pack('>HBB', sequence, chg.ACTION[action], argument)
         sent_at = time.monotonic()
-        c.db_write(SCADA_DB, chg.LINE_REQUEST, bytearray(packet))
+        c.db_write(self.cw_db, chg.LINE_REQUEST, bytearray(packet))
         # The decision echo gets its own budget: the snapshot-freshness deadline
         # already gated sending; cutting the wait short there used to report
         # failure for commands the PLC had in fact accepted (slow pre-writes on
         # the doseMixStart path ate the whole 1.8 s before the packet was sent).
         wait_end = max(deadline or 0.0, sent_at + DECISION_WAIT_SECONDS)
         while True:
-            decision = bytes(c.db_read(SCADA_DB, chg.LINE_DECISION, 4))
+            decision = bytes(c.db_read(self.cw_db, chg.LINE_DECISION, 4))
             if len(decision) == 4 and decision[:3] == packet[:3]:
                 if decision[3] != 1:
                     raise SequenceRejected(chg.REJECTION.get(decision[3], 'رفض PLC الطلب'))
@@ -616,7 +653,7 @@ class Session:
 
     def _tank_settings_frame(self, deadline):
         self._check_deadline(deadline)
-        frame = tks.decode(self.client.db_read(SCADA_DB, tks.START, tks.WIRE.size))
+        frame = tks.decode(self.client.db_read(self.cw_db, tks.START, tks.WIRE.size))
         self._check_deadline(deadline)
         return frame
 
@@ -645,7 +682,7 @@ class Session:
         self._check_deadline(deadline)
         if self.priority_work_waiting:
             raise SequenceRejected('الخط يعالج طلبًا ذا أولوية؛ أعد قراءة الإعدادات')
-        c.db_write(SCADA_DB, tks.REQUEST, bytearray(struct.pack('>I', request)))
+        c.db_write(self.cw_db, tks.REQUEST, bytearray(struct.pack('>I', request)))
         for attempt in range(13):
             if attempt:
                 time.sleep(.02)
@@ -669,14 +706,16 @@ class Session:
                 type(value) is not int or not 0 <= value <= 500000000 for value in targets_g):
             raise ValueError('أهداف خامات أمر التشغيل غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(SCADA_DB, chg.ORDER_START, 4)) != chg.ORDER_MAGIC:
-            raise SequenceRejected('مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
+        if bytes(c.db_read(self.cw_db, chg.ORDER_START, 4)) != chg.ORDER_MAGIC:
+            if not (self._detect_cw_db()
+                    and bytes(c.db_read(self.cw_db, chg.ORDER_START, 4)) == chg.ORDER_MAGIC):
+                raise SequenceRejected('مصادر PLC لا تدعم امتداد أمر التشغيل ORD1؛ راجع توافق مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.ORDER_WIRE.pack(chg.ORDER_MAGIC, planned_batches, 0, *targets_g)
-        c.db_write(SCADA_DB, chg.ORDER_START, bytearray(payload))
+        c.db_write(self.cw_db, chg.ORDER_START, bytearray(payload))
         self._check_deadline(deadline)
         magic, planned, _done, *targets = chg.ORDER_WIRE.unpack(
-            bytes(c.db_read(SCADA_DB, chg.ORDER_START, chg.ORDER_WIRE.size)))
+            bytes(c.db_read(self.cw_db, chg.ORDER_START, chg.ORDER_WIRE.size)))
         if magic != chg.ORDER_MAGIC or planned != planned_batches or targets != list(targets_g):
             raise IOError('لم يتأكد تحميل أمر التشغيل إلى PLC؛ أعد القراءة دون إعادة تلقائية')
         return planned_batches
@@ -686,14 +725,14 @@ class Session:
         if any(type(value) is not int for value in (dump_open_ms, dump_close_ms, dump_cycles)):
             raise ValueError('أزمنة تفريغ الخلاط غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(SCADA_DB, chg.PROCESS_START, 4)) != chg.PROCESS_MAGIC:
+        if bytes(c.db_read(self.cw_db, chg.PROCESS_START, 4)) != chg.PROCESS_MAGIC:
             raise SequenceRejected('مصادر PLC لا تدعم امتداد أزمنة التفريغ PRC1؛ حدّث مصادر الخط')
         self._check_deadline(deadline)
         payload = chg.PROCESS_WIRE.pack(chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles)
-        c.db_write(SCADA_DB, chg.PROCESS_START, bytearray(payload))
+        c.db_write(self.cw_db, chg.PROCESS_START, bytearray(payload))
         self._check_deadline(deadline)
         magic, opened, closed, cycles = chg.PROCESS_WIRE.unpack(
-            bytes(c.db_read(SCADA_DB, chg.PROCESS_START, chg.PROCESS_WIRE.size)))
+            bytes(c.db_read(self.cw_db, chg.PROCESS_START, chg.PROCESS_WIRE.size)))
         if (magic, opened, closed, cycles) != (chg.PROCESS_MAGIC, dump_open_ms, dump_close_ms, dump_cycles):
             raise IOError('لم يتأكد تحميل أزمنة التفريغ إلى PLC؛ أعد القراءة دون إعادة تلقائية')
         return dump_cycles
@@ -704,10 +743,10 @@ class Session:
         c = self._running_client(deadline)
         if not self._line_block(deadline).get('lineControl'):
             raise SequenceRejected('يلزم تثبيت مصادر PLC بإصدار CHG1')
-        c.db_write(SCADA_DB, chg.PROCESS_ZERO_BYTE, bytearray(b'\x01'))
+        c.db_write(self.cw_db, chg.PROCESS_ZERO_BYTE, bytearray(b'\x01'))
         while time.monotonic() < deadline:
             time.sleep(.05)
-            if not bytes(c.db_read(SCADA_DB, chg.PROCESS_ZERO_BYTE, 1))[0] & 1:
+            if not bytes(c.db_read(self.cw_db, chg.PROCESS_ZERO_BYTE, 1))[0] & 1:
                 return True
         raise TimeoutError('لم يتأكد تصفير الميزان من PLC؛ راجع حالة الخط دون إعادة تلقائية')
 
@@ -719,15 +758,15 @@ class Session:
                for group in groups):
             raise ValueError('حدود وسرعات التنسيب غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(SCADA_DB, chg.DOSE_SETTINGS_START, 4)) != chg.DOSE_SETTINGS_MAGIC:
+        if bytes(c.db_read(self.cw_db, chg.DOSE_SETTINGS_START, 4)) != chg.DOSE_SETTINGS_MAGIC:
             raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS1 لحدود التنسيب؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_SETTINGS_WIRE.pack(chg.DOSE_SETTINGS_MAGIC, *medium_g, *slow_g,
                                               *flight_g, *tolerance_g)
-        c.db_write(SCADA_DB, chg.DOSE_SETTINGS_START, bytearray(payload))
+        c.db_write(self.cw_db, chg.DOSE_SETTINGS_START, bytearray(payload))
         self._check_deadline(deadline)
         applied = chg.decode_dose_settings(
-            bytes(c.db_read(SCADA_DB, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_WIRE.size)))
+            bytes(c.db_read(self.cw_db, chg.DOSE_SETTINGS_START, chg.DOSE_SETTINGS_WIRE.size)))
         if applied != {'medium_g': list(medium_g), 'slow_g': list(slow_g),
                        'flight_g': list(flight_g), 'tolerance_g': list(tolerance_g)}:
             raise IOError('لم يتأكد بث حدود التنسيب إلى PLC؛ أعد المحاولة')
@@ -744,15 +783,15 @@ class Session:
         if not (signed_ok and cap_ok) or any(lo > hi for lo, hi in zip(err_low_g, err_high_g)):
             raise ValueError('حدود تعلم الخطأ غير صالحة')
         c = self._running_client(deadline)
-        if bytes(c.db_read(SCADA_DB, chg.DOSE_LEARN_START, 4)) != chg.DOSE_LEARN_MAGIC:
+        if bytes(c.db_read(self.cw_db, chg.DOSE_LEARN_START, 4)) != chg.DOSE_LEARN_MAGIC:
             raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS2 لحدود تعلم الخطأ؛ حدّث مصادر DB_SCADA_CW')
         self._check_deadline(deadline)
         payload = chg.DOSE_LEARN_WIRE.pack(chg.DOSE_LEARN_MAGIC, *err_low_g, *err_high_g,
                                            *corr_max_g)
-        c.db_write(SCADA_DB, chg.DOSE_LEARN_START, bytearray(payload))
+        c.db_write(self.cw_db, chg.DOSE_LEARN_START, bytearray(payload))
         self._check_deadline(deadline)
         applied = chg.decode_dose_learn_settings(
-            bytes(c.db_read(SCADA_DB, chg.DOSE_LEARN_START, chg.DOSE_LEARN_WIRE.size)))
+            bytes(c.db_read(self.cw_db, chg.DOSE_LEARN_START, chg.DOSE_LEARN_WIRE.size)))
         if applied != {'err_low_g': list(err_low_g), 'err_high_g': list(err_high_g),
                        'corr_max_g': list(corr_max_g)}:
             raise IOError('لم يتأكد بث حدود تعلم الخطأ إلى PLC؛ أعد المحاولة')
@@ -765,7 +804,7 @@ class Session:
         token = state['stop']
         if token == state['stopped']:
             token = token % 65535 + 1
-            c.db_write(SCADA_DB, chg.STOP_REQUEST, bytearray(struct.pack('>H', token)))
+            c.db_write(self.cw_db, chg.STOP_REQUEST, bytearray(struct.pack('>H', token)))
         deadline = time.monotonic() + SNAPSHOT_MAX_AGE
         for attempt in range(13):
             if attempt:
@@ -791,7 +830,7 @@ class Session:
             sent_at = time.monotonic()
             if sent_at >= deadline:
                 raise TimeoutError('STALE')
-            c.db_write(SCADA_DB, chg.HEARTBEAT, bytearray(struct.pack('>H', value)))
+            c.db_write(self.cw_db, chg.HEARTBEAT, bytearray(struct.pack('>H', value)))
             return sent_at
         except (SequenceRejected, ControllerNotRunning, ValueError):
             raise

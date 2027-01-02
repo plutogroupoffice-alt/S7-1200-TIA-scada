@@ -1,7 +1,7 @@
 """CHG1 standard-access DB3 layout. No writes to PE/PA or raw marker bits."""
 import struct
 
-SCADA_DB = 3  # DB_SCADA_CW in the target TIA V17 project; no alternate DB.
+SCADA_DB = 3  # Default DB_SCADA_CW number; the S7 manager auto-detects the real number by CW/CHG1 signature when a site project renumbered it.
 MAGIC = b'CHG1'
 EXT_START = LINE_REQUEST = 40
 LINE_DECISION = 44
