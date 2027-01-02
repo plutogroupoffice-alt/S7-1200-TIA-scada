@@ -116,7 +116,9 @@ async def test_restream_saved_settings_once_per_epoch(monkeypatch):
     assert [name for name, _ in calls] == [
         'write_dose_settings', 'write_dose_learn_settings', 'write_process_settings']
     dose_args = calls[0][1]
-    assert dose_args[0] == [30000] + [dose_svc.DEFAULT_MEDIUM_G] * 9
+    expected_medium = [r['medium_g'] for r in dose_svc.defaults()]
+    expected_medium[0] = 30000
+    assert dose_args[0] == expected_medium
     assert dose_args[3] == [500] + [dose_svc.DEFAULT_TOLERANCE_G] * 9
     learn_args = calls[1][1]
     assert learn_args[0][0] == -3000 and learn_args[1][0] == 3000 and learn_args[2][0] == 3000

@@ -21,9 +21,14 @@ MAX_G = 500_000_000
 # StableBand_g (bridge/TIA site value, default 2000 g) and faults 10 below it.
 MIN_TOLERANCE_G = 100
 
-DEFAULT_MEDIUM_G = 100_000
-DEFAULT_SLOW_G = 20_000
-DEFAULT_FLIGHT_G = 0
+# Site defaults by tank group (operator sheet): TK1..TK6 run the big
+# triggers, TK7..TK10 the small ones. Saved rows always override these.
+DEFAULT_MEDIUM_G = 20_000
+DEFAULT_SLOW_G = 10_000
+DEFAULT_FLIGHT_G = 2_000
+DEFAULT_MEDIUM_G_SMALL = 10_000
+DEFAULT_SLOW_G_SMALL = 5_000
+DEFAULT_FLIGHT_G_SMALL = 1_000
 DEFAULT_TOLERANCE_G = 5_000
 DEFAULT_ERR_LOW_G = -10_000
 DEFAULT_ERR_HIGH_G = 10_000
@@ -34,9 +39,9 @@ def defaults():
     return [
         {
             'tank': tank,
-            'medium_g': DEFAULT_MEDIUM_G,
-            'slow_g': DEFAULT_SLOW_G,
-            'flight_g': DEFAULT_FLIGHT_G,
+            'medium_g': DEFAULT_MEDIUM_G if tank <= 6 else DEFAULT_MEDIUM_G_SMALL,
+            'slow_g': DEFAULT_SLOW_G if tank <= 6 else DEFAULT_SLOW_G_SMALL,
+            'flight_g': DEFAULT_FLIGHT_G if tank <= 6 else DEFAULT_FLIGHT_G_SMALL,
             'tolerance_g': DEFAULT_TOLERANCE_G,
             'err_low_g': DEFAULT_ERR_LOW_G,
             'err_high_g': DEFAULT_ERR_HIGH_G,
