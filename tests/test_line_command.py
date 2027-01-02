@@ -379,9 +379,9 @@ def test_single_db_sample_for_cw_and_mode():
     line.client.db_read.return_value=struct.pack('>2sHf4sHH',b'CW',1,39.75,b'LMP2',0,1)+bytes(22)
     _,kg,state=line.monitor_snapshot()
     assert kg==39.75 and state['mode']==1 and state['dualHorn']
-    # One atomic 60-byte CW+CHG1 sample, then the optional DOS1 readback.
+    # One atomic 60-byte CW+CHG1 sample, then the optional DOS1 readback and ORD1 counts.
     from unittest.mock import call
-    assert line.client.db_read.call_args_list == [call(3,0,60), call(3,156,248)]
+    assert line.client.db_read.call_args_list == [call(3,0,60), call(3,156,248), call(3,108,8)]
 
 def test_hmi_man1_bits_share_q_with_scada_packets():
     bench = Bench()

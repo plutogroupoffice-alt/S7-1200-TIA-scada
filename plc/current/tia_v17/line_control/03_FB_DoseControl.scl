@@ -540,7 +540,7 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION_BLOCK "FB_LineSupervisor"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.5
+VERSION : 0.6
 VAR_OUTPUT
    StopToken : Word;
    SettingsAck : DWord;
@@ -580,17 +580,22 @@ BEGIN
    #LastHeartbeat := "DB_SCADA_CW".Heartbeat;
    "DB_OutputStatus".MuteRequest := FALSE;
 
-   // %I0.0 = دخل السلامة/الطوارئ (السليم = TRUE)
+   // %I0.0 = دخل السلامة/الطوارئ (السليم = TRUE): الحالة 1 = مضغوط الآن،
+   // الحالة 2 = رجع سليمًا بعد ضغطة (تبقى مستند إنذار فقط، ولا تمنع إعادة التشغيل
+   // باختيار النمط ثم بدء التشغيل). عند التشغيل البارد والدخل سليم من البداية
+   // تبقى الحالة 0 ولا يُطلب أي إقرار.
    IF NOT %I0.0 THEN
       "DB_SCADA_CW".EmergencyState := W#16#1;
       "DB_SCADA_CW".SeenHealthy := FALSE;
       "DB_SCADA_CW".ReviewMode := W#16#0;
    ELSIF NOT "DB_SCADA_CW".SeenHealthy THEN
       "DB_SCADA_CW".SeenHealthy := TRUE;
-      "DB_SCADA_CW".EmergencyState := W#16#2; // عودة الدخل تتطلب إقراراً صريحاً
-      "DB_SCADA_CW".ReviewMode := W#16#0;
+      IF "DB_SCADA_CW".EmergencyState = W#16#1 THEN
+         "DB_SCADA_CW".EmergencyState := W#16#2; // عاد الدخل سليمًا؛ إعادة التشغيل بالبدء المقصود
+         "DB_SCADA_CW".ReviewMode := W#16#0;
+      END_IF;
    END_IF;
-   IF #StopNow OR #LinkExpired OR ("DB_SCADA_CW".EmergencyState <> W#16#0) THEN
+   IF #StopNow OR #LinkExpired OR ("DB_SCADA_CW".EmergencyState = W#16#1) THEN
       "DB_OutputStatus".Armed := FALSE;
    END_IF;
 
@@ -616,7 +621,7 @@ BEGIN
             "DB_SCADA_CW".EmergencyState := W#16#0;
          END_IF;
          #Answer := 1;
-      ELSIF "DB_SCADA_CW".EmergencyState = W#16#0 THEN
+      ELSIF "DB_SCADA_CW".EmergencyState <> W#16#1 THEN
          CASE #Action OF
             1, 2:
                IF #Argument = 0 THEN

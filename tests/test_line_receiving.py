@@ -235,7 +235,10 @@ def test_watchdog_emergency_and_mode_change_drop_the_route_and_cannot_restart():
     plc.tags['%I0.0'] = True
     plc.scan()
     assert not plc.energized and plc.cw.EmergencyState == 2
-    assert plc.command(5) == 1 and plc.command(3) == 2
+    # عاد الدخل سليمًا (حالة 2): لا إقرار مطلوبًا — النمط ثم البدء يعملان مباشرة
+    assert plc.command(1) == 1 and plc.command(3) == 1
+    plc.scan()
+    assert plc.status.Armed and plc.cw.EmergencyState == 2
     plc = coarse_running()
     assert plc.command(1) == 1
     assert not plc.energized and not plc.cw.ChargeSelection and not plc.status.Armed
@@ -306,3 +309,13 @@ def test_v17_sources_need_no_imported_io_tags_and_bind_every_mapped_bit_once():
 
     shim = code.split('FUNCTION "FC_DoseSim" : Void', 1)[1].split('END_FUNCTION', 1)[0]
     assert shim.split('BEGIN', 1)[1].strip() == '"FC_LineControlCycle"();'
+
+
+def test_cold_start_with_healthy_emergency_input_needs_no_ack():
+    plc = Scan()
+    plc.scan()
+    assert plc.tags['%I0.0'] is True
+    assert plc.cw.EmergencyState == 0  # لم يُضغط الطوارئ قط: لا حالة انتظار إقرار
+    assert plc.command(1) == 1 and plc.command(3) == 1
+    plc.scan()
+    assert plc.status.Armed
