@@ -2209,6 +2209,9 @@ async def line_command(req: LineCommand, ctx: AuthContext = Depends(require_perm
                                      [r['medium_g'] for r in saved_rows], [r['slow_g'] for r in saved_rows],
                                      [r['flight_g'] for r in saved_rows], [r['tolerance_g'] for r in saved_rows],
                                      deadline)
+                        await s7.run(s7.write_dose_learn_settings,
+                                     [r['err_low_g'] for r in saved_rows], [r['err_high_g'] for r in saved_rows],
+                                     [r['corr_max_g'] for r in saved_rows], deadline)
                     except Exception:
                         pass  # best-effort: PLC bridge site defaults remain in effect
                 # Already armed (SCADA restarted, lease lost): re-bind the lease to this
@@ -2259,6 +2262,9 @@ class DoseTankSettingIn(BaseModel):
     slow_g: int = Field(strict=True, ge=0, le=500_000_000)
     flight_g: int = Field(strict=True, ge=0, le=500_000_000)
     tolerance_g: int = Field(strict=True, ge=0, le=500_000_000)
+    err_low_g: int = Field(strict=True, ge=-500_000_000, le=500_000_000)
+    err_high_g: int = Field(strict=True, ge=-500_000_000, le=500_000_000)
+    corr_max_g: int = Field(strict=True, ge=0, le=500_000_000)
 
 
 class DoseSettingsRequest(BaseModel):
@@ -2302,7 +2308,17 @@ async def dose_settings_save(req: DoseSettingsRequest, ctx: AuthContext = Depend
         applied = False
         error = (str(exc) if isinstance(exc, SequenceRejected)
                  else 'تعذّر الاتصال بوحدة التحكم؛ ستُبثّ الإعدادات المحفوظة عند بدء التنسيب')
-    await _record_s7_event('S7_DOSE_SETTINGS', 'DTS1', 'INFO' if applied else 'WARNING',
+    if applied:
+        try:
+            await s7.run(s7.write_dose_learn_settings,
+                         [row['err_low_g'] for row in rows], [row['err_high_g'] for row in rows],
+                         [row['corr_max_g'] for row in rows],
+                         time.monotonic() + SNAPSHOT_MAX_AGE)
+        except Exception as exc:
+            applied = False
+            error = (str(exc) if isinstance(exc, SequenceRejected)
+                     else 'تعذّر الاتصال بوحدة التحكم؛ ستُبثّ الإعدادات المحفوظة عند بدء التنسيب')
+    await _record_s7_event('S7_DOSE_SETTINGS', 'DTS1/DTS2', 'INFO' if applied else 'WARNING',
                            dict(user=ctx.username, applied=applied))
     with db_session() as db:
         saved = dose_settings_svc.load(db)

@@ -31,6 +31,10 @@ VERSION : 0.2
       SlowRemain_g : Array[1..10] of DInt;
       Flight_g : Array[1..10] of DInt;
       Tolerance_g : Array[1..10] of DInt;
+      // حدود الخطأ الطبيعية وحد تصحيح التعلم لكل خزان (يدوية من SCADA عبر DTS2)
+      LearnErrLow_g : Array[1..10] of DInt;
+      LearnErrHigh_g : Array[1..10] of DInt;
+      LearnCorrMax_g : Array[1..10] of DInt;
       LearnEnable : Array[1..10] of Bool;
       ProfileID : Array[1..10] of DInt;
       Division_g : DInt;

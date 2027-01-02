@@ -1,27 +1,33 @@
-"""Per-tank dosing limits/speeds (DTS1).
+"""Per-tank dosing limits/speeds (DTS1) + manual learning bounds (DTS2).
 
 The SCADA database is the source of truth: one row per weigher tank (TK1..TK10)
 holding the speed thresholds (medium/slow remaining weight), the in-flight
-cut-off weight and the dose tolerance. Rows are streamed to the PLC (DB3 DTS1
-extension) on save and again before every automatic dosing start, so the
+cut-off weight, the dose tolerance, and the operator-entered learning bounds:
+the plausible error window [err_low, err_high] (errors outside it are outliers
+and are ignored by the learner) and the maximum correction per batch
+(corr_max, 0 = no extra clamp). Rows are streamed to the PLC (DB3 DTS1/DTS2
+extensions) on save and again before every automatic dosing start, so the
 settings survive PLC/SCADA restarts and power loss. The PLC bridge falls back
-to its site defaults whenever a value is zero or DTS1 is absent.
+to its site defaults whenever a value is zero or DTS1/DTS2 is absent.
 """
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 
 from pluto_scada.db.models import DoseTankSetting
 
 TANKS = 10
 MAX_G = 500_000_000
-# PLC-side dose-cycle StableBand default; a tighter tolerance would fault the
-# PLC dose cycle at step 0 (Tolerance_g must be >= StableBand_g).
-MIN_TOLERANCE_G = 2_000
+# Operator-set floor only: the PLC additionally requires Tolerance_g >= its
+# StableBand_g (bridge/TIA site value, default 2000 g) and faults 10 below it.
+MIN_TOLERANCE_G = 100
 
 DEFAULT_MEDIUM_G = 100_000
 DEFAULT_SLOW_G = 20_000
 DEFAULT_FLIGHT_G = 0
 DEFAULT_TOLERANCE_G = 5_000
+DEFAULT_ERR_LOW_G = -10_000
+DEFAULT_ERR_HIGH_G = 10_000
+DEFAULT_CORR_MAX_G = 0
 
 
 def defaults():
@@ -32,6 +38,9 @@ def defaults():
             'slow_g': DEFAULT_SLOW_G,
             'flight_g': DEFAULT_FLIGHT_G,
             'tolerance_g': DEFAULT_TOLERANCE_G,
+            'err_low_g': DEFAULT_ERR_LOW_G,
+            'err_high_g': DEFAULT_ERR_HIGH_G,
+            'corr_max_g': DEFAULT_CORR_MAX_G,
         }
         for tank in range(1, TANKS + 1)
     ]
@@ -39,6 +48,17 @@ def defaults():
 
 def _ensure_table(db):
     DoseTankSetting.__table__.create(db.get_bind(), checkfirst=True)
+    existing = {c['name'] for c in inspect(db.get_bind()).get_columns('dose_tank_settings')}
+    added = False
+    for name, default in (('err_low_g', DEFAULT_ERR_LOW_G), ('err_high_g', DEFAULT_ERR_HIGH_G),
+                          ('corr_max_g', DEFAULT_CORR_MAX_G)):
+        if name not in existing:
+            db.execute(text(
+                f'ALTER TABLE dose_tank_settings ADD COLUMN {name} INTEGER NOT NULL DEFAULT {default}'))
+            added = True
+    if added:
+        db.commit()
+        db.expire_all()
 
 
 def load(db):
@@ -54,6 +74,9 @@ def load(db):
                 slow_g=saved.slow_g,
                 flight_g=saved.flight_g,
                 tolerance_g=saved.tolerance_g,
+                err_low_g=saved.err_low_g,
+                err_high_g=saved.err_high_g,
+                corr_max_g=saved.corr_max_g,
                 updated_by=saved.updated_by,
                 updated_at=saved.updated_at.isoformat() if saved.updated_at else None,
             )
@@ -86,7 +109,20 @@ def validate(rows):
             )
         if values['tolerance_g'] < MIN_TOLERANCE_G:
             raise ValueError(
-                f'تسامح الخزان {tank} أقل من الحد الأدنى المسموح ({MIN_TOLERANCE_G // 1000} كجم)'
+                f'تسامح الخزان {tank} أقل من الحد الأدنى المسموح ({MIN_TOLERANCE_G} جم)'
+            )
+        for key in ('err_low_g', 'err_high_g'):
+            value = row.get(key)
+            if type(value) is not int or not -MAX_G <= value <= MAX_G:
+                raise ValueError(f'قيمة {key} للخزان {tank} خارج النطاق المسموح')
+            values[key] = value
+        value = row.get('corr_max_g')
+        if type(value) is not int or not 0 <= value <= MAX_G:
+            raise ValueError(f'قيمة corr_max_g للخزان {tank} خارج النطاق المسموح')
+        values['corr_max_g'] = value
+        if values['err_low_g'] > values['err_high_g']:
+            raise ValueError(
+                f'حدود خطأ التعلم للخزان {tank}: الحد الأدنى أكبر من الأقصى'
             )
         seen[tank] = {'tank': tank, **values}
     if sorted(seen) != list(range(1, TANKS + 1)):
@@ -106,4 +142,7 @@ def save(db, rows, username):
         obj.slow_g = row['slow_g']
         obj.flight_g = row['flight_g']
         obj.tolerance_g = row['tolerance_g']
+        obj.err_low_g = row['err_low_g']
+        obj.err_high_g = row['err_high_g']
+        obj.corr_max_g = row['corr_max_g']
         obj.updated_by = username

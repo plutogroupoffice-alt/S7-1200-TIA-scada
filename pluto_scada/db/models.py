@@ -1976,5 +1976,8 @@ class DoseTankSetting(Base):
     slow_g: Mapped[int] = mapped_column(Integer, nullable=False)
     flight_g: Mapped[int] = mapped_column(Integer, nullable=False)
     tolerance_g: Mapped[int] = mapped_column(Integer, nullable=False)
+    err_low_g: Mapped[int] = mapped_column(Integer, nullable=False, default=-10000)
+    err_high_g: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
+    corr_max_g: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     updated_by: Mapped[Optional[str]] = mapped_column(String(80))
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)

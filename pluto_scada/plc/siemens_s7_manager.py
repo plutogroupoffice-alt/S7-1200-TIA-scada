@@ -663,6 +663,31 @@ class Session:
             raise IOError('لم يتأكد بث حدود التنسيب إلى PLC؛ أعد المحاولة')
         return True
 
+    def write_dose_learn_settings(self, err_low_g, err_high_g, corr_max_g, deadline):
+        # DTS2 transfer: per-tank learning error window + correction cap grams (TK1..TK10).
+        signed_ok = all(len(group) == chg.ORDER_TANKS and
+                        all(type(value) is int and -500000000 <= value <= 500000000
+                            for value in group)
+                        for group in (err_low_g, err_high_g))
+        cap_ok = (len(corr_max_g) == chg.ORDER_TANKS and
+                  all(type(value) is int and 0 <= value <= 500000000 for value in corr_max_g))
+        if not (signed_ok and cap_ok) or any(lo > hi for lo, hi in zip(err_low_g, err_high_g)):
+            raise ValueError('حدود تعلم الخطأ غير صالحة')
+        c = self._running_client(deadline)
+        if bytes(c.db_read(SCADA_DB, chg.DOSE_LEARN_START, 4)) != chg.DOSE_LEARN_MAGIC:
+            raise SequenceRejected('مصادر PLC لا تدعم امتداد DTS2 لحدود تعلم الخطأ؛ حدّث مصادر DB_SCADA_CW')
+        self._check_deadline(deadline)
+        payload = chg.DOSE_LEARN_WIRE.pack(chg.DOSE_LEARN_MAGIC, *err_low_g, *err_high_g,
+                                           *corr_max_g)
+        c.db_write(SCADA_DB, chg.DOSE_LEARN_START, bytearray(payload))
+        self._check_deadline(deadline)
+        applied = chg.decode_dose_learn_settings(
+            bytes(c.db_read(SCADA_DB, chg.DOSE_LEARN_START, chg.DOSE_LEARN_WIRE.size)))
+        if applied != {'err_low_g': list(err_low_g), 'err_high_g': list(err_high_g),
+                       'corr_max_g': list(corr_max_g)}:
+            raise IOError('لم يتأكد بث حدود تعلم الخطأ إلى PLC؛ أعد المحاولة')
+        return True
+
     def stop_charge_line(self):
         c = self._running_client()
         state = self._line_block()

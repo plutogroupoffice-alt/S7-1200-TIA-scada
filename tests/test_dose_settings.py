@@ -43,11 +43,16 @@ def test_validate_bounds_and_ordering():
         svc.validate(bad)
 
     bad = custom_rows()
-    bad[3]['tolerance_g'] = 1000
+    bad[3]['tolerance_g'] = 50  # below the 100 g operator floor
     with pytest.raises(ValueError, match='تسامح الخزان 4'):
         svc.validate(bad)
 
     bad = custom_rows()
+    bad[4]['err_low_g'] = 5000
+    bad[4]['err_high_g'] = -5000
+    with pytest.raises(ValueError, match='حدود خطأ التعلم للخزان 5'):
+        svc.validate(bad)
+
     bad[4]['flight_g'] = True  # bool is not an accepted int here
     with pytest.raises(ValueError, match='خارج النطاق'):
         svc.validate(bad)
@@ -73,7 +78,8 @@ def test_service_persists_in_database_across_loads():
         loaded = svc.load(session)
         assert loaded[2] == {
             'tank': 3, 'medium_g': 80000, 'slow_g': 15000, 'flight_g': 2500,
-            'tolerance_g': 7000, 'updated_by': 'operator',
+            'tolerance_g': 7000, 'err_low_g': -10000, 'err_high_g': 10000, 'corr_max_g': 0,
+            'updated_by': 'operator',
             'updated_at': loaded[2]['updated_at'],
         }
         assert loaded[0]['medium_g'] == svc.DEFAULT_MEDIUM_G
@@ -87,6 +93,7 @@ async def test_save_streams_to_plc_and_persists(s7_line, s7_database):
 
     f = s7_line
     f.controller.plc.cw.DoseSettingsMagic = int.from_bytes(chg.DOSE_SETTINGS_MAGIC, 'big')
+    f.controller.plc.cw.DoseLearnMagic = int.from_bytes(chg.DOSE_LEARN_MAGIC, 'big')
     result = await api.dose_settings_save(
         api.DoseSettingsRequest(tanks=custom_rows()), f.operator)
     assert result['applied'] is True
@@ -94,6 +101,10 @@ async def test_save_streams_to_plc_and_persists(s7_line, s7_database):
     assert f.controller.plc.cw.DoseSetSlow_g[3] == 15000
     assert f.controller.plc.cw.DoseSetFlight_g[3] == 2500
     assert f.controller.plc.cw.DoseSetTolerance_g[3] == 7000
+    assert f.controller.plc.cw.DoseLearnErrLow_g[3] == -10000
+    assert f.controller.plc.cw.DoseLearnErrHigh_g[3] == 10000
+    assert f.controller.plc.cw.DoseLearnCorrMax_g[3] == 0
+    assert any(address == chg.DOSE_LEARN_START for address, _ in f.controller.writes)
     assert any(address == chg.DOSE_SETTINGS_START for address, _ in f.controller.writes)
     with s7_database() as db:
         assert svc.load(db)[2]['medium_g'] == 80000

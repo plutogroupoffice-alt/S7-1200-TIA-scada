@@ -40,6 +40,8 @@ CW_OFFSETS = {
     'DoseSettingsMagic': f'DBD{chg.DOSE_SETTINGS_START}', 'DoseSetMedium_g': f'DBD{chg.DOSE_SETTINGS_MEDIUM}',
     'DoseSetSlow_g': f'DBD{chg.DOSE_SETTINGS_SLOW}', 'DoseSetFlight_g': f'DBD{chg.DOSE_SETTINGS_FLIGHT}',
     'DoseSetTolerance_g': f'DBD{chg.DOSE_SETTINGS_TOLERANCE}',
+    'DoseLearnMagic': f'DBD{chg.DOSE_LEARN_START}', 'DoseLearnErrLow_g': f'DBD{chg.DOSE_LEARN_ERR_LOW}',
+    'DoseLearnErrHigh_g': f'DBD{chg.DOSE_LEARN_ERR_HIGH}', 'DoseLearnCorrMax_g': f'DBD{chg.DOSE_LEARN_CORR_MAX}',
 }
 
 EQUIPMENT = {
@@ -149,6 +151,10 @@ def db_symbol_rows():
                     'DoseSetSlow_g': 'حد السرعة البطيئة بالجرام لكل خزان تنسيب — إعداد موقع من SCADA (DTS1).',
                     'DoseSetFlight_g': 'الوزن الطاير بالجرام لكل خزان تنسيب (القطع المبكر) — إعداد موقع من SCADA (DTS1).',
                     'DoseSetTolerance_g': 'سماحية خطأ الجرعة بالجرام لكل خزان تنسيب — إعداد موقع من SCADA (DTS1).',
+                    'DoseLearnMagic': 'معرّف امتداد حدود تعليم الطاير DTS2؛ يكتبها SCADA من قاعدة بياناته.',
+                    'DoseLearnErrLow_g': 'الحد الأدنى لخطأ الجرعة الطبيعي بالجرام لكل خزان — خطأ خارجه قيمه شاذة تتجاهل تعليمها (DTS2).',
+                    'DoseLearnErrHigh_g': 'الحد الأقصى لخطأ الجرعة الطبيعي بالجرام لكل خزان — خطأ خارجه قيمه شاذة تتجاهل تعليمها (DTS2).',
+                    'DoseLearnCorrMax_g': 'حد تصحيح تعليم الطاير بالجرام لكل باتشة ولكل خزان — ٠ بلا حد إضافي (DTS2).',
                     'Silenced': 'حالة كتم إنذار الأوفرلود للمعدة.',
                     'AlarmMuted': 'حالة كتم إنذار التغذية.',
                     'MuteRequest': 'طلب كتم لحظي من واجهة التحكم.',
@@ -169,9 +175,11 @@ def db_symbol_rows():
                     if symbol.startswith('Dose'):
                         used_by = 'FB_DoseControl وFC_DoseRuntimeBridge وFC_LineControlCycle'
                         effect = 'صورة عرض حية DOS1: فعلي وطاير وخطأ وعتبات سرعات الإنفرتر لكل خزان تنسيب.'
-                    if symbol.startswith('DoseSet') or symbol == 'DoseSettingsMagic':
+                    if symbol.startswith('DoseSet') or symbol == 'DoseSettingsMagic' or symbol.startswith('DoseLearn'):
                         used_by = 'FC_DoseRuntimeBridge وFB_DoseControl'
-                        effect = 'إعدادات حدود وسرعات التنسيب DTS1 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.'
+                        effect = ('إعدادات حدود تعليم وزن الطاير DTS2 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.'
+                                  if symbol.startswith('DoseLearn') else
+                                  'إعدادات حدود وسرعات التنسيب DTS1 لكل خزان TK1..TK10 من قاعدة بيانات SCADA.')
                         owner = 'SCADA يكتب الإعدادات (محفوظة بقاعدة بياناته)؛ PLC يقرأها في جسر التنسيب'
                     if symbol.startswith('Man'):
                         used_by = 'FC_ManualCommandHandler'

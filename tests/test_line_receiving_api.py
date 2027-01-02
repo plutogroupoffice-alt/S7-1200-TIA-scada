@@ -90,8 +90,11 @@ class Controller:
         dose_settings = chg.DOSE_SETTINGS_WIRE.pack(
             int(cw.DoseSettingsMagic).to_bytes(4, 'big'), *cw.DoseSetMedium_g[1:], *cw.DoseSetSlow_g[1:],
             *cw.DoseSetFlight_g[1:], *cw.DoseSetTolerance_g[1:])
+        dose_learn = chg.DOSE_LEARN_WIRE.pack(
+            int(cw.DoseLearnMagic).to_bytes(4, 'big'), *cw.DoseLearnErrLow_g[1:],
+            *cw.DoseLearnErrHigh_g[1:], *cw.DoseLearnCorrMax_g[1:])
         padded = (base + extension + settings + order).ljust(chg.DOSE_SETTINGS_START, b'\0')
-        return (padded + dose_settings)[address:address+length]
+        return (padded + dose_settings + dose_learn)[address:address+length]
 
     def db_write(self, db, address, data):
         self.check_online()
@@ -107,6 +110,15 @@ class Controller:
             self.plc.cw.DoseSetSlow_g[1:] = applied['slow_g']
             self.plc.cw.DoseSetFlight_g[1:] = applied['flight_g']
             self.plc.cw.DoseSetTolerance_g[1:] = applied['tolerance_g']
+            self.writes.append((address, bytes(data)))
+            self.plc.scan(pulse=False)
+            return
+        if address == chg.DOSE_LEARN_START:
+            applied = chg.decode_dose_learn_settings(bytes(data))
+            self.plc.cw.DoseLearnMagic = int.from_bytes(chg.DOSE_LEARN_MAGIC, 'big')
+            self.plc.cw.DoseLearnErrLow_g[1:] = applied['err_low_g']
+            self.plc.cw.DoseLearnErrHigh_g[1:] = applied['err_high_g']
+            self.plc.cw.DoseLearnCorrMax_g[1:] = applied['corr_max_g']
             self.writes.append((address, bytes(data)))
             self.plc.scan(pulse=False)
             return
@@ -355,7 +367,11 @@ def test_source_layout_and_malformed_extension_cannot_enable_control():
     assert positions['DoseSetSlow_g'] == chg.DOSE_SETTINGS_SLOW
     assert positions['DoseSetFlight_g'] == chg.DOSE_SETTINGS_FLIGHT
     assert positions['DoseSetTolerance_g'] == chg.DOSE_SETTINGS_TOLERANCE
-    assert offset == (chg.DOSE_SETTINGS_START + chg.DOSE_SETTINGS_SIZE) * 8
+    assert positions['DoseLearnMagic'] == chg.DOSE_LEARN_START
+    assert positions['DoseLearnErrLow_g'] == chg.DOSE_LEARN_ERR_LOW
+    assert positions['DoseLearnErrHigh_g'] == chg.DOSE_LEARN_ERR_HIGH
+    assert positions['DoseLearnCorrMax_g'] == chg.DOSE_LEARN_CORR_MAX
+    assert offset == (chg.DOSE_LEARN_START + chg.DOSE_LEARN_SIZE) * 8
     with pytest.raises(ValueError):
         chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x49,80))
     assert chg.decode_extension(struct.pack('>II6H',0,0,0,0,0,1,0x11,95))['step'] == 95

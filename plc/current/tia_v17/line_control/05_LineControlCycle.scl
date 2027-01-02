@@ -320,8 +320,8 @@ BEGIN
    "DB_LineControlRuntime".Stimulus.FeedbackValid := TRUE;
    "DB_LineControlRuntime".Stimulus.DriveReady := TRUE;
    "DB_LineControlRuntime".Stimulus.DriveFault := FALSE;  // لا مصدر عطل قيادة في خريطة IO الحالية؛ يُصفَّر صراحة كل مسح
-   // تعلّم الوزن الطاير مفعّل: يبدأ من الافتراضي لكل خزان (DTS1)، وكل باتشة ناجحة
-   // تُصحّح المتعلّم بنصف خطأ جرعتها فتتقارب الفعلية مع المطلوبة خلال باتشات قليلة. قسمة الميزان 10 جم.
+   // تعلّم الوزن الطاير مفعّل: يبدأ من الافتراضي لكل خزان (DTS1) ويُصحَّح بنصف خطأ كل جرعة
+   // داخل النطاق الطبيعي اليدوي لها (DTS2)؛ الخطأ خارجه يُهمَل. قسمة الميزان 10 جم.
    "DB_LineControlRuntime".Stimulus.LearnPermit := TRUE;
    IF "DB_LineControlRuntime".Stimulus.Division_g <= 0 THEN
       "DB_LineControlRuntime".Stimulus.Division_g := 10;
@@ -390,6 +390,17 @@ BEGIN
          "DB_LineControlRuntime".Stimulus.ProfileID[#TankIndex] :=
             "DB_SCADA_CW".DoseSetFlight_g[#TankIndex] + #TankIndex;
       END_IF;
+      // حدود تعلّم الخطأ اليدوية من SCADA (امتداد DTS2): النطاق الطبيعي وحد التصحيح لكل باتشة.
+      // بلا DTS2 (برنامج PLC أقدم) النطاق واسع افتراضيًا فلا يُهمَل أي خطأ معقول.
+      IF "DB_SCADA_CW".DoseLearnMagic = DW#16#44545332 THEN
+         "DB_LineControlRuntime".Stimulus.LearnErrLow_g[#TankIndex] := "DB_SCADA_CW".DoseLearnErrLow_g[#TankIndex];
+         "DB_LineControlRuntime".Stimulus.LearnErrHigh_g[#TankIndex] := "DB_SCADA_CW".DoseLearnErrHigh_g[#TankIndex];
+         "DB_LineControlRuntime".Stimulus.LearnCorrMax_g[#TankIndex] := "DB_SCADA_CW".DoseLearnCorrMax_g[#TankIndex];
+      ELSE
+         "DB_LineControlRuntime".Stimulus.LearnErrLow_g[#TankIndex] := -500000;
+         "DB_LineControlRuntime".Stimulus.LearnErrHigh_g[#TankIndex] := 500000;
+         "DB_LineControlRuntime".Stimulus.LearnCorrMax_g[#TankIndex] := 0;
+      END_IF;
    END_FOR;
    "DB_LineControlRuntime".Stimulus.OutputDisabled := NOT #AnyTKPower;
    "DB_DoseInstance"(
@@ -414,6 +425,9 @@ BEGIN
       SlowRemain_g := "DB_LineControlRuntime".Stimulus.SlowRemain_g,
       Flight_g := "DB_LineControlRuntime".Stimulus.Flight_g,
       Tolerance_g := "DB_LineControlRuntime".Stimulus.Tolerance_g,
+      LearnErrLow_g := "DB_LineControlRuntime".Stimulus.LearnErrLow_g,
+      LearnErrHigh_g := "DB_LineControlRuntime".Stimulus.LearnErrHigh_g,
+      LearnCorrMax_g := "DB_LineControlRuntime".Stimulus.LearnCorrMax_g,
       LearnEnable := "DB_LineControlRuntime".Stimulus.LearnEnable,
       ProfileID := "DB_LineControlRuntime".Stimulus.ProfileID,
       Division_g := "DB_LineControlRuntime".Stimulus.Division_g,

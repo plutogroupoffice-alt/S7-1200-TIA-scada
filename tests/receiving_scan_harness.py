@@ -177,12 +177,15 @@ class Scan:
                          DoseFlight_g=[0]*11, DoseLearnedFlight_g=[0]*11, DoseMedium_g=[0]*11, DoseSlow_g=[0]*11,
                          ManProtocol=0x4D414E31, ManCmdSpeed=0, ManCmdOn=[False]*54, ManCmdPrev=[False]*54,
                          DoseSettingsMagic=0, DoseSetMedium_g=[0]*11, DoseSetSlow_g=[0]*11,
-                         DoseSetFlight_g=[0]*11, DoseSetTolerance_g=[0]*11)
+                         DoseSetFlight_g=[0]*11, DoseSetTolerance_g=[0]*11,
+                         DoseLearnMagic=0, DoseLearnErrLow_g=[0]*11,
+                         DoseLearnErrHigh_g=[0]*11, DoseLearnCorrMax_g=[0]*11)
         self.status = Fields(ManualRun=[False]*54, Trip=[False]*54, Silenced=[False]*54)
         self.material = Fields(TankMaterial=[0]*7, DefaultFlight_g=[0]*7)
         self.dose_runtime = Fields(
             Stimulus=Fields(Trip=[False]*11, Gross_g=0, StartReq=False, StopReq=False, ResetReq=False,
-                            MediumRemain_g=[0]*11, SlowRemain_g=[0]*11),
+                            MediumRemain_g=[0]*11, SlowRemain_g=[0]*11,
+                            LearnErrLow_g=[0]*11, LearnErrHigh_g=[0]*11, LearnCorrMax_g=[0]*11),
             Result=Fields(SelectK=[False]*11, RunReq=False, Done=False, StepNo=0, FaultCode=0,
                           Actual_g=[0]*11, Error_g=[0]*11, AppliedFlight_g=[0]*11,
                           LearnedFlight_g=[0]*11, NetBatch_g=0),
@@ -195,7 +198,9 @@ class Scan:
                 Closed=[False] * 11, Trip=[False] * 11, ScaleOK=False, Fresh=False, Gross_g=0,
                 Capacity_g=0, EmptyBand_g=0, StableBand_g=0,
                 Target_g=[0] * 11, MediumRemain_g=[0] * 11, SlowRemain_g=[0] * 11,
-                Flight_g=[0] * 11, Tolerance_g=[0] * 11, LearnEnable=[False] * 11,
+                Flight_g=[0] * 11, Tolerance_g=[0] * 11,
+                LearnErrLow_g=[0] * 11, LearnErrHigh_g=[0] * 11, LearnCorrMax_g=[0] * 11,
+                LearnEnable=[False] * 11,
                 ProfileID=[0] * 11, Division_g=0, LearnPermit=False,
                 MaxGap=0, MaxStep=0, MaxDose=0, MinSettle=0, ConfirmTime=0)
             self.dose_runtime.Result = Fields(

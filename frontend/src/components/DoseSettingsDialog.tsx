@@ -7,6 +7,9 @@ export interface DoseSettingsRow{
   slow_g:number;
   flight_g:number;
   tolerance_g:number;
+  err_low_g:number;
+  err_high_g:number;
+  corr_max_g:number;
   updated_by?:string|null;
   updated_at?:string|null;
 }
@@ -21,7 +24,17 @@ export function kgToGrams(text:string):number|undefined{
   return grams<=500_000_000?grams:undefined;
 }
 
-type EditableRow={tank:number;medium:string;slow:string;flight:string;tolerance:string};
+/** Signed kg text (learning error window, usually negative low bound) -> grams. */
+export function signedKgToGrams(text:string):number|undefined{
+  const trimmed=text.trim();
+  if(trimmed.startsWith('-')){
+    const magnitude=kgToGrams(trimmed.slice(1));
+    return magnitude===undefined?undefined:-magnitude;
+  }
+  return kgToGrams(trimmed);
+}
+
+type EditableRow={tank:number;medium:string;slow:string;flight:string;tolerance:string;errLow:string;errHigh:string;corrMax:string};
 
 const toEditable=(rows:DoseSettingsRow[]):EditableRow[]=>rows.map(row=>({
   tank:row.tank,
@@ -29,6 +42,9 @@ const toEditable=(rows:DoseSettingsRow[]):EditableRow[]=>rows.map(row=>({
   slow:gramsToKgText(row.slow_g),
   flight:gramsToKgText(row.flight_g),
   tolerance:gramsToKgText(row.tolerance_g),
+  errLow:gramsToKgText(row.err_low_g??-10000),
+  errHigh:gramsToKgText(row.err_high_g??10000),
+  corrMax:gramsToKgText(row.corr_max_g??0),
 }));
 
 /**
@@ -71,7 +87,7 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
     return ()=>controller.abort();
   },[]);
 
-  const setField=(tank:number,field:'medium'|'slow'|'flight'|'tolerance',value:string)=>{
+  const setField=(tank:number,field:'medium'|'slow'|'flight'|'tolerance'|'errLow'|'errHigh'|'corrMax',value:string)=>{
     setRows(prev=>prev?.map(row=>row.tank===tank?{...row,[field]:value}:row));
     setStatus(undefined);
   };
@@ -93,11 +109,22 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
         setError(`الخزان ${row.tank}: يلزم SP1 أكبر من SP2 أكبر من الوزن الطاير`);
         return;
       }
-      if(tolerance_g<2000){
-        setError(`الخزان ${row.tank}: التسامح لا يقل عن ٢ كجم`);
+      if(tolerance_g<100){
+        setError(`الخزان ${row.tank}: التسامح لا يقل عن ١٠٠ جم`);
         return;
       }
-      tanks.push({tank:row.tank,medium_g,slow_g,flight_g,tolerance_g});
+      const err_low_g=signedKgToGrams(row.errLow);
+      const err_high_g=signedKgToGrams(row.errHigh);
+      const corr_max_g=kgToGrams(row.corrMax);
+      if(err_low_g===undefined || err_high_g===undefined || corr_max_g===undefined){
+        setError(`أدخل حدود خطأ تعلم رقمية صالحة بالكيلوجرام في صف الخزان ${row.tank}`);
+        return;
+      }
+      if(err_low_g>err_high_g){
+        setError(`الخزان ${row.tank}: حد خطأ التعلم الأدنى أكبر من الأقصى`);
+        return;
+      }
+      tanks.push({tank:row.tank,medium_g,slow_g,flight_g,tolerance_g,err_low_g,err_high_g,corr_max_g});
     }
     setPending(true);
     setError('');
@@ -118,7 +145,7 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
 
   return <dialog ref={dialog} dir="rtl" aria-labelledby="dose-settings-title"
     onCancel={e=>{e.preventDefault();if(!pending)onClose()}}
-    className="w-[min(96vw,720px)] max-h-[90vh] overflow-auto rounded-2xl border border-sky-900 bg-[#091624] p-5 text-slate-100 shadow-2xl backdrop:bg-black/75">
+    className="w-[min(97vw,1080px)] max-h-[90vh] overflow-auto rounded-2xl border border-sky-900 bg-[#091624] p-5 text-slate-100 shadow-2xl backdrop:bg-black/75">
     <header className="mb-3 flex items-start justify-between gap-3">
       <div>
         <h2 id="dose-settings-title" className="font-bold">حدود التنسيب وسرعات الخزانات TK1..TK10</h2>
@@ -126,6 +153,7 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
           لكل خزان ثلاث نقاط ضبط: السريع (سرعة ٣) يشتغل حتى الهدف ناقص SP1، ثم المتوسط (٢) حتى الهدف ناقص SP2،
           ثم البطيء (١) حتى الهدف ناقص الوزن الطاير. الطاير له قيمة افتراضية تدخلها هنا، ويصحّح الـPLC الطايرَ المتعلّمَ بنصف خطأ كل جرعة ناجحة
           فتتقارب الجرعةُ الفعليةُ مع المطلوب خلال باتشات قليلة — وتغيير الافتراضي يعيد ضبط المتعلّم منه.
+          نطاق الخطأ الطبيعي وحد تصحيح التعلم لكل خزان يُدخَلان يدويًا هنا: أي خطأ خارج النطاق يُهمَل تعلّمه كقيمة شاذة، و٠ في حد التصحيح يعني بلا حد إضافي.
           تُحفظ الإعدادات في قاعدة بيانات الـSCADA وتُبثّ للـPLC — وتبقى بعد انقطاع التيار
         </p>
       </div>
@@ -137,7 +165,7 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
     {status && !status.applied && <p role="status" className="mb-3 text-xs text-amber-300">تم الحفظ في قاعدة البيانات — {status.error ?? 'لم تُبثّ للـPLC بعد'}.</p>}
     <form onSubmit={submit} className="space-y-3">
       <fieldset disabled={!allowed || pending || loading || !rows} className="overflow-x-auto">
-        <table className="w-full min-w-[680px] border-collapse text-sm">
+        <table className="w-full min-w-[1000px] border-collapse text-sm">
           <thead>
             <tr className="text-slate-300">
               <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">الخزان</th>
@@ -146,6 +174,9 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
               <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">الوزن الطاير الافتراضي (كجم)</th>
               <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">المتعلّم الآن (كجم)</th>
               <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">تسامح (كجم)</th>
+              <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">حد خطأ التعلّم الأدنى (كجم)</th>
+              <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">حد خطأ التعلّم الأقصى (كجم)</th>
+              <th className="border border-slate-700 bg-slate-900 px-2 py-1.5">حد تصحيح التعلّم لكل باتشة (كجم)</th>
             </tr>
           </thead>
           <tbody>
@@ -157,6 +188,9 @@ export function DoseSettingsDialog({allowed,learned_g,onClose}:{allowed:boolean;
                 <td className="border border-slate-700 px-1 py-1"><input aria-label={`الوزن الطاير الافتراضي خزان ${row.tank}`} dir="ltr" inputMode="decimal" className={cellClass} value={row.flight} onChange={e=>setField(row.tank,'flight',e.target.value)}/></td>
                 <td className="border border-slate-700 px-1 py-1 text-center text-amber-200" dir="ltr">{learned_g?.[row.tank-1]!=null?gramsToKgText(learned_g![row.tank-1]):'—'}</td>
                 <td className="border border-slate-700 px-1 py-1"><input aria-label={`التسامح خزان ${row.tank}`} dir="ltr" inputMode="decimal" className={cellClass} value={row.tolerance} onChange={e=>setField(row.tank,'tolerance',e.target.value)}/></td>
+                <td className="border border-slate-700 px-1 py-1"><input aria-label={`حد خطأ التعلم الأدنى خزان ${row.tank}`} dir="ltr" inputMode="decimal" className={cellClass} value={row.errLow} onChange={e=>setField(row.tank,'errLow',e.target.value)}/></td>
+                <td className="border border-slate-700 px-1 py-1"><input aria-label={`حد خطأ التعلم الأقصى خزان ${row.tank}`} dir="ltr" inputMode="decimal" className={cellClass} value={row.errHigh} onChange={e=>setField(row.tank,'errHigh',e.target.value)}/></td>
+                <td className="border border-slate-700 px-1 py-1"><input aria-label={`حد تصحيح التعلم خزان ${row.tank}`} dir="ltr" inputMode="decimal" className={cellClass} value={row.corrMax} onChange={e=>setField(row.tank,'corrMax',e.target.value)}/></td>
               </tr>
             ))}
           </tbody>

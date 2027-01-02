@@ -92,6 +92,32 @@ def decode_dose_settings(data):
     }
 
 
+# DTS2: per-tank manual learning error window + correction cap, appended after DTS1 (DBB588..711).
+# The PLC dose FB learns only from errors inside [err_low, err_high]; outside values are
+# treated as outliers and ignored. corr_max_g == 0 disables the extra per-batch clamp.
+DOSE_LEARN_MAGIC = b'DTS2'
+DOSE_LEARN_START = DOSE_SETTINGS_START + DOSE_SETTINGS_SIZE      # 588
+DOSE_LEARN_ERR_LOW = DOSE_LEARN_START + 4                        # 592
+DOSE_LEARN_ERR_HIGH = DOSE_LEARN_ERR_LOW + 40                    # 632
+DOSE_LEARN_CORR_MAX = DOSE_LEARN_ERR_HIGH + 40                   # 672
+DOSE_LEARN_SIZE = DOSE_LEARN_CORR_MAX + 40 - DOSE_LEARN_START    # 124
+DOSE_LEARN_WIRE = struct.Struct('>4s 10i 10i 10i')
+
+
+def decode_dose_learn_settings(data):
+    """DTS2 mirror: per-tank learning error window/cap grams (TK1..TK10)."""
+    if len(data) != DOSE_LEARN_WIRE.size:
+        raise ValueError('بيانات حدود تعلم الخطأ DTS2 غير صالحة')
+    magic, *rest = DOSE_LEARN_WIRE.unpack(bytes(data))
+    if magic != DOSE_LEARN_MAGIC:
+        raise ValueError('امتداد DTS2 غير موجود في DB3')
+    return {
+        'err_low_g': list(rest[0:10]),
+        'err_high_g': list(rest[10:20]),
+        'corr_max_g': list(rest[20:30]),
+    }
+
+
 def decode_dose_readback(data):
     """DOS1 mirror of FB_DoseControl Result/Stimulus for the live F1 display."""
     if len(data) != DOSE_WIRE.size:

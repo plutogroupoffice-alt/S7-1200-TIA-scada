@@ -115,6 +115,10 @@ NON_RETAIN
       DoseSetSlow_g : Array[1..10] of DInt;       // DBD468..507: باقي الوزن للسرعة البطيئة لكل خزان
       DoseSetFlight_g : Array[1..10] of DInt;     // DBD508..547: الوزن الطاير (القطع المبكر) لكل خزان
       DoseSetTolerance_g : Array[1..10] of DInt;  // DBD548..587: سماحية خطأ الجرعة لكل خزان
+      DoseLearnMagic : DWord;                 // DBD588: DTS2 — معرّف امتداد حدود تعلّم الخطأ
+      DoseLearnErrLow_g : Array[1..10] of DInt;   // DBD592..631: أدنى خطأ طبيعي مقبول للتعلّم لكل خزان (سالب عادة)
+      DoseLearnErrHigh_g : Array[1..10] of DInt;  // DBD632..671: أعلى خطأ طبيعي مقبول للتعلّم لكل خزان
+      DoseLearnCorrMax_g : Array[1..10] of DInt;  // DBD672..711: حد تصحيح التعلّم الأقصى لكل باتشة (0 = بلا حد إضافي)
    END_STRUCT;
 BEGIN
 END_DATA_BLOCK

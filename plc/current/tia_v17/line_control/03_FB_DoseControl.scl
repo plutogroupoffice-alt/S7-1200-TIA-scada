@@ -35,6 +35,9 @@ VAR_INPUT
     SlowRemain_g : Array[1..10] of DInt;
     Flight_g : Array[1..10] of DInt;
     Tolerance_g : Array[1..10] of DInt;
+    LearnErrLow_g : Array[1..10] of DInt;
+    LearnErrHigh_g : Array[1..10] of DInt;
+    LearnCorrMax_g : Array[1..10] of DInt;
     LearnEnable : Array[1..10] of Bool;
     ProfileID : Array[1..10] of DInt;
     Division_g : DInt;
@@ -212,9 +215,11 @@ BEGIN
                     IF (#Target[#i] < 0) OR (#Target[#i] > 500000000) THEN
                         #LatchedFault := 10;
                     ELSIF #Target[#i] > 0 THEN
+                        // التسامح معيار قبول يدوي مستقل عن نطاق ثبات الميزان StableBand:
+                        // تسامح أضيق من النطاق مقبول — يُدفع الخطأ لعطل 12 ويتعلم مع ذلك لكل خانة
                         IF (#Medium[#i] <= #Slow[#i]) OR (#Slow[#i] <= #Flight[#i]) OR
                            (#Flight[#i] < 0) OR (#Flight[#i] >= #Target[#i]) OR
-                           (#Tol[#i] < #StableBand_g) OR (#Tol[#i] >= #Target[#i]) THEN
+                           (#Tol[#i] <= 0) OR (#Tol[#i] >= #Target[#i]) THEN
                             #LatchedFault := 10;
                         ELSIF #Total <= 500000000 THEN
                             #Total := #Total + #Target[#i] + #Tol[#i];
@@ -256,6 +261,22 @@ BEGIN
                         #Error_g[#CurrentBin] := #Actual_g[#CurrentBin] - #Target[#CurrentBin];
                         #ObservedFlight_g[#CurrentBin] := #Gross_g - #AtCut;
                         #NetBatch_g := #Gross_g - #StartGross;
+                        // تعلّم فوري لكل خزان اكتمل وزنه: تصحيح بنصف الخطأ بشرط وقوع الخطأ داخل النطاق
+                        // الطبيعي اليدوي [LearnErrLow, LearnErrHigh]؛ خارجه قيمة شاذة تُهمَل. مستقل عن
+                        // عطل التسامح (12) التالي حتى يتعلم رغم التسامح الضيق من أول محاولة.
+                        IF #Eligible[#CurrentBin] AND (#ObservedFlight_g[#CurrentBin] >= 0)
+                           AND (#Error_g[#CurrentBin] >= #LearnErrLow_g[#CurrentBin])
+                           AND (#Error_g[#CurrentBin] <= #LearnErrHigh_g[#CurrentBin]) THEN
+                            #Correction := #Error_g[#CurrentBin] / 2;
+                            IF #LearnCorrMax_g[#CurrentBin] > 0 THEN
+                                #Correction := LIMIT(MN := DINT#0 - #LearnCorrMax_g[#CurrentBin],
+                                                     IN := #Correction, MX := #LearnCorrMax_g[#CurrentBin]);
+                            END_IF;
+                            #StoredFlight_g[#CurrentBin] := LIMIT(MN := DINT#0, IN := #Flight[#CurrentBin] + #Correction, MX := MIN(IN1 := #Target[#CurrentBin], IN2 := #Slow[#CurrentBin]) - 1);
+                            IF #StoredCount[#CurrentBin] < 2147483647 THEN
+                                #StoredCount[#CurrentBin] := #StoredCount[#CurrentBin] + 1;
+                            END_IF;
+                        END_IF;
                         IF (ABS(#Error_g[#CurrentBin]) > #Tol[#CurrentBin]) OR (#ObservedFlight_g[#CurrentBin] < -#StableBand_g) THEN
                             #LatchedFault := 12;
                         ELSE
@@ -267,18 +288,6 @@ BEGIN
                                 END_IF;
                             END_FOR;
                             IF #NextBin = 0 THEN
-                                // اعتماد تعلّم الهارب مرة واحدة فقط بعد نجاح الدفعة بالكامل
-                                FOR #i := 1 TO 10 DO
-                                    IF #Eligible[#i] AND (#Target[#i] > 0) AND (#ObservedFlight_g[#i] >= 0) THEN
-                                        // تصحيح الطاير المتعلّم بنصف خطأ الجرعة في كل باتشة ناجحة: تقارب سريع
-                                        // خلال باتشات قليلة مع تنعيم ضجيج إطار قراءة الميزان الواحد.
-                                        #Correction := #Error_g[#i] / 2;
-                                        #StoredFlight_g[#i] := LIMIT(MN := DINT#0, IN := #Flight[#i] + #Correction, MX := MIN(IN1 := #Target[#i], IN2 := #Slow[#i]) - 1);
-                                        IF #StoredCount[#i] < 2147483647 THEN
-                                            #StoredCount[#i] := #StoredCount[#i] + 1;
-                                        END_IF;
-                                    END_IF;
-                                END_FOR;
                                 #CurrentStep := 80;
                             ELSE
                                 #CurrentBin := #NextBin;
@@ -1154,7 +1163,9 @@ BEGIN
    END_CASE;
 
    // دورة التنسيب: إعادة الضبط بعد تفريغ الميزان أو العطل، والبدء متاح أثناء الخلط والتفريغ
-   "DB_LineControlRuntime".Stimulus.ResetReq := #DoseActive AND (((#BatchStep >= 2) AND #DoseDoneNow) OR #DoseFaulted);
+   // نبضة العطل تُرفع عند خطوة 910 فقط: رفعها من 900 يضيّع حافة ResetEdge قبل وصول FB إليها فلا يتعافى أبدًا
+   "DB_LineControlRuntime".Stimulus.ResetReq := #DoseActive AND (((#BatchStep >= 2) AND #DoseDoneNow) OR
+      (#DoseFaulted AND ("DB_LineControlRuntime".Result.StepNo = 910)));
    // لا تُبدأ جرعة النظرة الأمامية أثناء خلط/تفريغ آخر باتشة مخططة: المشرف يصفّر DoseMixReq
    // عند اكتمال المخطط فيقطعها في المنتصف ويترك مادة عالقة في الميزان.
    "DB_LineControlRuntime".Stimulus.StartReq := #DoseActive AND NOT #DoseDoneNow AND NOT #DoseFaulted AND

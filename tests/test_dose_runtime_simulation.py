@@ -12,6 +12,12 @@ Verified behaviours:
     speed 1 until the applied flight weight, then cut;
   * the learned flight is corrected by half the dose error of each successful
     batch, so the actual weight converges to the target within a few batches;
+  * errors outside the manual plausible window [err_low, err_high] are ignored
+    as outliers, and each correction can be clamped by the manual corr_max;
+  * learning commits per completed bin even if the batch then faults on
+    tolerance (12), so tight tolerances still converge;
+  * a dose fault recovers through a reset pulse at step 910 and the sequence
+    retries automatically (fault 11 while the weigher is non-empty);
   * a changed DTS1 flight default reseeds the learned profile
     (ProfileID = flight_default + tank);
   * invalid DTS1 ordering faults 10 in the FB; a BST load handshake that
@@ -110,6 +116,7 @@ class Rig:
         self.batches = []
         self.speed_log = []  # (batch_index, bin, speed, hopper_g) at each speed change in step 40
         self.fault_seen = 0
+        self.fault_codes = set()
         self._prev_done = False
         self._prev_speed = None
         cfg = self.sim.process_cfg
@@ -137,6 +144,7 @@ class Rig:
         res = self.sim.dose_runtime.Result
         if res.StepNo >= 900 and res.FaultCode:
             self.fault_seen = res.FaultCode
+            self.fault_codes.add(res.FaultCode)
         if res.Done and not self._prev_done:
             self.batches.append({
                 'actual': list(res.Actual_g), 'error': list(res.Error_g),
@@ -198,6 +206,15 @@ def apply_dts1(sim, rows):
     sim.cw.DoseSetSlow_g = [0] + decoded['slow_g']
     sim.cw.DoseSetFlight_g = [0] + decoded['flight_g']
     sim.cw.DoseSetTolerance_g = [0] + decoded['tolerance_g']
+    learn = chg.DOSE_LEARN_WIRE.pack(
+        chg.DOSE_LEARN_MAGIC,
+        *[r.get('err_low_g', -10000) for r in rows], *[r.get('err_high_g', 10000) for r in rows],
+        *[r.get('corr_max_g', 0) for r in rows])
+    learned = chg.decode_dose_learn_settings(learn)
+    sim.cw.DoseLearnMagic = int.from_bytes(chg.DOSE_LEARN_MAGIC, 'big')
+    sim.cw.DoseLearnErrLow_g = [0] + learned['err_low_g']
+    sim.cw.DoseLearnErrHigh_g = [0] + learned['err_high_g']
+    sim.cw.DoseLearnCorrMax_g = [0] + learned['corr_max_g']
 
 
 def test_dosing_learns_flight_over_batches_with_bridge_defaults():
@@ -321,3 +338,54 @@ def test_dead_bst_load_blocks_dosing_with_fault_2():
     assert bst.FormatVerified is False and bst.Valid is False
     assert rig.batches == []
     assert rig.sim.command(10) == 1
+
+
+def test_learning_ignores_outlier_errors_outside_manual_window():
+    rig = Rig()
+    rows = svc.defaults()
+    rows[0].update(err_low_g=-1000, err_high_g=2000)  # TK1: the ~+3.7 kg first error is an outlier here
+    apply_dts1(rig.sim, rows)
+    rig.start_order({1: 150000}, planned=3, arm=True)
+    rig.run_order(3)
+    assert rig.fault_seen == 0  # batches succeed (within tolerance) but learning is ignored
+    assert len(rig.batches) == 3
+    assert all(b['error'][1] > 3000 for b in rig.batches)
+    assert all(b['learned'][1] == 0 for b in rig.batches)
+    assert all(b['learn_count'][1] == 0 for b in rig.batches)
+
+
+def test_learning_correction_limit_clamps_each_batch_step():
+    rig = Rig()
+    rows = svc.defaults()
+    rows[0].update(corr_max_g=300)  # manual per-batch correction cap for TK1
+    apply_dts1(rig.sim, rows)
+    rig.start_order({1: 150000}, planned=3, arm=True)
+    rig.run_order(3)
+    assert rig.fault_seen == 0
+    assert rig.batches[0]['learned'][1] == 300  # half of +3730 clamped to the manual cap
+    assert rig.batches[0]['learn_count'][1] == 1
+    assert rig.batches[1]['learned'][1] == 600
+    assert rig.batches[1]['learn_count'][1] == 2
+
+
+def test_learning_commits_even_when_tolerance_faults_batch():
+    rig = Rig()
+    rows = svc.defaults()  # bridge StableBand default (2000 g) must not block a 300 g tolerance
+    rows[0].update(tolerance_g=300)  # tight tolerance: early attempts fault 12 until flight converges
+    apply_dts1(rig.sim, rows)
+    rig.start_order({1: 150000}, planned=1, arm=True)
+    for _attempt in range(10):
+        rig.fault_seen = 0
+        assert rig.run_until(lambda: rig.fault_seen or rig.batches, 300), 'attempt stalled'
+        if rig.batches:
+            break
+        # operator dumps the faulted (overweight) weigher contents; the sequence
+        # auto-retries the dose with the flight learned from the faulted attempt
+        rig.plant.hopper_g = 0.0
+        for pipe in rig.plant.pipe.values():
+            pipe.clear()
+        rig.step(5)
+    assert 12 in rig.fault_codes  # early attempts faulted on tolerance...
+    assert rig.batches  # ...but per-bin learning committed, so dosing converged
+    assert abs(rig.batches[-1]['error'][1]) <= 400
+    assert 2400 <= rig.batches[-1]['learned'][1] <= 3900
