@@ -5,9 +5,9 @@ holding the speed thresholds (medium/slow remaining weight), the in-flight
 cut-off weight, the dose tolerance, and the operator-entered learning bounds:
 the plausible error window [err_low, err_high] (errors outside it are outliers
 and are ignored by the learner) and the maximum correction per batch
-(corr_max, 0 = no extra clamp). Rows are streamed to the PLC (DB3 DTS1/DTS2
-extensions) on save and again before every automatic dosing start, so the
-settings survive PLC/SCADA restarts and power loss. The PLC bridge falls back
+(corr_max, 0 = no extra clamp). Rows are streamed to the PLC (DB_SCADA_CW DTS1/DTS2
+extensions) on save, before every automatic dosing start, and once per
+S7 (re)connection when saved, so the settings survive PLC restarts. The PLC bridge falls back
 to its site defaults whenever a value is zero or DTS1/DTS2 is absent.
 """
 

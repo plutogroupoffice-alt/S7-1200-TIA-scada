@@ -89,6 +89,9 @@ class Session:
         self.worker = ThreadPoolExecutor(1)
         self.client = None
         self.cw_db = SCADA_DB
+        # Bumped on every fresh snap7 connection; the runtime re-streams saved
+        # DTS1/DTS2/PRC1 extension blocks once per epoch (PLC-restart restore).
+        self.connect_epoch = 0
         self._cw_probe_at = 0.0
         self.block_modbus = False
         self.closing = False
@@ -560,6 +563,7 @@ class Session:
             for key in (Parameter.PingTimeout, Parameter.SendTimeout, Parameter.RecvTimeout):
                 self.client.set_param(key, 1500)
             self.client.connect(str(p.ip), p.rack, p.slot, p.port)
+            self.connect_epoch += 1
         self._check_deadline(deadline)
         cpu = self.client.get_cpu_state()
         if cpu == 'S7CpuStatusStop':

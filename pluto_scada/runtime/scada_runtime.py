@@ -4,6 +4,7 @@ loop, and scheduled backups/retention. Siemens S7-1200 is the only PLC backend."
 from __future__ import annotations
 
 import asyncio
+import time
 from asyncio import sleep as _renewal_sleep
 from contextlib import suppress
 from typing import Any
@@ -32,6 +33,7 @@ class ScadaRuntime:
         self._s7_task: asyncio.Task | None = None
         self._backup_task: asyncio.Task | None = None
         self._running: bool = False
+        self._settings_streamed_epoch: int = 0
 
     def load_config_from_db(self) -> dict[str, Any]:
         with db_session() as s:
@@ -113,7 +115,43 @@ class ScadaRuntime:
     async def _s7_renewal_loop(self) -> None:
         while self._running:
             await s7.maintain_line()
+            await self._maybe_stream_extension_settings()
             await _renewal_sleep(RENEWAL_TICK)
+
+    async def _maybe_stream_extension_settings(self) -> None:
+        """Re-stream saved DTS1/DTS2/PRC1 blocks once per S7 connection epoch.
+
+        DB_SCADA_CW start values are zero after a PLC restart or DB download,
+        so without this the bridge would run on its site fallbacks until the
+        next explicit save or dose start. Only operator-saved rows are pushed;
+        unsaved SCADA defaults never overwrite the PLC fallback behavior.
+        """
+        epoch = getattr(s7, 'connect_epoch', 0)
+        if not epoch or epoch == self._settings_streamed_epoch:
+            return
+        self._settings_streamed_epoch = epoch
+        if not s7.profile.enabled:
+            return
+        from pluto_scada.services import dose_settings as dose_settings_svc
+        from pluto_scada.services import process_settings as process_settings_svc
+        deadline = time.monotonic() + 15
+        try:
+            with db_session() as db:
+                dose_rows = dose_settings_svc.load(db)
+                process_saved = process_settings_svc.load(db)
+            if any(r.get('updated_at') for r in dose_rows):
+                await s7.run(s7.write_dose_settings,
+                             [r['medium_g'] for r in dose_rows], [r['slow_g'] for r in dose_rows],
+                             [r['flight_g'] for r in dose_rows], [r['tolerance_g'] for r in dose_rows],
+                             deadline)
+                await s7.run(s7.write_dose_learn_settings,
+                             [r['err_low_g'] for r in dose_rows], [r['err_high_g'] for r in dose_rows],
+                             [r['corr_max_g'] for r in dose_rows], deadline)
+            if process_saved.get('updated_at'):
+                await s7.run(s7.write_process_settings, process_saved['dump_open_ms'],
+                             process_saved['dump_close_ms'], process_saved['dump_cycles'], deadline)
+        except Exception as exc:  # best-effort: PLC bridge fallbacks stay in effect
+            _logger.warning('extension settings re-stream failed (epoch %s): %s', epoch, exc)
 
     async def _auto_backup_loop(self) -> None:
         while self._running:
