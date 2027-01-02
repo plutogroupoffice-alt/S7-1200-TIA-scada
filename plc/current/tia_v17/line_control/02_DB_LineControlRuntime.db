@@ -16,8 +16,8 @@ BEGIN
 END_DATA_BLOCK
 
 DATA_BLOCK "DB_BST106"
-{ S7_Optimized_Access := 'FALSE' }  // قياسي عمدًا: ZeroPtr نوعه POINTER لربط DATA_PTR في OB1، وPOINTER داخل بلوك محسّن يمنع TIA ترجمته
-VERSION : 0.4
+{ S7_Optimized_Access := 'FALSE' }  // قياسي عمدًا: شبكة OB1 رقم 5 تربط DATA_PTR مباشرة بـZeroCmdWord داخل هذا البلوك؛ المؤشرات المطلقة لا تُبنى إلى بلوك محسّن
+VERSION : 0.5
 NON_RETAIN
    STRUCT
       EnableRTU : Bool;
@@ -54,7 +54,6 @@ NON_RETAIN
       ZeroWriteFault : Bool;// نبضة مسحة واحدة: فشلت كتابة أمر التصفير (احتياطي محلي)
       ZeroRegAddr : Word := 40008;  // سجل Operation في BST106؛ 0 = بلا نبضة جهاز (احتياطي محلي فقط)
       ZeroCmdWord : Word := 42253;  // 16#A50D = Zero Fine Adjustment (يُصفّر قراءة Gross في العداد نفسه)
-      ZeroPtr : POINTER;      // مؤشر منطقة نبضة الكتابة لربط DATA_PTR في OB1 Network 5
       WriteReq : Bool;
       WriteDone : Bool;
       WriteBusy : Bool;

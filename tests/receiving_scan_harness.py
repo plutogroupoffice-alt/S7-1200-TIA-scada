@@ -235,7 +235,7 @@ class Scan:
                          DB_BST106=Fields(CurrentWeight_kg=39.62, EnableRTU=True, LinkHealthy=True, DisplayValid=True,
                                             Tare_g=0, ZeroReq=False, ZeroPending=False, ZeroWriteReq=False,
                                             ZeroWriteDone=False, ZeroWriteFault=False, ZeroRegAddr=40008,
-                                            ZeroCmdWord=42253, ZeroPtr=None, WriteReq=False, WriteDone=False,
+                                            ZeroCmdWord=42253, WriteReq=False, WriteDone=False,
                                             WriteBusy=False, WriteError=False, WriteStatus=0),
                          DB_BSTPoll=self.poll, FC_BST106=self.decode, FC_DoseRuntimeBridge=lambda: None)
         for name in ('FC_LineTrips', 'FC_ManualCommandHandler', 'FC_OutputStatusControl', 'FC_LineControlCycle'):
@@ -258,7 +258,7 @@ class Scan:
                 PollPhase=0, LastError=0, RawValue=0, Overload=False, InstrumentFault=False,
                 CurrentWeight_kg=0.0, Weight_g=0, FormatVerified=False, Tare_g=0, ZeroReq=False,
                 ZeroPending=False, ZeroWriteReq=False, ZeroWriteDone=False, ZeroWriteFault=False,
-                ZeroRegAddr=40008, ZeroCmdWord=42253, ZeroPtr=None, WriteReq=False, WriteDone=False,
+                ZeroRegAddr=40008, ZeroCmdWord=42253, WriteReq=False, WriteDone=False,
                 WriteBusy=False, WriteError=False, WriteStatus=0)
         if real_dose:
             dose = Instance(self, 'FB_DoseControl', init={

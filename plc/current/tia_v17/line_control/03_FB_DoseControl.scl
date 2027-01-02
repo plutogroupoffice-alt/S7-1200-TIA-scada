@@ -404,14 +404,13 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION "FC_BST106" : Void
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.4
+VERSION : 0.5
 VAR_TEMP
     Raw : DInt;
     StatusWord : Word;
 END_VAR
 BEGIN
     "DB_BST106".Fresh := FALSE;
-    "DB_BST106".ZeroPtr := "DB_BST106".ZeroCmdWord;  // مؤشر DATA_PTR لنبضة كتابة التصفير في OB1
     IF NOT "DB_BST106".LinkHealthy THEN
         "DB_BST106".DisplayValid := FALSE;
         "DB_BST106".Valid := FALSE;
