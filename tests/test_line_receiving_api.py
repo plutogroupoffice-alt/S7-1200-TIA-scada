@@ -781,3 +781,40 @@ async def test_weigher_zero_route_consumed_by_bridge(s7_line):
     assert result['ok'] is True
     assert f.plc.cw.PrcZeroReq is False  # consumed and cleared by the bridge as the ack
     assert f.plc.tags['DB_BST106'].ZeroReq is True  # forwarded while the dose FB is idle
+
+
+@pytest.mark.asyncio
+async def test_recovered_emergency_state2_keeps_lease_and_armed(s7_line):
+    """Emergency released (state 2): restart without ack; heartbeat lease must survive
+    past the PLC 5 s watchdog instead of revoking and dropping every output."""
+    f = s7_line
+    await f.start_manual()
+    f.plc.tags['%I0.0'] = False
+    f.plc.scan(pulse=False)
+    assert f.plc.cw.EmergencyState == 1 and not f.plc.status.Armed
+    f.plc.tags['%I0.0'] = True
+    f.plc.scan(pulse=False)
+    assert f.plc.cw.EmergencyState == 2
+    await f.request('manual')
+    await f.request('start')
+    for _ in range(10):
+        f.plc.scan(1000, pulse=False)
+        await f.line.maintain_line()
+    assert f.plc.cw.EmergencyState == 2
+    assert f.plc.status.Armed and f.line.line_lease is not None
+
+
+@pytest.mark.asyncio
+async def test_order_send_requires_active_order_then_streams_ord1(s7_line, monkeypatch):
+    f = s7_line
+    from pluto_scada.services import silo_plan
+    monkeypatch.setattr(silo_plan, 'display', lambda db, wid, **kw: {})
+    with pytest.raises(api.HTTPException) as missing:
+        await api.order_send(api.LineTarget(**f.target), f.operator)
+    assert missing.value.status_code == 409
+    monkeypatch.setattr(silo_plan, 'display',
+                        lambda db, wid, **kw: {'remaining': 7, 'targets': [10] * 10})
+    f.plc.cw.OrderProtocol = int.from_bytes(chg.ORDER_MAGIC, 'big')
+    result = await api.order_send(api.LineTarget(**f.target), f.operator)
+    assert result['ok'] is True
+    assert f.plc.cw.OrderPlannedBatches == 7 and f.plc.cw.OrderTarget_g[1:] == [10000] * 10

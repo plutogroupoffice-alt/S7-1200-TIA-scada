@@ -476,8 +476,15 @@ test('F1 stage buttons pause and resume charge and start dose-mix and grinding',
     assert.equal(action(0),'chargePause');
     await f.reply(Response.json(f.frame({step:95})));
     await f.click(f.button('بدء شحن'));
-    assert.equal(action(1),'chargeResume');
-    assert.equal(f.w.document.querySelector('dialog'),null);
+    // While paused the picker reopens so the operator can choose a new tank/source
+    // (PLC accepts cmd 4 during the hold) instead of resuming the old route only.
+    assert.ok(f.w.document.querySelector('dialog'));
+    await f.click(f.w.document.querySelector('input[name=tank][value="2"]')!);
+    await f.click(f.w.document.querySelector('input[name=source][value="4"]')!);
+    await React.act(async()=>f.w.document.querySelector<HTMLButtonElement>('dialog [type=submit]')!.click());
+    assert.equal(action(1),'charge');
+    assert.equal((f.writes[1] as Record<string,unknown>).tank,2);
+    assert.equal((f.writes[1] as Record<string,unknown>).source,4);
     await f.click(f.button('بدء تنسيب وخلط'));
     assert.equal(action(2),'doseMixStart');
     await f.click(f.button('ايقاف تنسيب وخلط'));

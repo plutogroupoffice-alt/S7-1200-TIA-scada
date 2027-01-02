@@ -139,13 +139,13 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
   const chg=!!monitor?.lineControl;
   const modeOk=!!(live && control && chg && (monitor?.alarm===0||monitor?.alarm===2)); // 2 = عاد دخل الطوارئ سليمًا ولا يلزم إقرار؛ المنع عند 1 (الزر مضغوط) فقط
   const manualReady=modeOk && !!monitor?.armed && monitor.mode===1;
-  const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && !monitor.charge && !stopping;
+  const canOrder=modeOk && !!monitor?.armed && monitor.mode===2 && (!monitor.charge || monitor.step===95) && !stopping;
   const canSaveTank=live && chg && monitor?.armed===false && !monitor.charge && !pending && !stopping;
   const canStop=!!(control && active); // The backend checks CHG1 even when no F1 frame exists.
   const chargePaused=monitor?.step===95 && !!monitor?.charge;
   const canDoseMix=modeOk && !!monitor?.armed && monitor?.mode===2 && !!order?.number && !!order?.targets && !order.error && !pending && !stopping;
   const canGrind=modeOk && !!monitor?.armed && monitor?.mode===2 && !pending && !stopping;
-  const chargeHint=chargePaused?'استكمال الشحن من نفس المكان'
+  const chargeHint=chargePaused?'الشحن متوقف مؤقتًا — اضغط «بدء شحن» لاختيار خزان ومسار جديد أو تأكيد نفس المسار للاستكمال'
     :monitor?.charge?'الشحن جارٍ بالفعل'
     :!monitor?.armed?'يلزم الضغط على «بدء التشغيل» أولاً'
     :monitor?.mode!==2?'الشحن متاح في الوضع الأوتوماتيك فقط'
@@ -305,7 +305,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
       result={decision} full={full} expand={()=>setFull(!full)}
       stages={active?<>
         <div className="grid grid-cols-2 gap-1.5">
-        <button type="button" title={chargeHint} className="hmi-btn kkey hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{if(chargePaused){void command('chargeResume')}else{setChargeError('');showCharge(true)}}}><Play className="w-5 h-5" />بدء شحن</button>
+        <button type="button" title={chargeHint} className="hmi-btn kkey hmi-btn-start" disabled={chargePaused ? (pending || stopping) : (!canOrder || pending)} onClick={()=>{setChargeError('');showCharge(true)}}><Play className="w-5 h-5" />بدء شحن</button>
         <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!monitor?.charge || chargePaused || !canStageStop} onClick={()=>void command('chargePause')}><Square className="w-5 h-5" />ايقاف شحن</button>
         <button type="button" title={doseMixHint||undefined} className="hmi-btn kkey hmi-btn-start" disabled={!canDoseMix} onClick={()=>void command('doseMixStart')}><Play className="w-5 h-5" />بدء تنسيب وخلط</button>
         <button type="button" className="hmi-btn kkey hmi-btn-stop" disabled={!canStageStop} onClick={()=>void command('doseMixStop')}><Square className="w-5 h-5" />ايقاف تنسيب وخلط</button>
@@ -327,7 +327,7 @@ function LineStation({manage,dispatch,endpoint,control,configureTanks,canToggleT
         {chg && monitor?.mode===2 && <p dir="rtl" className="text-xs text-amber-300">الشحن بمتابعة المشغّل بالنظر. استخدم «إيقاف فوري» قبل الامتلاء.</p>}
       </>:undefined}
       tools={active?<>
-        <OrderDesk image={live?image:undefined} alarm={live?monitor?.alarm:undefined} weight={live?frame?.weightKg:null} edit={!!setup} manage={manage} dispatch={dispatch} order={order} refresh={()=>{setOrder(undefined);reload(v=>v+1)}}/>
+        <OrderDesk image={live?image:undefined} alarm={live?monitor?.alarm:undefined} weight={live?frame?.weightKg:null} edit={!!setup} manage={manage} dispatch={dispatch} target={frame&&frame.rack!=null&&frame.slot!=null?{ip:frame.ip,port:frame.port,rack:frame.rack,slot:frame.slot}:undefined} order={order} refresh={()=>{setOrder(undefined);reload(v=>v+1)}}/>
       </>:undefined}>
     <S7Synoptic
       quality={quality}

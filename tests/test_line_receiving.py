@@ -77,11 +77,15 @@ def test_charge_pause_freezes_outputs_and_resume_continues_same_route():
     assert plc.command(7) == 1  # chargePause
     plc.scan(100)
     assert not plc.energized and plc.cw.ChargeSelection == route and plc.cw.ChargeStep == 95
-    assert plc.command(4, route) == 4  # A second route cannot replace the held one.
+    # While paused, a new tank/route replaces the held selection (operator re-picks).
+    replacement = selection(2, 1, False)
+    assert plc.command(4, replacement) == 1
+    plc.scan()
+    assert plc.cw.ChargeSelection == replacement and plc.cw.ChargeStep != 95
 
-    assert plc.command(8) == 1  # chargeResume
+    assert plc.command(8) == 1  # chargeResume stays accepted (hold already cleared)
     plc.scan(100)
-    assert plc.energized == {'GT_2', 'SRW_2', 'SAQ_1', 'SRW_1'} and plc.cw.ChargeStep == 80
+    assert plc.energized and plc.cw.ChargeSelection == replacement and plc.cw.ChargeStep == 80
     plc.stop()
     assert not plc.energized and plc.cw.ChargeSelection == 0
 

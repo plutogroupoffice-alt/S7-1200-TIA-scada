@@ -21,7 +21,7 @@ END_DATA_BLOCK
 
 DATA_BLOCK "DB_LineSupervisor"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.6
+VERSION : 0.7
 NON_RETAIN
 "FB_LineSupervisor"
 BEGIN

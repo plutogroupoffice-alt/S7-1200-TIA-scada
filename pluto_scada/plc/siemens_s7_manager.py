@@ -272,7 +272,7 @@ class Session:
         if self.line_lease is not None:
             if time.monotonic() >= self.line_lease.deadline:
                 self.revoke_line('no confirmed renewal within PLC watchdog interval')
-            elif monitor is not None and (not monitor.get('lineControl') or not monitor['armed'] or monitor['alarm']):
+            elif monitor is not None and (not monitor.get('lineControl') or not monitor['armed'] or monitor['alarm'] == 1):
                 self.revoke_line('PLC reports stopped, emergency or changed protocol')
         data = dict(image=image, weightKg=kg, monitor=monitor, quality='LIVE' if monitor is not None else 'PARTIAL',
                     ip=str(self.profile.ip), port=self.profile.port, rack=self.profile.rack,
@@ -309,7 +309,7 @@ class Session:
             image, monitor = frame['image'], frame['monitor']
             if type(image.get(output)) is not bool or (trip and type(image.get(trip)) is not bool):
                 raise IOError('Incomplete process image')
-            if (not monitor or monitor['alarm'] or monitor['mode'] != 1
+            if (not monitor or monitor['alarm'] == 1 or monitor['mode'] != 1
                     or image.get(trip) or image[output] is desired):
                 return frame
         return frame
@@ -431,7 +431,7 @@ class Session:
         trip = line_protections()[output]
         image = self.read_line()
         state = self.monitor_state()
-        if (not state.get('watchdog') or state['mode'] != 1 or state['alarm']
+        if (not state.get('watchdog') or state['mode'] != 1 or state['alarm'] == 1
                 or not image[output] or not image['%I0.0'] or (trip and image[trip])
                 or time.monotonic() >= deadline):
             raise SequenceRejected('انتهى طلب الاختبار')
@@ -459,11 +459,11 @@ class Session:
         if channel == 53 and not state.get('dualHorn'):
             raise SequenceRejected('السرينة الثانية تتطلب LMP2')
         if deadline is not None:
-            if state['mode'] != 1 or state['alarm']:
+            if state['mode'] != 1 or state['alarm'] == 1:
                 raise SequenceRejected('الوضع أو الطوارئ يمنع الطلب')
             if image[output] == desired:
                 raise ValueError('تغير الخرج أو الطلب مكرر')
-        if desired and (state['alarm'] or state['mode'] != 1):
+        if desired and (state['alarm'] == 1 or state['mode'] != 1):
             raise SequenceRejected('اختيار اليدوي وإزالة إنذار الطوارئ مطلوبان')
         if dose_start and state['tk']:
             raise SequenceRejected('ألغ طلب البريمة الحالية أولاً')
@@ -608,7 +608,7 @@ class Session:
         decision built from the live block renews normally. Writes nothing to the PLC.
         """
         state = self._line_block(deadline)
-        if state['alarm'] or not state['armed'] or not state['mode'] \
+        if state['alarm'] == 1 or not state['armed'] or not state['mode'] \
                 or state['stop'] != state['stopped'] \
                 or state['request'] >> 16 != state['decision'] >> 16:
             return None
@@ -783,7 +783,7 @@ class Session:
         try:
             c = self._running_client(deadline)
             state = self._line_block(deadline)
-            if state['alarm'] or not state['armed'] or state['stop'] != state['stopped']:
+            if state['alarm'] == 1 or not state['armed'] or state['stop'] != state['stopped']:
                 raise SequenceRejected('PLC reports disarmed, emergency or Stop pending')
             if start is not None and (state['mode'], state['stop']) != (start.mode, start.stop_token):
                 raise SequenceRejected('PLC mode or Stop token changed since Start')

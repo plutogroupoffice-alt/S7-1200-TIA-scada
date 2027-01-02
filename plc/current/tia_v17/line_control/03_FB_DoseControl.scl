@@ -595,7 +595,7 @@ END_FUNCTION_BLOCK
 // ===========================================================================
 FUNCTION_BLOCK "FB_LineSupervisor"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.6
+VERSION : 0.7
 VAR_OUTPUT
    StopToken : Word;
    SettingsAck : DWord;
@@ -694,8 +694,8 @@ BEGIN
                END_IF;
             4:
                IF "DB_OutputStatus".Armed AND ("DB_SCADA_CW".ReviewMode = W#16#2) THEN
-                  IF #ActiveCharge <> W#16#0 THEN
-                     #Answer := 4;
+                  IF (#ActiveCharge <> W#16#0) AND NOT #ChargeHold THEN
+                     #Answer := 4;  // أثناء الإيقاف المؤقت يُقبل اختيار خزان/مسار جديد بدل الحالي
                   ELSE
                      #Tank := DWORD_TO_INT(#Packet AND DW#16#07);
                      #Source := DWORD_TO_INT(SHR(IN := #Packet, N := 4) AND DW#16#0F);
@@ -719,6 +719,7 @@ BEGIN
                            #Answer := 7;
                         ELSE
                            #ActiveCharge := INT_TO_WORD(#Argument);
+                           #ChargeHold := FALSE;
                            #Answer := 1;
                         END_IF;
                      END_IF;

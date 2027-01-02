@@ -277,8 +277,8 @@ export function S7Synoptic({
         </g>
         <g transform="translate(26 0)">{gate(14,759,666)}{machine('mix_1',759,726,'خلاط 1','mix',100)}{gate(15,759,781)}
           {orderCounts && <g pointerEvents="none" fontFamily="Cairo, system-ui, sans-serif" fontWeight="700" fontSize="13" fill="#F1F5F9" style={{paintOrder:'stroke',stroke:'#0b1220',strokeWidth:3,strokeLinejoin:'round'}}>
-            <text x={878} y={712} textAnchor="middle">باتشات: {orderCounts.planned}</text>
-            <text x={878} y={732} textAnchor="middle">منجزة {orderCounts.done} · متبقية {Math.max(0,orderCounts.planned-orderCounts.done)}</text>
+            <text x={698} y={688} textAnchor="end">باتشات: {orderCounts.planned}</text>
+            <text x={698} y={708} textAnchor="end">منجزة {orderCounts.done} · متبقية {Math.max(0,orderCounts.planned-orderCounts.done)}</text>
           </g>}
         </g>
         {screw(6,956,830,620)}{lift(4,1286,40,870,.56)}

@@ -1,7 +1,7 @@
 import {AdvancedLine} from './AdvancedLine';
 import {FlightPanel} from './FlightPanel';
 import {useEffect,useState} from 'react';
-import {apiGet,activateOrder} from '../api';
+import {apiGet,apiPost,activateOrder} from '../api';
 import {SiloSettings} from './SiloSettings';
 import type {DoseReadback} from './LineStream';
 
@@ -73,17 +73,33 @@ export function DosePlanPanel({order,dose,tk,speed}:{order?:LineOrder;dose?:Dose
   </section>;
 }
 
-function ChooseOrder({refresh}:{refresh:()=>void}){
+function SendOrderButton({target}:{target?:{ip:string;port:number;rack:number;slot:number}}){
+  const [busy,setBusy]=useState(false);const [msg,setMsg]=useState('');
+  if(!target)return null;
+  const send=async()=>{
+    setBusy(true);setMsg('');
+    try{const res=await apiPost<{message_ar:string}>('/api/plc/s7/order-send',target);setMsg(res.message_ar)}
+    catch(e){setMsg(e instanceof Error?e.message:String(e))}
+    finally{setBusy(false)}
+  };
+  return <div className="space-y-1">
+    <button type="button" disabled={busy} onClick={()=>void send()} className="hmi-btn hmi-btn-amber w-full">إرسال أمر التشغيل إلى PLC</button>
+    {msg && <p role="status" className="text-amber-200">{msg}</p>}
+  </div>;
+}
+
+function ChooseOrder({refresh,target}:{refresh:()=>void;target?:{ip:string;port:number;rack:number;slot:number}}){
   const [rows,setRows]=useState<Choice[]>([]);
   const [id,select]=useState('');
   const [preview,show]=useState<LineOrder>();
+  const [activated,setActivated]=useState(false);
   const [busy,lock]=useState(false);
   const [message,say]=useState('');
   useEffect(()=>{
     apiGet<Choice[]>('/api/work-orders?include_simulated=false&include_toll=false').then(list=>setRows(list.filter(w=>!w.is_toll && !['COMPLETED','CANCELLED'].includes(w.status) && w.completed_batches<w.planned_batches))).catch(e=>say(e.message));
   },[]);
   async function load(next:string){
-    select(next);show(undefined);say('');
+    select(next);show(undefined);say('');setActivated(false);
     if(!next)return;
     lock(true);
     try{show(await apiGet<LineOrder>(`/api/s7/order-preview/${next}`))}
@@ -93,8 +109,16 @@ function ChooseOrder({refresh}:{refresh:()=>void}){
     lock(true);
     try{
       const res=await activateOrder(id,preview);
-      refresh();say(res.message_ar);
+      refresh();setActivated(true);say(res.message_ar);
     }catch(e){say((e as Error).message)}finally{lock(false);select('');show(undefined)}
+  }
+  async function sendToPlc(){
+    lock(true);say('');
+    try{
+      if(!activated)await activateOrder(id,preview);
+      const res=await apiPost<{message_ar:string}>('/api/plc/s7/order-send',target);
+      setActivated(true);refresh();say(res.message_ar);
+    }catch(e){say((e as Error).message)}finally{lock(false)}
   }
   return <div className="space-y-3">
     <select aria-label="أمر المصنع" className="bg-slate-900 border border-slate-600 rounded p-2 w-full" value={id} disabled={busy} onChange={e=>load(e.target.value)}>
@@ -102,12 +126,15 @@ function ChooseOrder({refresh}:{refresh:()=>void}){
       {rows.map(w=><option key={w.id} value={w.id}>{w.order_number} · {w.customer_name} · {w.recipe_name}</option>)}
     </select>
     {preview && <BatchSheet data={preview}/>}
-    {preview?.targets && <button disabled={busy} onClick={activate} className="hmi-btn hmi-btn-amber">تفعيل على الشاشة فقط — بدون إرسال للـ PLC</button>}
+    {preview?.targets && <div className="flex flex-col gap-1.5">
+      <button disabled={busy} onClick={activate} className="hmi-btn hmi-btn-neutral">تفعيل على الشاشة فقط (يُرسل تلقائيًا عند بدء التنسيب)</button>
+      {target && <button disabled={busy} onClick={()=>void sendToPlc()} className="hmi-btn hmi-btn-amber">إرسال أمر التشغيل إلى PLC</button>}
+    </div>}
     <p role="status" className="text-amber-200">{busy?'جارٍ التحميل…':message}</p>
   </div>;
 }
 
-export function OrderDesk({image,alarm,weight,edit,order,manage,dispatch,refresh}:{image?:Record<string,boolean>;alarm?:number;weight?:number|null;edit?:boolean;order?:LineOrder;manage?:boolean;dispatch?:boolean;refresh:()=>void}){
+export function OrderDesk({image,alarm,weight,edit,order,manage,dispatch,target,refresh}:{image?:Record<string,boolean>;alarm?:number;weight?:number|null;edit?:boolean;order?:LineOrder;manage?:boolean;dispatch?:boolean;target?:{ip:string;port:number;rack:number;slot:number};refresh:()=>void}){
   const [panel,open]=useState('');
   const tabs=['بيانات الباتشة',...(dispatch?['اختيار أمر التشغيل']:[]),'الإعدادات المتقدمة','التنسيب الذكي','الاستكمال والتفريغ'];
   return <section dir="rtl" aria-label="إعدادات وأدوات الخط" className="border-t border-slate-600/70 pt-2">
@@ -116,8 +143,8 @@ export function OrderDesk({image,alarm,weight,edit,order,manage,dispatch,refresh
     </div>
     {panel && <div className="mt-2 rounded-lg border border-slate-600/70 bg-slate-950/40 p-2 space-y-2 text-xs">
       {panel==='التنسيب الذكي' && <FlightPanel weight={weight} edit={!!edit}/>}
-      {panel==='بيانات الباتشة' && <BatchSheet data={order}/>}
-      {panel==='اختيار أمر التشغيل' && dispatch && <ChooseOrder refresh={refresh}/>}
+      {panel==='بيانات الباتشة' && <><BatchSheet data={order}/>{order?.number && <SendOrderButton target={target}/>}</>}
+      {panel==='اختيار أمر التشغيل' && dispatch && <ChooseOrder refresh={refresh} target={target}/>}
       {panel==='الإعدادات المتقدمة' && <>
         {manage && <SiloSettings onSaved={refresh}/>}
         <AdvancedLine image={image} alarm={alarm} weight={weight} order={order} edit={!!edit}/>

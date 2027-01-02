@@ -2396,6 +2396,30 @@ async def weigher_zero(req: LineTarget, ctx: AuthContext = Depends(require_perm(
     return {'ok': True}
 
 
+@router.post('/s7/order-send', dependencies=[Depends(require_perm('scada.view'))])
+async def order_send(req: LineTarget, ctx: AuthContext = Depends(require_perm('scada.control'))):
+    """Stream the activated work order (ORD1) to the PLC now, readback-verified."""
+    from pluto_scada.services import silo_plan
+
+    if not line_target_matches(req):
+        raise HTTPException(409, 'تغيرت وحدة التحكم')
+    with db_session() as db:
+        data = silo_plan.display(db, runtime_instance.active_work_order_id)
+    if not data or data.get('error') or not data.get('remaining') or not data.get('targets'):
+        raise HTTPException(409, (data or {}).get('error') or
+                            'لا يوجد أمر تشغيل مفعّل — فعّله أولًا من «اختيار أمر التشغيل»')
+    targets_g = [int(round(float(kg or 0) * 1000)) for kg in data['targets']]
+    try:
+        await s7.run(s7.write_order, int(data['remaining']), targets_g,
+                     time.monotonic() + SNAPSHOT_MAX_AGE)
+    except SequenceRejected as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, 'تعذّر الاتصال بوحدة التحكم') from exc
+    await _record_s7_event('S7_ORDER_SEND', 'ORD1', 'INFO', dict(user=ctx.username))
+    return {'ok': True, 'message_ar': 'تم إرسال أمر التشغيل إلى PLC وتأكيد القراءة العكسية'}
+
+
 @router.post('/s7/manual-request', dependencies=[Depends(require_perm('scada.view'))])
 async def manual_equipment(req: ManualEquipmentRequest, ctx: AuthContext = Depends(require_perm('scada.control'))):
     result = await _dispatch_manual(req, ctx.username)
@@ -2482,7 +2506,7 @@ async def _dispatch_manual(req: ManualEquipmentRequest, operator: str):
         return finish('OVERLOAD_INPUT', 'أوفرلود')
     if not after['monitor'] or type(q) is not bool:
         return finish('PLC_ACCEPTED', 'تعذّر تأكيد القراءة الراجعة')
-    if (after['monitor']['alarm'] or after['monitor']['mode'] != 1 or
+    if (after['monitor']['alarm'] == 1 or after['monitor']['mode'] != 1 or
             (after['monitor'].get('lineControl') and not after['monitor']['armed'])):
         return finish('REJECTED_SEQUENCE', 'تغير الوضع أو الطوارئ أثناء تأكيد الخرج')
     if q != req.desired:
